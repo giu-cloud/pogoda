@@ -1,0 +1,11 @@
+name: diagnosi
+on:
+  workflow_dispatch:
+    inputs:
+      giorno: {description: "AAAA-MM-GG", required: true}
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 strumenti/diagnosi.py "${{ github.event.inputs.giorno }}"
