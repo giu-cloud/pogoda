@@ -228,8 +228,10 @@ function scalaHtml(S,a,b,tacche,unita){return '<div class="scala" style="backgro
 function scalaClassi(S,unita){return '<div class="classi">'+S.map(x=>'<div><i style="background:rgb('+x[1].join(',')+')"></i>'+x[2]+'</div>').join('')+'<div class="u">'+unita+'</div></div>'}
 function testi(){const T=TXT[lang];
  const bott=ids=>ids.map(i=>'<button type="button" data-s="'+i+'" aria-pressed="'+(i==strato)+'">'+T.strati[i]+'</button>').join('');
- Q('strati').innerHTML=bott(PRINC)+'<button type="button" class="piu" data-piu aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>';
- Q('strati2').innerHTML=bott(ALTRI);Q('strati2').hidden=!altri&&!ALTRI.includes(strato);
+ // con la carta a tutto schermo: un solo pulsante con lo strato scelto, che apre l'elenco di tutti
+ if(Q('tendina')){Q('tendina').innerHTML='<span>'+T.strati[strato]+'</span><i>▾</i>';Q('strati').innerHTML=bott(PRINC.concat(ALTRI));Q('strati2').hidden=true}
+ else{Q('strati').innerHTML=bott(PRINC)+'<button type="button" class="piu" data-piu aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>';
+ Q('strati2').innerHTML=bott(ALTRI);Q('strati2').hidden=!altri&&!ALTRI.includes(strato)}
  document.querySelectorAll('#mw .casa-t').forEach(e=>{e.textContent=MM.casa[lang]+' '+MM.quota+' m'});
  let lg=T.leg[strato],h='';
  if(strato==3)h=scalaClassi(SF,'cm/h');
@@ -244,7 +246,10 @@ function testi(){const T=TXT[lang];
  let st='';if(AT&&(strato==5||strato==7||strato==8)){const f=froude(ora),fr=Math.sqrt(f);st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
  Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+'</div>'+h+'<p>'+lg+st+'</p><p class="src">'+T.modello+': '+MM.modello+(AT&&(strato==5||strato==7||strato==8)?' · '+T.lens:'')+'</p>';
  Q('flx').title=T.flusso;giorni();tempo();info()}
-document.addEventListener('click',e=>{const b=e.target.closest('#strati button,#strati2 button');if(!b)return;
+document.addEventListener('click',e=>{const bar=Q('barre');
+ if(e.target.closest('#tendina')){bar.classList.toggle('menu');return}
+ if(bar&&bar.classList.contains('menu')&&!e.target.closest('#strati'))bar.classList.remove('menu');
+ const b=e.target.closest('#strati button,#strati2 button');if(!b)return;if(bar)bar.classList.remove('menu');
  if(b.dataset.piu!=null){altri=!altri;testi();return}strato=+b.dataset.s;testi();disegna()});
 Q('scale').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;carica(b.dataset.k);centra();part=[];testi();disegna();applica();mosso()});
 Q('cur').addEventListener('input',e=>{ora=+e.target.value;disegna();if(strato==5||strato==7||strato==8)testi()});

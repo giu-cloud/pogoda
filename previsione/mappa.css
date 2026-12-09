@@ -63,10 +63,21 @@ body.piena{overflow:hidden;height:100dvh;overscroll-behavior:none}
 .lsw button{box-shadow:0 2px 8px rgba(0,0,0,.15)}
 #barre{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 62px);z-index:19;padding:0 56px 0 10px;pointer-events:none}
 #barre .strati{pointer-events:auto;padding:2px 0 6px}
-#barre .strati button{box-shadow:0 1px 5px rgba(0,0,0,.18);background:rgba(252,252,251,.94)}
-#barre .strati button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+/* sopra la carta i pulsanti hanno sempre i colori della carta, anche col tema scuro del telefono */
+#barre .strati button,#tendina{box-shadow:0 1px 5px rgba(0,0,0,.18);background:rgba(251,247,236,.95);color:#2a2118;border-color:rgba(90,61,30,.3)}
+#barre .strati button[aria-pressed=true]{background:#2a2118;color:#fbf7ec;border-color:#2a2118}
+#scale{flex-wrap:nowrap}
+#tendina{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;font:600 .95rem system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid rgba(90,61,30,.3);cursor:pointer;margin-top:2px}
+#tendina i{font-style:normal;font-size:.8rem;opacity:.7}
+#barre #strati{display:none}
+#barre.menu #strati{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;margin-top:8px;padding:10px;max-width:440px;background:rgba(251,247,236,.97);border:1px solid rgba(90,61,30,.25);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.25)}
+#barre.menu #strati button{box-shadow:none}
+#barre.menu #tendina i{transform:rotate(180deg)}
+.lsw button{background:rgba(251,247,236,.95);color:#2a2118;border-color:rgba(90,61,30,.3)}
+.lsw button[aria-pressed=true]{background:#2a2118;color:#fbf7ec}
+#flx{color:#2a2118}
 #scale button{font-size:.78rem;padding:4px 10px}
-#info{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 150px);z-index:18;max-width:420px;display:none}
+#info{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 160px);z-index:18;max-width:420px;display:none}
 #info.on{display:block}
 #info .ig{background:rgba(252,252,251,.96);box-shadow:0 4px 16px rgba(0,0,0,.2);backdrop-filter:blur(4px)}
 #cas{position:fixed;left:0;right:0;bottom:0;height:88dvh;z-index:30;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.22);

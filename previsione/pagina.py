@@ -441,7 +441,7 @@ def blocco_mappa(ris, mappe):
         "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas>{etichette}<div id="mk"></div></div>'
                f'<canvas id="lc"></canvas><canvas id="pc"></canvas>{nord}<div class="sb" id="sb"></div>'
                '<button type="button" id="flx" aria-pressed="false">≋</button></div>'),
-        "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',
+        "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><button type="button" id="tendina"></button><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',
         "base": ('<div class="tempo"><button type="button" class="tb" id="pr" aria-label="-1 h">‹</button><button type="button" class="tb" id="play" aria-label="play">▶</button>'
                  '<button type="button" class="tb" id="nx" aria-label="+1 h">›</button><div class="cursore"><input type="range" id="cur" min="0" max="47" value="0" aria-label="czas"><div id="gg"></div></div></div>'
                  '<div class="tl" id="tl"></div><div class="leg" id="leg"></div>'),

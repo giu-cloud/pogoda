@@ -76,7 +76,7 @@ TR = {
 # testi usati dallo script della mappa
 JS = {
 "pl": dict(strati=["Teren", "Chmura / mgła", "Deszcz", "Śnieg", "Suma śniegu", "Wiatr", "Temperatura",
-                   "Porywy", "Odczuwalna", "Wilgotność", "Widzialność", "Zachmurzenie", "Słońce", "Ciśnienie", "Burze", "1500 m"],
+                   "Porywy", "Odczuwalna", "Wilgotność", "Widoczność", "Zachmurzenie", "Słońce", "Ciśnienie", "Burze", "1500 m"],
            piu="Więcej ▾", meno="Mniej ▴", flusso="Strumień wiatru",
            leg=["Rzeźba terenu, lasy (ciemna zieleń), zabudowa, wody. Dotknij mapy, aby zobaczyć prognozę w dowolnym miejscu.",
                 "Białe: teren w chmurze albo we mgle (przy inwersji mgła zostaje w dolinach). Szare: niskie chmury powyżej.",
@@ -101,7 +101,7 @@ JS = {
            f_neve="śnieg", f_mista="deszcz ze śniegiem", f_pioggia="deszcz", asciutto="sucho", tocca="Dotknij mapy, aby zobaczyć wartości w tym miejscu.",
            in_nube="w chmurze", nebbia="mgła w dolinie", fuori_nube="poza chmurą",
            quota="Wysokość", temp="Temperatura", percepita="Odczuwalna", vento="Wiatr", raffica="Porywy", precip="Opad", ur="Wilgotność",
-           cielo="Chmura", visib="Widzialność", pressione="Ciśnienie", nuova="Świeży śnieg", modello="model"),
+           cielo="Chmura", visib="Widoczność", pressione="Ciśnienie", nuova="Świeży śnieg", modello="model"),
 "it": dict(strati=["Terreno", "Nube / nebbia", "Pioggia", "Neve", "Neve accumulata", "Vento", "Temperatura",
                    "Raffiche", "Percepita", "Umidità", "Visibilità", "Nuvolosità", "Sole", "Pressione", "Temporali", "1500 m"],
            piu="Altro ▾", meno="Meno ▴", flusso="Flusso del vento",
