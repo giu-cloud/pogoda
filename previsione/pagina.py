@@ -315,6 +315,9 @@ def blocco_adesso(ris):
     righe = []
     if o0:
         righe.append('<span data-ora-m>' + tr("modelli_ora", t=f(o0["T"], 1), a=f(o0["T10"], 1), b=f(o0["T90"], 1), v=f(o0["vento"]), r=f(o0["raffica"]), d=card_dir(o0["dir"])) + '</span>')
+    cs = ris.get("corr_staz")
+    if cs is not None and abs(cs) >= 0.5:
+        righe.append(tr("corr_staz", c=("+" if cs > 0 else "−") + f(abs(cs), 1)))
     if a and a.get("base_nubi") is not None:
         b = a["base_nubi"]
         nome = e(a["base_da"]["nome"])

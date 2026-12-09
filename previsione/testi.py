@@ -4,7 +4,7 @@ ROSA = {"pl": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], "it": ["N", "NE", "E
 TR = {
 "pl": dict(
     sub="Aktualizacja {g} {d} o {h} · modele odczytane {l} · {n} modeli",
-    adesso="Teraz", stima="szacunek dla domu ze stacji na tej samej wysokości", dai_modelli="z modeli (brak odczytu stacji)",
+    adesso="Teraz", corr_staz="Najbliższe godziny poprawione według stacji: {c} °C teraz, poprawka maleje do zera w 10 godzin.", stima="szacunek dla domu ze stacji na tej samej wysokości", dai_modelli="z modeli (brak odczytu stacji)",
     modelli_ora="Modele na tę godzinę: <b>{t} °C</b> (od {a} do {b}), wiatr <b>{v} km/h</b>, porywy {r} z {d}",
     base_sotto="Podstawa chmur (stacja {st}): <b>{b} m</b>, poniżej domu: <b>dom prawdopodobnie w chmurze</b>, chyba że jest inwersja",
     base_sopra="Podstawa chmur (stacja {st}): <b>{b} m</b>, czyli {d} m nad domem",
@@ -39,7 +39,7 @@ TR = {
     ora="teraz"),
 "it": dict(
     sub="Aggiornato {g} {d} alle {h} · modelli letti il {l} · {n} modelli",
-    adesso="Adesso", stima="stima alla casa dalle stazioni alla stessa quota", dai_modelli="dai modelli (nessuna stazione letta)",
+    adesso="Adesso", corr_staz="Prossime ore corrette con le stazioni: {c} °C adesso, la correzione si annulla in 10 ore.", stima="stima alla casa dalle stazioni alla stessa quota", dai_modelli="dai modelli (nessuna stazione letta)",
     modelli_ora="Modelli per quest'ora: <b>{t} °C</b> (da {a} a {b}), vento <b>{v} km/h</b>, raffiche {r} da {d}",
     base_sotto="Base delle nubi (stazione {st}): <b>{b} m</b>, sotto la casa: <b>casa probabilmente nella nube</b>, salvo inversione",
     base_sopra="Base delle nubi (stazione {st}): <b>{b} m</b>, cioè {d} m sopra la casa",

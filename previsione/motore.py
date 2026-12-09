@@ -218,13 +218,30 @@ def calcola(prev, oss, quota, ora=None):
             neve24 += quant([x["neve"] for x in v], 0.5) or 0.0
     prima = [o for o in ore if o["passato"]]
     ore = [o for o in ore if not o["passato"]]
+    # correzione con le stazioni: la differenza tra la stima delle stazioni e i modelli adesso si applica
+    # alle prime ore e si spegne in 10 ore (il freddo di fondovalle che i modelli non vedono, o il contrario)
+    ad = adesso(oss, quota)
+    corr = None
+    if ad and ad.get("T_stima") is not None and ore and ore[0]["T"] is not None:
+        try:
+            eta = (ora - dt.datetime.fromisoformat(ad["letto_utc"])).total_seconds() / 3600
+        except (TypeError, ValueError, KeyError):
+            eta = 99
+        if eta <= 2.5:
+            corr = max(-6.0, min(6.0, ad["T_stima"] - ore[0]["T"]))
+            for k, o in enumerate(ore[:10]):
+                w = 1.0 - k / 10.0
+                for c_ in ("T", "T10", "T90"):
+                    if o[c_] is not None:
+                        o[c_] = r1(o[c_] + corr * w)
+                o["corr_staz"] = r1(corr * w)
     # ghiaccio sulle strade: intorno a zero (anche solo per i modelli piu' freddi) con fondo bagnato o aria satura
     for i, o in enumerate(ore):
         bagnato = sum((x["pr"] or 0) for x in ore[max(0, i - 6):i + 1]) >= 0.3 or (o["UR"] or 0) >= 95 or (o["nube"] or 0) >= 0.5
         freddo = (o["T"] is not None and o["T"] <= 0.5) or (o["T10"] is not None and o["T10"] <= -0.5)
         o["ghiaccio"] = bool(bagnato and freddo)
     return {"generato_utc": ora.isoformat(timespec="minutes"), "previsioni_lette_utc": (prev or {}).get("letto_utc"),
-            "quota": quota, "modelli": sorted(modelli), "ore": ore, "prima": prima, "neve24": r1(neve24, 1) if n24 >= 18 else None, "adesso": adesso(oss, quota),
+            "quota": quota, "modelli": sorted(modelli), "ore": ore, "prima": prima, "neve24": r1(neve24, 1) if n24 >= 18 else None, "adesso": ad, "corr_staz": r1(corr) if corr is not None else None,
             "quote_celle": {n: m.get("quota_cella") for n, m in (prev or {}).get("modelli", {}).items() if "hourly" in m}}
 
 

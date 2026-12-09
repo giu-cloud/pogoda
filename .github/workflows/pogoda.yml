@@ -3,7 +3,7 @@ name: pogoda
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
 on:
   schedule:
-    - cron: "17 2-23/3 * * *"
+    - cron: "17 * * * *"  # ogni ora: stazioni fresche per "adesso" e per correggere le prime ore
   workflow_dispatch:
     inputs:
       forza:
