@@ -270,5 +270,5 @@ function rifai(){const s0=misura(),cx_=(VW/2-tx)/(s0*z),cy_=(VH/2-ty)/(s0*z);tx=
 window.addEventListener('resize',rifai);largo.addEventListener('change',rifai);
 carica(MM.k[MM.k.length>2?1:0]);misura();centra();lingua(lang);disegna();applica();mosso();
 requestAnimationFrame(()=>{posa(chiuso());requestAnimationFrame(()=>cas.classList.add('anima'))});
-setTimeout(()=>MM.k.forEach(nitida),1500);
+
 })();
