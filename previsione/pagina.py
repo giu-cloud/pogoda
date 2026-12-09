@@ -287,9 +287,9 @@ def icona(o):
 
 def tessere(ore):
     out = []
-    for k in (0, 3, 6, 12, 24, 36):
-        if k >= len(ore):
-            break
+    # adesso, poi mattina, mezzogiorno e sera (7, 13, 19 ora locale): sempre le stesse ore, non distanze a caso da adesso
+    scelte = [0] + [k for k in range(2, len(ore)) if loc(ore[k]["t"]).hour in (7, 13, 19)][:5]
+    for k in scelte:
         o = ore[k]
         l = loc(o["t"])
         quando_ = tr("ora") if k == 0 else f"{GIORNI[l.weekday()]} {l.hour:02d}"
