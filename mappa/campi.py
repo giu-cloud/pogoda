@@ -78,6 +78,42 @@ def main():
     lat, lon, _ = casa()
     for lato in LATI:
         campo(lat, lon, lato, ora)
+        manto(lat, lon, lato, ora)
+
+
+def manto(lat, lon, lato, ora):
+    """Spessore della neve al suolo dal modello (ICON-EU: tiene il conto di tutta la neve caduta e fusa).
+    Una volta ogni 20 ore: cambia lentamente e costa una chiamata per punto."""
+    f = os.path.join(QUI, "uscita" + SUF, f"manto_{lato}.json")
+    if os.path.exists(f) and os.environ.get("FORZA_PREVISIONI") != "1":
+        try:
+            vecchio = dt.datetime.fromisoformat(json.load(open(f))["t"]).replace(tzinfo=dt.timezone.utc)
+            if (ora - vecchio).total_seconds() < 20 * 3600:
+                return
+        except Exception:
+            pass
+    punti = griglia(lat, lon, lato)
+    t0 = ora.replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M")
+    sd, zz = [], []
+    for i in range(0, len(punti), 85):
+        p = punti[i:i + 85]
+        u = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(f"{a:.4f}" for a, _ in p)
+             + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=snow_depth&models=icon_eu&forecast_days=1&timezone=UTC&cell_selection=nearest")
+        attendi(len(p))
+        stato, d = scarica_json(u, timeout=60)
+        if stato != 200:
+            print(f"manto {lato} km: non letto ({stato})")
+            return
+        d = d if isinstance(d, list) else [d]
+        for x in d:
+            h = x["hourly"]
+            k = h["time"].index(t0) if t0 in h["time"] else 0
+            v = h["snow_depth"][k]
+            sd.append(None if v is None else round(v * 100, 1))
+            zz.append(None if x.get("elevation") is None else round(x["elevation"]))
+    os.makedirs(os.path.join(QUI, "uscita" + SUF), exist_ok=True)
+    json.dump({"t": t0, "modello": "icon_eu", "sd": sd, "z": zz}, open(f, "w"), separators=(",", ":"))
+    print(f"manto {lato} km: {sum(1 for v in sd if v)} punti con neve, massimo {max([v for v in sd if v is not None] or [0])} cm")
 
 
 def campo(lat, lon, lato, ora):

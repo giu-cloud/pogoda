@@ -265,6 +265,9 @@ def main():
             mappa[str(lato)] = {"base": json.load(open(os.path.join(radice, "base" + SUF, f"base_{lato}.json"))),
                                 "campi": json.load(open(os.path.join(radice, "uscita" + SUF, f"campi_{lato}.json"))),
                                 "jpg": base64.b64encode(open(os.path.join(radice, "base" + SUF, f"base_{lato}.jpg"), "rb").read()).decode()}
+            fm = os.path.join(radice, "uscita" + SUF, f"manto_{lato}.json")
+            if os.path.exists(fm):
+                mappa[str(lato)]["manto"] = json.load(open(fm))
             fv = os.path.join(radice, "base" + SUF, f"vento_{lato}.json")
             if os.path.exists(fv):
                 mappa[str(lato)]["vento"] = json.load(open(fv))

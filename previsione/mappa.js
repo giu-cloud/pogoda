@@ -11,8 +11,8 @@ const Q=id=>document.getElementById(id),G=13;
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
-const PRINC=[0,1,2,3,4,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
-let C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=0,sel=null,giro=null,ACC=null,flusso=null,altri=false;
+const PRINC=[0,1,2,3,4,16,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
+let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=0,sel=null,giro=null,ACC=null,flusso=null,altri=false;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
 const VENTO={},UV={};
 const mw=Q('mw'),st=Q('st');let S=1,z=1,tx=0,ty=0,VW=1,VH=1;
@@ -74,7 +74,7 @@ function carica(k){const m=MM.m[k];scalaK=k;
      a[r*n+c]=(raw[o+y0*nv+x0]*(1-wx)+raw[o+y0*nv+x0+1]*wx)*(1-wy)+(raw[o+(y0+1)*nv+x0]*(1-wx)+raw[o+(y0+1)*nv+x0+1]*wx)*wy}
     at.push(a)}}
   m.d=d;m.gi=gi;m.gw=gw;m.at=at;m.pronto=true;VENTO[k]={};UV[k]={}}
- C=m.c;N=m.n;H=C.ore;dem=m.d;I=m.gi;WX=m.gw;AT=m.at;ACC=m.acc||null;cv.width=N;cv.height=N;im=cx.createImageData(N,N);
+ C=m.c;N=m.n;H=C.ore;dem=m.d;I=m.gi;WX=m.gw;AT=m.at;ACC=m.acc||null;MD=null;if(m.md&&m.md.sd&&m.md.sd.length===C.z.length)MD={sd:m.md.sd.map(v=>v||0),z:m.md.z.map((v,i)=>v==null?C.z[i]:v)};cv.width=N;cv.height=N;im=cx.createImageData(N,N);
  if(!ora0){ora=C.passate||0;ora0=true}if(ora>H-1)ora=H-1;Q('cur').max=H-1;Q('cur').value=ora;sel=null;
  document.querySelectorAll('#mw [data-k]').forEach(e=>{e.style.display=e.dataset.k===k?'':'none'});
  document.querySelectorAll('#scale button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
@@ -120,6 +120,9 @@ function accumula(){const m=MM.m[scalaK];if(m.acc){ACC=m.acc;return}
  m.acc=a;ACC=a}
 // scale di colore: [valore, [r,g,b]] sfumate, oppure a gradini per la neve
 const SF=[[0.1,[214,218,252],'0,1'],[0.5,[160,155,235],'0,5'],[1,[118,98,210],'1'],[2,[78,42,160],'2+']];
+// manto al suolo dal modello, corretto per la quota (circa +15% ogni 100 m sopra la cella del modello)
+function manto(k){if(!MD)return null;const d=bl(MD.sd,k),z0=bl(MD.z,k);return Math.max(0,d*Math.max(0,Math.min(2.5,1+0.0015*(dem[k]-z0))))}
+const SM=[[1,[232,236,255],'1'],[5,[196,200,248],'5'],[10,[160,155,235],'10'],[20,[125,105,215],'20'],[40,[95,65,185],'40'],[80,[65,30,135],'80+']];
 const SA=[[0.5,[232,236,255],'0,5'],[2,[196,200,248],'2'],[5,[160,155,235],'5'],[10,[125,105,215],'10'],[20,[95,65,185],'20'],[40,[65,30,135],'40+']];
 const ST=[[-20,[40,30,110]],[-14,[49,54,149]],[-7,[69,117,180]],[-2,[116,173,209]],[0,[205,232,243]],[2,[255,250,200]],[6,[254,217,118]],[11,[253,160,80]],[17,[240,101,60]],[24,[212,45,38]],[32,[150,0,38]]];
 const SW=[[0,[214,226,236]],[5,[170,205,226]],[10,[118,180,212]],[20,[86,170,150]],[30,[150,200,90]],[40,[245,210,80]],[55,[244,150,60]],[70,[218,70,64]],[90,[160,40,120]]];
@@ -132,7 +135,7 @@ function sfuma(S,t){if(t<=S[0][0])return S[0][1];for(let i=1;i<S.length;i++)if(t
 function classe(S,v){let c=S[0][1];for(const x of S)if(v>=x[0])c=x[1];return c}
 const num=(x,n)=>(x==null||isNaN(x))?'–':x.toFixed(n||0).replace('.',',').replace('-','−');
 const MANCA={12:'sw',13:'p',14:'cape',15:'T850'};
-function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=MANCA[strato]&&!C[MANCA[strato]];
+function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=(MANCA[strato]&&!C[MANCA[strato]])||(strato==16&&!MD);
  const W=(strato==5||strato==7||strato==8)?vento(ora):null;
  for(let k=0;k<N*N;k++){let c=null,a=0;
   if(strato&&!vuoto){const p=punto(k,ora);
@@ -141,6 +144,7 @@ function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=MANCA[str
    case 2:if(p.pr>=0.1&&p.tw>0.5){c=p.tw<=1.5?[120,170,235]:[30,100,210];a=Math.min(235,90+p.pr*90)}break;
    case 3:if(p.cm>=0.05){c=classe(SF,p.cm);a=210*Math.min(1,(p.cm-0.05)/0.1)}break;
    case 4:{const v=ACC[ora*N*N+k];if(v>=0.3){c=classe(SA,v);a=210*Math.min(1,(v-0.3)/0.4)}break}
+   case 16:{const v=manto(k);if(v>=1){c=classe(SM,v);a=200*Math.min(1,(v-1)/2)}break}
    case 5:c=sfuma(SW,W.s[k]);a=165;break;
    case 6:c=sfuma(ST,p.T);a=155;break;
    case 7:c=sfuma(SW,bl(C.wg[ora],k)*W.r[k]);a=165;break;
@@ -223,6 +227,7 @@ function info(){const T=TXT[lang],mk=Q('mk');if(sel==null){Q('info').innerHTML='
   [T.precip,num(p.pr,1)+' mm/h · '+pr],[T.ur,num(p.ur,0)+' %'],[T.cielo,p.mgla?T.nebbia:(p.nube?T.in_nube:T.fuori_nube)],
   [T.visib,vis==null?'–':(vis<1?num(vis*1000,0)+' m':num(vis,vis<10?1:0)+' km')],[T.pressione,C.p?num(bl(C.p[ora],sel)/10,0)+' hPa':'–']];
  if(ACC)righe.push([T.nuova,num(ACC[ora*N*N+sel],0)+' cm']);
+ if(MD)righe.push([T.manto,num(manto(sel),0)+' cm']);
  Q('info').innerHTML='<div class="ig">'+righe.map(r=>'<span>'+r[0]+'</span><b>'+r[1]+'</b>').join('')+'</div>'}
 function scalaHtml(S,a,b,tacche,unita){return '<div class="scala" style="background:linear-gradient(90deg,'+S.filter(s=>s[0]>=a&&s[0]<=b).map(s=>'rgb('+s[1].map(Math.round).join(',')+') '+((s[0]-a)/(b-a)*100).toFixed(0)+'%').join(',')+')"></div><div class="tacche">'+tacche.map(t=>'<span>'+t+'</span>').join('')+'<span class="u">'+unita+'</span></div>'}
 function scalaClassi(S,unita){return '<div class="classi">'+S.map(x=>'<div><i style="background:rgb('+x[1].join(',')+')"></i>'+x[2]+'</div>').join('')+'<div class="u">'+unita+'</div></div>'}
@@ -235,7 +240,8 @@ function testi(){const T=TXT[lang];
  document.querySelectorAll('#mw .casa-t').forEach(e=>{e.textContent=MM.casa[lang]+' '+MM.quota+' m'});
  let lg=T.leg[strato],h='';
  if(strato==3)h=scalaClassi(SF,'cm/h');
- if(strato==4){h=scalaClassi(SA,'cm');if(MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.'}
+ if(strato==4)h=scalaClassi(SA,'cm');
+ if(strato==16){h=scalaClassi(SM,'cm');if(MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.'}
  if(strato==5||strato==7)h=scalaHtml(SW,0,90,['0','10','20','40','70','90'],'km/h');
  if(strato==6||strato==8||strato==15)h=scalaHtml(ST,-20,24,['−20','−10','0','10','24'],'°C');
  if(strato==9)h=scalaHtml(SU,30,100,['30','50','70','85','100'],'%');

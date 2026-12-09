@@ -307,10 +307,14 @@ def blocco_adesso(ris):
         p.append(f'<div class="ora"><div class="big">{f(a["T_stima"], 1)}°</div><div class="kv">{tr("stima")}<br>'
                  f'({e(", ".join(a["T_stima_da"][:5]))})</div></div>')
     elif o0:
-        p.append(f'<div class="ora"><div class="big">{f(o0["T"], 1)}°</div><div class="kv">{tr("dai_modelli")}</div></div>')
+        # senza stazioni il valore "adesso" si aggiorna nel telefono all'ora vera (la pagina si rifa' ogni 3 ore)
+        ogni = [[o["t"], f(o["T"], 1), tr("modelli_ora", t=f(o["T"], 1), a=f(o["T10"], 1), b=f(o["T90"], 1), v=f(o["vento"]), r=f(o["raffica"]), d=card_dir(o["dir"]))]
+                for o in ore[:12]]
+        p.append(f'<div class="ora"><div class="big" data-ora-t>{f(o0["T"], 1)}°</div><div class="kv">{tr("dai_modelli")}</div></div>'
+                 f'<script type="application/json" class="ore-casa">{json.dumps(ogni, ensure_ascii=False)}</script>')
     righe = []
     if o0:
-        righe.append(tr("modelli_ora", t=f(o0["T"], 1), a=f(o0["T10"], 1), b=f(o0["T90"], 1), v=f(o0["vento"]), r=f(o0["raffica"]), d=card_dir(o0["dir"])))
+        righe.append('<span data-ora-m>' + tr("modelli_ora", t=f(o0["T"], 1), a=f(o0["T10"], 1), b=f(o0["T90"], 1), v=f(o0["vento"]), r=f(o0["raffica"]), d=card_dir(o0["dir"])) + '</span>')
     if a and a.get("base_nubi") is not None:
         b = a["base_nubi"]
         nome = e(a["base_da"]["nome"])
@@ -355,7 +359,8 @@ def corpo(ris, l, mappa):
     mm = NOMI_MODELLI.get(next(iter(mappa.values()))["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
     segna = ""
-    return f"""<script>function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
+    return f"""<script>function oraVera(){{document.querySelectorAll('script.ore-casa').forEach(sc=>{{const L=JSON.parse(sc.textContent),d=new Date(),k=d.toISOString().slice(0,13)+':00';let r=null;for(const x of L)if(x[0]<=k)r=x;if(!r)return;const c=sc.closest('.card')||sc.parentNode;const b=c.querySelector('[data-ora-t]'),m=c.querySelector('[data-ora-m]');if(b)b.textContent=r[1]+'°';if(m)m.innerHTML=r[2]}})}}addEventListener('load',oraVera);setInterval(oraVera,600000);
+function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
 <div class="lng" data-l="{l}">
 <h1>{e(CFG['titolo'][l])} · {f(ris['quota'])} m</h1>
 <p class="sub">{tr('sub', g=GIORNI[gen.weekday()], d=gen.strftime('%d.%m'), h=gen.strftime('%H:%M'), l=letta, n=len(ris['modelli']))}</p>
@@ -430,7 +435,7 @@ def blocco_mappa(ris, mappe):
     primo = mappe[chiavi[0]]["campi"]
     suolo = next((o.get("suolo_cm") for o in ris["ore"][:3] if o.get("suolo_cm") is not None), None)
     dati = {"casa": CFG["casa"], "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi,
-            "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento")} for k, m in mappe.items()}}
+            "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto")} for k, m in mappe.items()}}
     scale = "".join(f'<button type="button" data-k="{k}">{k} × {k} km</button>' for k in chiavi)
     strati_img = "".join(f'<img data-k="{k}" alt="" src="data:image/jpeg;base64,{mappe[k]["jpg"]}">' for k in chiavi)
     etichette = "".join(svg_mappa(ris, mappe[k], k) for k in chiavi)
