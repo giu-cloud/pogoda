@@ -67,6 +67,11 @@ def main():
         dest = os.path.join(SITO, cartella)
         os.makedirs(dest)
         open(os.path.join(dest, "index.html"), "w", encoding="utf-8").write(html)
+        # carte nitide per lo zoom (la pagina ha dentro quelle leggere e carica queste dopo)
+        bd = os.path.join(RADICE, "mappa", "base" + suf)
+        for f in sorted(os.listdir(bd)) if os.path.isdir(bd) else []:
+            if f.startswith("base_") and f.endswith("_hd.jpg"):
+                shutil.copy(os.path.join(bd, f), os.path.join(dest, "carta_" + f[5:-7] + ".jpg"))
         for f in os.listdir(os.path.join(QUI, cartella)):
             shutil.copy(os.path.join(QUI, cartella, f), dest)
         man = {"name": nome, "short_name": nome, "start_url": "./", "scope": "./", "display": "standalone",

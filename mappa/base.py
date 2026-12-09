@@ -9,8 +9,9 @@ from comune.base import casa, UA, SUF
 from mappa.geo import riquadro, LATI
 
 QUI = os.path.dirname(__file__)
-NB = 1500   # pixel di lavoro
-NOUT = 1000  # pixel dell'immagine salvata
+NB = 3000   # pixel di lavoro (e della carta nitida per lo zoom)
+NOUT = 1000  # pixel dell'immagine dentro la pagina (quella nitida si carica a parte)
+SP = NB / 1500  # spessore delle linee rispetto alla carta di prima
 NDEM = 150  # lato del rilievo passato alla pagina
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
 os.environ.setdefault("CPL_VSIL_CURL_ALLOWED_EXTENSIONS", ".tif")
@@ -200,6 +201,11 @@ def carta(lat, lon, quota, lato):
         bordo = np.zeros(liv.shape, dtype=bool)
         bordo[:-1, :] |= liv[:-1, :] != liv[1:, :]
         bordo[:, :-1] |= liv[:, :-1] != liv[:, 1:]
+        if SP >= 1.5:  # stesso peso visivo della carta a 1500 pixel
+            b2 = bordo.copy()
+            b2[1:, :] |= bordo[:-1, :]
+            b2[:, 1:] |= bordo[:, :-1]
+            bordo = b2
         rgb[bordo] = rgb[bordo] * (1 - forza) + inchiostro * forza
     curve(passo_curve, 0.34)
     curve(direttrici, 0.62)
@@ -213,7 +219,7 @@ def carta(lat, lon, quota, lato):
             grosso = x.get("tags", {}).get("waterway") == "river"
             if not grosso and not x.get("tags", {}).get("name"):
                 continue  # i rigagnoli senza nome riempirebbero la carta
-            d.line([px(g["lat"], g["lon"]) for g in x["geometry"]], fill=(66, 128, 204), width=(3 if lato > 100 else 4) if grosso else 3, joint="curve")
+            d.line([px(g["lat"], g["lon"]) for g in x["geometry"]], fill=(66, 128, 204), width=round(((3 if lato > 100 else 4) if grosso else 3) * SP), joint="curve")
             fiumi += 1
     dentro = lambda la, lo: s < la < n and o < lo < e
     paesi, cime = [], []
@@ -245,8 +251,9 @@ def carta(lat, lon, quota, lato):
     paesi = sfoltisci(paesi, lambda p: (p["c"], p["p"]), 0.13, 16)
     nomi_fiumi = fiumi_con_nome(el, s, n, o, e, 5 if lato > 100 else (4 if lato > 30 else 3))
     cime = sfoltisci(cime, lambda p: p["q"], 0.16, 7)
-    img = img.resize((NOUT, NOUT), Image.LANCZOS)
     os.makedirs(os.path.join(QUI, "base" + SUF), exist_ok=True)
+    img.save(os.path.join(QUI, "base" + SUF, f"base_{lato}_hd.jpg"), quality=80, optimize=True, progressive=True)
+    img = img.resize((NOUT, NOUT), Image.LANCZOS)
     img.save(os.path.join(QUI, "base" + SUF, f"base_{lato}.jpg"), quality=82, optimize=True)
     k = NB // NDEM
     zd = z.reshape(NDEM, k, NDEM, k).mean(axis=(1, 3))
