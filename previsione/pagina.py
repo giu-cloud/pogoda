@@ -91,6 +91,11 @@ def cornice(ore, alto, ymin, ymax, passo, unita, corpo, zero=False):
             s.append(f'<text x="{x}" y="{alto - 4}" text-anchor="middle">{l.hour}</text>')
     if zero and ymin < 0 < ymax:
         s.append(f'<line class="zero" x1="{SX}" x2="{larg - DX}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
+    np_ = sum(1 for o in ore if o.get("passato"))
+    if np_:
+        s.append(f'<rect x="{SX}" y="4" width="{np_ * PX}" height="{alto - 22}" fill="#8a8478" fill-opacity="0.10"/>')
+        s.append(f'<line class="adesso" data-x="{SX + np_ * PX}" x1="{SX + np_ * PX}" x2="{SX + np_ * PX}" y1="4" y2="{alto - 18}" stroke="#c0392b" stroke-width="1.5"/>')
+        s.append(f'<text x="{SX + np_ * PX - 4}" y="16" text-anchor="end" font-style="italic">{tr("passato")}</text>')
     s.append(corpo(y))
     s.append(f'<text x="{SX + 4}" y="16">{unita}</text></svg>')
     return "".join(s)
@@ -330,7 +335,7 @@ def corpo(ris, l, mappa):
     lingua(l)
     ore = ris["ore"]
     gen = dt.datetime.fromisoformat(ris["generato_utc"]).astimezone(FUSO)
-    og = ore[:ORE_GRAF]
+    og = (ris.get("prima") or []) + ore[:ORE_GRAF]
     n24 = ris.get("neve24")
     prima = [("w", tr("neve24", c=f(n24)))] if n24 is not None and n24 >= 0.5 else []
     av = "".join(f'<li class="{c}">{t}</li>' for c, t in prima + avvisi(ore)) or f"<li>{tr('nessun')}</li>"
@@ -338,7 +343,7 @@ def corpo(ris, l, mappa):
     letta = dt.datetime.fromisoformat(letta).astimezone(FUSO).strftime("%d.%m %H:%M") if letta else "?"
     grafici = ""
     if len(og) >= 12:
-        grafici = (f'<div class="card"><h2>{tr("grafici", n=len(og))}</h2><div class="scorri">'
+        grafici = (f'<div class="card"><h2>{tr("grafici", n=min(len(ore), ORE_GRAF))}</h2><div class="scorri">'
                    f'<span class="gt">{tr("g_t")} <small>{tr("g_t2")}</small></span>{g_temp(og)}'
                    f'<span class="gt">{tr("g_p")} <small>{tr("g_p2")}</small></span>{g_prec(og)}'
                    f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div>'
@@ -350,7 +355,8 @@ def corpo(ris, l, mappa):
     mm = NOMI_MODELLI.get(next(iter(mappa.values()))["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
     segna = '<div class="card" data-mappa></div>' if mappa else ""
-    return f"""<div class="lng" data-l="{l}">
+    return f"""<script>function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
+<div class="lng" data-l="{l}">
 <h1>{e(CFG['titolo'][l])} · {f(ris['quota'])} m</h1>
 <p class="sub">{tr('sub', g=GIORNI[gen.weekday()], d=gen.strftime('%d.%m'), h=gen.strftime('%H:%M'), l=letta, n=len(ris['modelli']))}</p>
 {tessere(ore)}

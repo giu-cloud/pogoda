@@ -16,6 +16,7 @@ from comune.base import SUF
 QUI = os.path.dirname(__file__)
 DATI = os.path.join(QUI, "..", "archivio", "dati" + SUF)
 ORE = 144
+PRIMA = 36  # ore passate (previste) mostrate nei grafici
 
 
 def ultimo(prefisso):
@@ -173,7 +174,7 @@ def calcola(prev, oss, quota, ora=None):
     inizio = ora.replace(minute=0, second=0, microsecond=0)
     modelli = {n: per_modello(n, m, quota) for n, m in (prev or {}).get("modelli", {}).items() if "hourly" in m}
     ore = []
-    for k in range(ORE):
+    for k in range(-PRIMA, ORE):
         t = inizio + dt.timedelta(hours=k)
         chiave = t.strftime("%Y-%m-%dT%H:%M")
         v = [m[chiave] for m in modelli.values() if chiave in m]
@@ -187,7 +188,7 @@ def calcola(prev, oss, quota, ora=None):
         fase = None if tw is None else ("neve" if tw <= 0.5 else ("mista" if tw <= 1.5 else "pioggia"))
         zero = quant(c("zero"), 0.5)
         ore.append({
-            "t": chiave, "n": len(v), "T": r1(tm), "T10": r1(quant(c("T"), 0.1)), "T90": r1(quant(c("T"), 0.9)),
+            "t": chiave, "n": len(v), "passato": k < 0, "T": r1(tm), "T10": r1(quant(c("T"), 0.1)), "T90": r1(quant(c("T"), 0.9)),
             "UR": r1(ur, 0), "pr": r1(pr, 1), "pr90": r1(quant(c("pr"), 0.9), 1), "fase": fase,
             "neve_cm": r1(0.0 if fase == "pioggia" or fase is None else (quant(c("neve"), 0.5) or 0.0), 1),
             "neve90": r1(0.0 if fase == "pioggia" or fase is None else (quant(c("neve"), 0.9) or 0.0), 1),
@@ -215,13 +216,15 @@ def calcola(prev, oss, quota, ora=None):
         tw_ = quant([x["Tw"] for x in v if x["Tw"] is not None], 0.5)
         if tw_ is not None and tw_ <= 1.5:
             neve24 += quant([x["neve"] for x in v], 0.5) or 0.0
+    prima = [o for o in ore if o["passato"]]
+    ore = [o for o in ore if not o["passato"]]
     # ghiaccio sulle strade: intorno a zero (anche solo per i modelli piu' freddi) con fondo bagnato o aria satura
     for i, o in enumerate(ore):
         bagnato = sum((x["pr"] or 0) for x in ore[max(0, i - 6):i + 1]) >= 0.3 or (o["UR"] or 0) >= 95 or (o["nube"] or 0) >= 0.5
         freddo = (o["T"] is not None and o["T"] <= 0.5) or (o["T10"] is not None and o["T10"] <= -0.5)
         o["ghiaccio"] = bool(bagnato and freddo)
     return {"generato_utc": ora.isoformat(timespec="minutes"), "previsioni_lette_utc": (prev or {}).get("letto_utc"),
-            "quota": quota, "modelli": sorted(modelli), "ore": ore, "neve24": r1(neve24, 1) if n24 >= 18 else None, "adesso": adesso(oss, quota),
+            "quota": quota, "modelli": sorted(modelli), "ore": ore, "prima": prima, "neve24": r1(neve24, 1) if n24 >= 18 else None, "adesso": adesso(oss, quota),
             "quote_celle": {n: m.get("quota_cella") for n, m in (prev or {}).get("modelli", {}).items() if "hourly" in m}}
 
 

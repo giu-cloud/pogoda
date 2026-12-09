@@ -2,7 +2,7 @@
 const MM=__DATI__,TXT=__TXT__;
 let lang='pl';
 const box=document.getElementById('mappa');
-function lingua(l){lang=l;document.body.dataset.l=l;
+function lingua(l){lang=l;document.body.dataset.l=l;if(window.alAdesso)setTimeout(alAdesso,0);
  document.querySelectorAll('.lsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
  if(box){const d=document.querySelector('.lng[data-l="'+l+'"] [data-mappa]');if(d)d.appendChild(box);testi()}}
 document.querySelectorAll('.lsw button').forEach(b=>b.addEventListener('click',()=>lingua(b.dataset.l)));

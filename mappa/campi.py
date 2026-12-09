@@ -25,7 +25,7 @@ def attendi(n):
             return
         time.sleep(5)
 ORE = 48
-PASSATE = 24
+PASSATE = 36
 
 
 def leggi(punti, modello):
@@ -34,7 +34,7 @@ def leggi(punti, modello):
         p = punti[i:i + 85]
         base = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(f"{a:.4f}" for a, _ in p)
                 + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=" + ",".join(VAR)
-                + f"&models={modello}&past_days=1&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
+                + f"&models={modello}&past_days=2&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
         d = None
         attendi(len(p) * PESO)
         for extra in ("&elevation=nan", "&elevation=" + ",".join(["nan"] * len(p)), ""):
