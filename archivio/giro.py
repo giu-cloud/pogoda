@@ -42,7 +42,7 @@ def previsioni(lat, lon):
     elenco = SCELTI
     fuori = {}
     def leggi(modello):
-        stato, dati = scarica_json(url_previsione(lat, lon, modello), timeout=30, tentativi=3)
+        stato, dati = scarica_json(url_previsione(lat, lon, modello, extra="&past_days=1"), timeout=30, tentativi=3)
         if stato == 200 and isinstance(dati, dict) and "hourly" in dati:
             # tolgo le coordinate: nel file resta solo la quota della cella
             return {"quota_cella": dati.get("elevation"), "hourly": dati["hourly"]}

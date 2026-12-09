@@ -331,7 +331,9 @@ def corpo(ris, l, mappa):
     ore = ris["ore"]
     gen = dt.datetime.fromisoformat(ris["generato_utc"]).astimezone(FUSO)
     og = ore[:ORE_GRAF]
-    av = "".join(f'<li class="{c}">{t}</li>' for c, t in avvisi(ore)) or f"<li>{tr('nessun')}</li>"
+    n24 = ris.get("neve24")
+    prima = [("w", tr("neve24", c=f(n24)))] if n24 is not None and n24 >= 0.5 else []
+    av = "".join(f'<li class="{c}">{t}</li>' for c, t in prima + avvisi(ore)) or f"<li>{tr('nessun')}</li>"
     letta = ris.get("previsioni_lette_utc")
     letta = dt.datetime.fromisoformat(letta).astimezone(FUSO).strftime("%d.%m %H:%M") if letta else "?"
     grafici = ""

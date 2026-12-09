@@ -47,3 +47,5 @@
 .info{margin-top:8px}.info .vuoto{font-size:.85rem;color:var(--ink2);margin:0}
 .ig{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 10px;font-size:.84rem;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .ig span{color:var(--ink2)}.ig b{font-weight:600;font-variant-numeric:tabular-nums}
+
+#gg b.ora{position:absolute;top:-3px;width:2px;height:14px;margin-left:-1px;background:#c0392b;border-radius:1px}

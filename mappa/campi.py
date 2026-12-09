@@ -25,6 +25,7 @@ def attendi(n):
             return
         time.sleep(5)
 ORE = 48
+PASSATE = 24
 
 
 def leggi(punti, modello):
@@ -33,7 +34,7 @@ def leggi(punti, modello):
         p = punti[i:i + 85]
         base = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(f"{a:.4f}" for a, _ in p)
                 + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=" + ",".join(VAR)
-                + f"&models={modello}&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
+                + f"&models={modello}&past_days=1&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
         d = None
         attendi(len(p) * PESO)
         for extra in ("&elevation=nan", "&elevation=" + ",".join(["nan"] * len(p)), ""):
@@ -95,12 +96,15 @@ def campo(lat, lon, lato, ora):
         print(f"campi {lato} km: nessun modello letto, tengo il file precedente")
         return
     tempi = dati[0]["hourly"]["time"]
-    t0 = ora.replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M")
-    i0 = tempi.index(t0) if t0 in tempi else 0
-    n = min(ORE, len(tempi) - i0)
+    adesso = ora.replace(minute=0, second=0, microsecond=0)
+    t0 = adesso.strftime("%Y-%m-%dT%H:%M")
+    ia = tempi.index(t0) if t0 in tempi else 0
+    # anche le 24 ore passate (previste dal modello), per la neve caduta di recente
+    i0 = max(0, ia - PASSATE)
+    n = min(ORE + (ia - i0), len(tempi) - i0)
     z = [x.get("elevation") for x in dati]
     col = lambda k, h, f=1: [None if x["hourly"][k][i0 + h] is None else round(x["hourly"][k][i0 + h] * f) for x in dati]
-    out = {"modello": usato, "t0": tempi[i0], "ore": n, "G": G, "z": [None if a is None else round(a) for a in z],
+    out = {"modello": usato, "t0": tempi[i0], "ore": n, "passate": ia - i0, "G": G, "z": [None if a is None else round(a) for a in z],
            "T": [], "Td": [], "pr": [], "low": [], "nuv": [], "ws": [], "wd": [], "wg": [], "gamma": [],
            "p": [], "cape": [], "sw": [], "vis": [], "T850": []}
     for h in range(n):

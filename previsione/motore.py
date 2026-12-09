@@ -204,13 +204,24 @@ def calcola(prev, oss, quota, ora=None):
             "temporale": r1(sum(1 for x in v if x["temporale"]) / len(v), 2),
             "suolo_cm": r1(None if len(c("suolo")) < 2 else quant(c("suolo"), 0.5) * 100, 0),
         })
+    # neve caduta nelle 24 ore prima di adesso (prevista dai modelli: non e' una misura)
+    neve24, n24 = 0.0, 0
+    for k in range(1, 25):
+        chiave = (inizio - dt.timedelta(hours=k)).strftime("%Y-%m-%dT%H:%M")
+        v = [m[chiave] for m in modelli.values() if chiave in m]
+        if len(v) < 3:
+            continue
+        n24 += 1
+        tw_ = quant([x["Tw"] for x in v if x["Tw"] is not None], 0.5)
+        if tw_ is not None and tw_ <= 1.5:
+            neve24 += quant([x["neve"] for x in v], 0.5) or 0.0
     # ghiaccio sulle strade: intorno a zero (anche solo per i modelli piu' freddi) con fondo bagnato o aria satura
     for i, o in enumerate(ore):
         bagnato = sum((x["pr"] or 0) for x in ore[max(0, i - 6):i + 1]) >= 0.3 or (o["UR"] or 0) >= 95 or (o["nube"] or 0) >= 0.5
         freddo = (o["T"] is not None and o["T"] <= 0.5) or (o["T10"] is not None and o["T10"] <= -0.5)
         o["ghiaccio"] = bool(bagnato and freddo)
     return {"generato_utc": ora.isoformat(timespec="minutes"), "previsioni_lette_utc": (prev or {}).get("letto_utc"),
-            "quota": quota, "modelli": sorted(modelli), "ore": ore, "adesso": adesso(oss, quota),
+            "quota": quota, "modelli": sorted(modelli), "ore": ore, "neve24": r1(neve24, 1) if n24 >= 18 else None, "adesso": adesso(oss, quota),
             "quote_celle": {n: m.get("quota_cella") for n, m in (prev or {}).get("modelli", {}).items() if "hourly" in m}}
 
 
