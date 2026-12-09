@@ -195,7 +195,8 @@ def avvisi(ore):
     neve = sum(o["neve_cm"] or 0 for o in o48)
     if neve >= 1:
         primo = next(o for o in o48 if (o["neve_cm"] or 0) > 0)
-        out.append(("b" if neve >= 10 else "w", tr("neve", c=f(neve), q=quando(primo))))
+        neve90 = sum(o.get("neve90") or 0 for o in o48)
+        out.append(("b" if neve >= 10 else "w", tr("neve", c=f(neve), c90=f(max(neve, neve90)), q=quando(primo))))
     pioggia = sum((o["pr"] or 0) for o in o48 if o["fase"] == "pioggia")
     if pioggia >= 5:
         out.append(("w" if pioggia >= 20 else "", tr("pioggia", m=f(pioggia))))

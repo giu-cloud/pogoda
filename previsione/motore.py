@@ -116,8 +116,11 @@ def per_modello(nome, m, quota):
         fase = None
         if tw is not None:
             fase = "neve" if tw <= 0.5 else ("mista" if tw <= 1.5 else "pioggia")
+        # neve fresca: 1 mm d'acqua fa 1 cm a 0 gradi, di piu' quando fa freddo (neve asciutta)
+        rapporto = 1.0 if th is None or th >= 0 else min(2.0, 1.0 - th * 0.1)
+        neve = 0.0 if not pr else (pr * rapporto if fase == "neve" else (pr * 0.5 if fase == "mista" else 0.0))
         fuori[t] = {
-            "T": th, "Td": tdh, "UR": urh, "Tw": tw, "grad": grad * 1000, "nube": nube, "valle": valle,
+            "neve": neve, "T": th, "Td": tdh, "UR": urh, "Tw": tw, "grad": grad * 1000, "nube": nube, "valle": valle,
             "base": base, "pr": pr, "fase": fase, "vento": g("wind_speed_10m", i), "raffica": g("wind_gusts_10m", i),
             "dir": g("wind_direction_10m", i), "basse": basse, "zero": g("freezing_level_height", i),
             "nuv": g("cloud_cover", i), "vis": vis, "Tgrezza": tc, "suolo": g("snow_depth", i),
@@ -186,7 +189,8 @@ def calcola(prev, oss, quota, ora=None):
         ore.append({
             "t": chiave, "n": len(v), "T": r1(tm), "T10": r1(quant(c("T"), 0.1)), "T90": r1(quant(c("T"), 0.9)),
             "UR": r1(ur, 0), "pr": r1(pr, 1), "pr90": r1(quant(c("pr"), 0.9), 1), "fase": fase,
-            "neve_cm": r1(pr if fase == "neve" else (pr * 0.5 if fase == "mista" else 0.0), 1),
+            "neve_cm": r1(0.0 if fase == "pioggia" or fase is None else (quant(c("neve"), 0.5) or 0.0), 1),
+            "neve90": r1(0.0 if fase == "pioggia" or fase is None else (quant(c("neve"), 0.9) or 0.0), 1),
             "p_neve": r1(sum(1 for x in v if x["fase"] == "neve") / len(v), 2),
             "vento": r1(None if not c("vento") else quant(c("vento"), 0.5) * 3.6, 0),
             "raffica": r1(None if not c("raffica") else quant(c("raffica"), 0.5) * 3.6, 0),
