@@ -70,7 +70,7 @@ function punto(k,h){const z0=bl(C.z,k),T0=bl(C.T[h],k)/10,D0=bl(C.Td[h],k)/10,g=
  const pr=Math.max(0,bl(C.pr[h],k)/10)*Math.max(0.6,Math.min(1.6,1+0.0006*dz));
  const sn=Math.max(Math.min(1,Math.max(0,(ur-94)/3)),(g<-2&&low>=50)?Math.min(1,Math.max(0,(dem[k]-base+40)/80)):0);
  const w=tw(T,ur);
- return{z:dem[k],T:T,Td:Td,ur:ur,nube:nube,sn:sn,mgla:nube&&g>=-2&&dz<0,low:low,pr:pr,tw:w,neve:pr>=0.1&&w<=1.0,cm:pr<0.1?0:(w<=0.5?pr:(w<=1.5?pr*0.5:0)),base:base}}
+ return{z:dem[k],T:T,Td:Td,ur:ur,nube:nube,sn:sn,mgla:nube&&g>=-2&&dz<0,low:low,pr:pr,tw:w,neve:pr>=0.1&&w<=1.0,cm:pr<0.1?0:(w<=0.5?pr*(T>=0?1:Math.min(2,1-T*0.1)):(w<=1.5?pr*0.5:0)),base:base}}
 function percepita(T,v){return(T<=10&&v>4.8)?13.12+0.6215*T-11.37*Math.pow(v,0.16)+0.3965*T*Math.pow(v,0.16):T}
 function visib(p,k,h){const v=C.vis?Math.max(0.05,bl(C.vis[h],k)/10):null;const f=p.sn>0.5?0.15+0.5*(1-p.sn):null;
  return v==null?f:(f==null?v:Math.min(v,f))}
