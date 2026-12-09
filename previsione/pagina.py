@@ -354,7 +354,7 @@ def corpo(ris, l, mappa):
                    f'</div></div>')
     mm = NOMI_MODELLI.get(next(iter(mappa.values()))["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
-    segna = '<div class="card" data-mappa></div>' if mappa else ""
+    segna = ""
     return f"""<script>function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
 <div class="lng" data-l="{l}">
 <h1>{e(CFG['titolo'][l])} · {f(ris['quota'])} m</h1>
@@ -401,26 +401,26 @@ def svg_mappa(ris, mappa, lato):
             v = posto(x, y, testo, 0.0128)
             if v:
                 p.append(f'<circle cx="{x * 1000:.0f}" cy="{y * 1000:.0f}" r="8" fill="#fffdf5" stroke="#14140f" stroke-width="3"/>'
-                         f'<text class="st" x="{x * 1000 + 14 * v:.0f}" y="{y * 1000 + 8:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(testo)}</text>')
+                         f'<text class="st" data-a="{x * 1000:.0f} {y * 1000:.0f}" x="{x * 1000 + 14 * v:.0f}" y="{y * 1000 + 8:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(testo)}</text>')
         else:
             v = posto(x, y, s["n"], 0.0108)
             if v:
                 p.append(f'<circle cx="{x * 1000:.0f}" cy="{y * 1000:.0f}" r="4" fill="#33332c"/>'
-                         f'<text class="pi" x="{x * 1000 + 12 * v:.0f}" y="{y * 1000 + 7:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(s["n"])}</text>')
+                         f'<text class="pi" data-a="{x * 1000:.0f} {y * 1000:.0f}" x="{x * 1000 + 12 * v:.0f}" y="{y * 1000 + 7:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(s["n"])}</text>')
     for c in mappa["base"].get("paesi", []):
         cl = {1: "pi mi", 0: "pi", -1: "pi fr"}.get(c.get("c", 0), "pi")
         v = posto(c["x"], c["y"], c["n"], 0.017 if c.get("c") == 1 else 0.013)
         if v:
             p.append(f'<circle cx="{c["x"] * 1000:.0f}" cy="{c["y"] * 1000:.0f}" r="{5 if c.get("c") == 1 else 4}" fill="none" stroke="#2a2118" stroke-width="2.5"/>'
-                     f'<text class="{cl}" x="{c["x"] * 1000 + 12 * v:.0f}" y="{c["y"] * 1000 + 8:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(c["n"])}</text>')
+                     f'<text class="{cl}" data-a="{c["x"] * 1000:.0f} {c["y"] * 1000:.0f}" x="{c["x"] * 1000 + 12 * v:.0f}" y="{c["y"] * 1000 + 8:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(c["n"])}</text>')
     for c in mappa["base"].get("cime", []):
         testo = f'{c["n"]} {c["q"]}'
         v = posto(c["x"], c["y"], testo, 0.0108)
         if v:
             p.append(f'<path d="M{c["x"] * 1000 - 9:.0f} {c["y"] * 1000 + 7:.0f}l9 -15l9 15z" fill="#5a3d1e"/>'
-                     f'<text class="ci" x="{c["x"] * 1000 + 14 * v:.0f}" y="{c["y"] * 1000 + 7:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(testo)}</text>')
+                     f'<text class="ci" data-a="{c["x"] * 1000:.0f} {c["y"] * 1000:.0f}" x="{c["x"] * 1000 + 14 * v:.0f}" y="{c["y"] * 1000 + 7:.0f}" text-anchor="{"start" if v > 0 else "end"}">{e(testo)}</text>')
     casa = ('<g transform="translate(500 500)"><circle r="9" fill="#c0392b" stroke="#fffdf5" stroke-width="4"/>'
-            '<text class="casa-t" x="0" y="-20" text-anchor="middle"></text></g>')
+            '<text class="casa-t" data-a="0 0" x="0" y="-20" text-anchor="middle"></text></g>')
     return (f'<svg data-k="{lato}" viewBox="0 0 1000 1000" preserveAspectRatio="none">{"".join(fiumi)}{"".join(p)}{casa}'
             '<g class="sg" visibility="hidden"><circle r="13" fill="none" stroke="#fffdf5" stroke-width="6"/><circle r="13" fill="none" stroke="#14140f" stroke-width="2.5"/></g></svg>')
 
@@ -437,12 +437,15 @@ def blocco_mappa(ris, mappe):
     nascosto = ' hidden' if len(chiavi) < 2 else ''
     nord = ('<svg class="nord" viewBox="0 0 26 34"><path d="M13 2L20 22L13 18L6 22Z" fill="#222" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>'
             '<text x="13" y="32" text-anchor="middle" style="font:700 10px system-ui;fill:#222;stroke:#fff;stroke-width:3px;paint-order:stroke">N</text></svg>')
-    html_ = (f'<div id="mappa"><div class="strati" id="scale"{nascosto}>{scale}</div><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div>'
-             f'<div class="mw" id="mw">{strati_img}<canvas id="ov" width="150" height="150"></canvas><canvas id="lc"></canvas><canvas id="pc"></canvas>{etichette}'
-             f'{nord}<div class="sb" id="sb"></div><div id="mk"></div><button type="button" id="flx" aria-pressed="false">≋</button></div>'
-             '<div class="tempo"><button type="button" class="tb" id="pr" aria-label="-1 h">‹</button><button type="button" class="tb" id="play" aria-label="play">▶</button>'
-             '<button type="button" class="tb" id="nx" aria-label="+1 h">›</button><div class="cursore"><input type="range" id="cur" min="0" max="47" value="0" aria-label="czas"><div id="gg"></div></div></div>'
-             '<div class="tl" id="tl"></div><div class="leg" id="leg"></div><div class="info" id="info"></div></div>')
+    html_ = {
+        "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas>{etichette}<div id="mk"></div></div>'
+               f'<canvas id="lc"></canvas><canvas id="pc"></canvas>{nord}<div class="sb" id="sb"></div>'
+               '<button type="button" id="flx" aria-pressed="false">≋</button></div>'),
+        "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',
+        "base": ('<div class="tempo"><button type="button" class="tb" id="pr" aria-label="-1 h">‹</button><button type="button" class="tb" id="play" aria-label="play">▶</button>'
+                 '<button type="button" class="tb" id="nx" aria-label="+1 h">›</button><div class="cursore"><input type="range" id="cur" min="0" max="47" value="0" aria-label="czas"><div id="gg"></div></div></div>'
+                 '<div class="tl" id="tl"></div><div class="leg" id="leg"></div>'),
+    }
     js = JS_MAPPA.replace("__DATI__", json.dumps(dati, separators=(",", ":"))).replace("__TXT__", json.dumps(JS, ensure_ascii=False))
     return html_, js
 
@@ -467,14 +470,18 @@ def fonti():
 def pagina(ris, mappa=None):
     mappa = {k: m for k, m in (mappa or {}).items() if m.get("base") and m.get("campi") and m.get("jpg")} or None
     corpi = "".join(corpo(ris, l, mappa) for l in ("pl", "it"))
-    if mappa:
-        mh, js = blocco_mappa(ris, mappa)
-    else:
-        mh, js = "", JS_MAPPA.replace("__DATI__", "null").replace("__TXT__", json.dumps(JS, ensure_ascii=False))
-    return f"""<!DOCTYPE html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>{e(CFG['titolo']['pl'])}</title><style>{fonti() if mappa else ''}{CSS}{CSS_MAPPA}</style></head><body data-l="pl"><main>
-<div class="lsw"><button type="button" data-l="pl" aria-pressed="true">PL</button><button type="button" data-l="it" aria-pressed="false">IT</button></div>
-{corpi}
-<div hidden>{mh}</div>
-</main><script>{js}</script></body></html>"""
+    lsw = '<div class="lsw"><button type="button" data-l="pl" aria-pressed="true">PL</button><button type="button" data-l="it" aria-pressed="false">IT</button></div>'
+    testa = f"""<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>{e(CFG['titolo']['pl'])}</title><style>{fonti() if mappa else ''}{CSS}{CSS_MAPPA}</style></head>"""
+    if not mappa:
+        js = JS_MAPPA.replace("__DATI__", "null").replace("__TXT__", json.dumps(JS, ensure_ascii=False))
+        return f"""{testa}<body data-l="pl"><main>{lsw}{corpi}</main><script>{js}</script></body></html>"""
+    mh, js = blocco_mappa(ris, mappa)
+    return f"""{testa}<body data-l="pl" class="piena">
+{mh['mw']}
+<div id="testa"><div class="tt" id="tt"></div>{lsw}</div>
+{mh['barre']}
+<div id="info" class="info"></div>
+<div id="cas"><div class="man" id="man"><i></i></div><div id="base">{mh['base']}</div><div class="altro" id="altro"><main>{corpi}</main></div></div>
+<script>{js}</script></body></html>"""

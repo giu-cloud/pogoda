@@ -55,7 +55,7 @@ def rilievo(bbox):
     def url(la, lo):
         nome = f"Copernicus_DSM_COG_10_{ns(la)}_00_{eo(lo)}_00_DEM"
         return f"https://copernicus-dem-30m.s3.amazonaws.com/{nome}/{nome}.tif"
-    return mosaico(url, 1, bbox, Resampling.bilinear, np.float32, 0).astype(np.float32)
+    return mosaico(url, 1, bbox, Resampling.cubic, np.float32, 0).astype(np.float32)
 
 
 def copertura(bbox):
@@ -189,7 +189,11 @@ def carta(lat, lon, quota, lato):
     # ombreggiatura come in Shift: luce da nord-ovest alta 45 gradi, mai troppo scura
     passo = lato * 1000 / NB
     esag = 3.2 if lato > 30 else (2.6 if lato > 10 else 2.0)
-    gy, gx = np.gradient(z, passo)
+    zo = z
+    if passo < 20:  # carte strette: il rilievo a 30 m ingrandito fa le faccette, lo ammorbidisco solo per l'ombra
+        from scipy.ndimage import gaussian_filter
+        zo = gaussian_filter(z, 12.0 / passo)
+    gy, gx = np.gradient(zo, passo)
     dzdx, dzdy = gx * esag, -gy * esag
     rel = np.clip((0.5 * dzdx - 0.5 * dzdy + 0.7071) / np.sqrt(dzdx ** 2 + dzdy ** 2 + 1.0) / 0.7071, 0.0, 1.45)
     rgb *= np.clip(0.52 + 0.48 * rel, 0.55, 1.16)[..., None]
