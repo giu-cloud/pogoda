@@ -100,3 +100,7 @@ body.piena{overflow:hidden;height:100dvh;overscroll-behavior:none}
 #cas:not(.aperto) #base .leg p{display:none}
 @media (min-width:900px){#cas #base .leg p{display:block!important}}
 body.cas-aperto #flx,body.cas-aperto .sb{opacity:0;pointer-events:none}
+/* riquadro dei valori sopra la carta: sempre chiaro con scritte scure, anche col tema scuro */
+#info .ig{color:#14140f;border-color:rgba(90,61,30,.25)}
+#info .ig span{color:#6b6257}
+#info .ig b{color:#14140f}
