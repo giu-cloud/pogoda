@@ -4,6 +4,7 @@ name: pogoda
 on:
   schedule:
     - cron: "17 * * * *"  # ogni ora: stazioni fresche per "adesso" e per correggere le prime ore
+    - cron: "47 * * * *"  # riserva: GitHub scarta molti giri programmati nelle ore di punta
   workflow_dispatch:
     inputs:
       forza:
