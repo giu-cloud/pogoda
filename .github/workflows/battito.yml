@@ -1,0 +1,49 @@
+name: battito
+# Il "battito": GitHub salta molti giri programmati (cron) dei depositi pubblici, anche per mezza giornata.
+# Questo lavoro resta acceso per ~5 ore e 45 minuti, guarda ogni 5 minuti e rilancia i giri che mancano:
+#   - pogoda  (Polonia: stazioni, modelli, pagine): se l'ultimo giro e' piu' vecchio di 28 minuti
+#   - pistrice e pietro (Lens, due volte al giorno): se l'ultimo giro riuscito e' piu' vecchio di 13 ore
+# Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
+# Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: battito
+  cancel-in-progress: false
+jobs:
+  battito:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: guarda e rilancia
+        run: |
+          # eta' in minuti dell'ultimo giro "buono o in corso" di un lavoro (999999 se non ce n'e')
+          eta() {
+            gh api "repos/$REPO/actions/workflows/$1.yml/runs?per_page=15" \
+              --jq '[.workflow_runs[] | select(.status != "completed" or .conclusion == "success") | .created_at] | first // empty' \
+              | python3 -c "
+          import sys, datetime as d
+          s = sys.stdin.read().strip()
+          print(999999 if not s else int((d.datetime.now(d.timezone.utc) - d.datetime.fromisoformat(s.replace('Z', '+00:00'))).total_seconds() // 60))"
+          }
+          rilancia() {
+            echo "$(date -u +%H:%MZ) rilancio $1"
+            gh api -X POST "repos/$REPO/actions/workflows/$1.yml/dispatches" -f ref=main "${@:2}" || echo "lancio di $1 non riuscito"
+          }
+          fine=$(( $(date +%s) + 5*3600 + 45*60 ))
+          while [ "$(date +%s)" -lt "$fine" ]; do
+            [ "$(eta pogoda)" -gt 28 ] && rilancia pogoda -f 'inputs[forza]=0'
+            [ "$(eta pistrice)" -gt 780 ] && rilancia pistrice
+            [ "$(eta pietro)" -gt 780 ] && rilancia pietro
+            sleep 300
+          done
+      - name: rilancia il battito
+        run: gh api -X POST "repos/$REPO/actions/workflows/battito.yml/dispatches" -f ref=main
