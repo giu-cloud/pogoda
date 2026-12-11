@@ -48,18 +48,39 @@ let BIN;
 try{P=JSON.parse(await new Response(new Blob([dec(D.gz)]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
  BIN=new Uint8Array(await new Response(new Blob([dec(D.bin)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
 catch(e){Q('info').innerHTML='<p class="vuoto">Questo browser è troppo vecchio per aprire la carta: aggiornalo e riprova.</p>';return}
-const ORE=P.ore,nx=D.nx,ny=D.ny,KB=D.kb,N=nx*ny,NH=ORE.length;
+const ORE0=P.ore,nx=D.nx,ny=D.ny,KB=D.kb,N=nx*ny,NH0=ORE0.length;
 // i campi sono differenze ora per ora (forza e raffica in mezzi nodi, direzione in 128 passi): qui si risommano
-{let acc=new Uint8Array(N);for(let f=0;f<3;f++){acc.fill(0);for(let n=0;n<NH;n++){const o=(f*NH+n)*N;for(let k=0;k<N;k++){acc[k]=(acc[k]+BIN[o+k])&255;BIN[o+k]=acc[k]}}}}
+function somma(B,nh,nc,n_){const acc=new Uint8Array(n_);for(let f=0;f<nc;f++){acc.fill(0);for(let n=0;n<nh;n++){const o=(f*nh+n)*n_;for(let k=0;k<n_;k++){acc[k]=(acc[k]+B[o+k])&255;B[o+k]=acc[k]}}}}
+somma(BIN,NH0,3,N);
+// modelli: quello di sempre e, se ci sono, Phoenician 1 km e Kothon 333 m (griglia piu' rada, portata a 100 m quando serve)
+const MOD=[{nome:'ECMWF e ICON-2I',sig:'ECMWF + ICON-2I',ORE:ORE0}];
+for(const a of (D.alt||[])){try{const B=new Uint8Array(await new Response(new Blob([dec(a.bin)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),na=a.nx*a.ny,nh=a.idx.length;somma(B,nh,2,na);
+ MOD.push({nome:a.nome,sig:a.sig,alt:a,B:B,na:na,NH:nh,k:a.k,corsa:a.corsa,ORE:a.idx.map(i=>({t:ORE0[i].t,pr:ORE0[i].pr,ca:ORE0[i].ca}))})}catch(e){}}
+let mi=0,ORE=MOD[0].ORE;
 const MAR=new Uint8Array(N);{const m=dec(P.mare);for(let k=0;k<N;k++)MAR[k]=(m[k>>3]>>(7-(k&7)))&1}
 // valore di un campo del modello (griglia grossa su tutto il dominio) nel punto i,j della carta, bilineare
 function bl(a,i,j){const gx=(i+D.m+.5)/D.NX*(D.gx-1),gy=(j+D.m+.5)/D.NY*(D.gy-1),x0=Math.min(D.gx-2,Math.floor(gx)),y0=Math.min(D.gy-2,Math.floor(gy)),wx=gx-x0,wy=gy-y0,q=y0*D.gx+x0;
  return(a[q]*(1-wx)+a[q+1]*wx)*(1-wy)+(a[q+D.gx]*(1-wx)+a[q+D.gx+1]*wx)*wy}
-function ora(n){const o=ORE[n];if(o.S)return o;
- const V=BIN.subarray(n*N,n*N+N),G=BIN.subarray((NH+n)*N,(NH+n)*N+N),Dd=BIN.subarray((2*NH+n)*N,(2*NH+n)*N+N);
+function oraBase(n){const o=ORE0[n];if(o.S)return o;
+ const V=BIN.subarray(n*N,n*N+N),G=BIN.subarray((NH0+n)*N,(NH0+n)*N+N),Dd=BIN.subarray((2*NH0+n)*N,(2*NH0+n)*N+N);
  o.S=new Float32Array(N);o.G=new Float32Array(N);o.U=new Float32Array(N);o.W=new Float32Array(N);
  for(let k=0;k<N;k++){const s=V[k]/2,a=Dd[k]*Math.PI/64;o.S[k]=s;o.G[k]=G[k]/2;o.U[k]=-s*Math.sin(a);o.W[k]=-s*Math.cos(a)}
  return o}
+// griglia rada -> griglia della carta (bilineare, sugli stessi estremi)
+function ing(c,xa,ya){const o=new Float32Array(N),fx=new Float32Array(nx),ix=new Int32Array(nx);
+ for(let i=0;i<nx;i++){let f=Math.max(0,Math.min(xa-1,(i+.5)/nx*xa-.5));const i0=Math.min(xa-2,Math.floor(f));fx[i]=f-i0;ix[i]=i0}
+ for(let j=0;j<ny;j++){const f=Math.max(0,Math.min(ya-1,(j+.5)/ny*ya-.5)),j0=Math.min(ya-2,Math.floor(f)),wy=f-j0,r0=j0*xa,r1=r0+xa;
+  for(let i=0;i<nx;i++){const i0=ix[i],wx=fx[i];o[j*nx+i]=(c[r0+i0]*(1-wx)+c[r0+i0+1]*wx)*(1-wy)+(c[r1+i0]*(1-wx)+c[r1+i0+1]*wx)*wy}}
+ return o}
+// Phoenician e Kothon non danno la raffica: si usa il rapporto raffica/vento del modello di sempre alla stessa ora
+const AC={};
+function oraAlt(M,n){const a=M.alt,na=M.na,V=M.B.subarray(n*na,n*na+na),Dd=M.B.subarray((M.NH+n)*na,(M.NH+n)*na+na),b=oraBase(a.idx[n]),m=M.ORE[n];
+ const Sc=new Float32Array(na),Uc=new Float32Array(na),Wc=new Float32Array(na);
+ for(let k=0;k<na;k++){const s=V[k]/2,an=Dd[k]*Math.PI/64;Sc[k]=s;Uc[k]=-s*Math.sin(an);Wc[k]=-s*Math.cos(an)}
+ const o={S:ing(Sc,a.nx,a.ny),U:ing(Uc,a.nx,a.ny),W:ing(Wc,a.nx,a.ny),G:new Float32Array(N),t:m.t,pr:m.pr,ca:m.ca,a2:null};
+ for(let k=0;k<N;k++){const r=Math.min(2.5,Math.max(1,b.G[k]/Math.max(b.S[k],1)));o.G[k]=Math.max(o.S[k],o.S[k]*r)}
+ return o}
+function ora(n){if(!MOD[mi].alt)return oraBase(n);const k=mi+':'+n;if(AC[k])return AC[k];const ks=Object.keys(AC);if(ks.length>6)delete AC[ks[0]];return AC[k]=oraAlt(MOD[mi],n)}
 // scala del vento in nodi (come in Shift) e forza Beaufort
 const WS=[[0,[150,190,228]],[5,[76,175,80]],[10,[192,202,51]],[15,[255,179,0]],[20,[255,112,67]],[25,[229,57,53]],[32,[142,36,170]],[40,[90,20,110]]];
 function sfuma(S,v){if(v<=S[0][0])return S[0][1];for(let i=1;i<S.length;i++)if(v<=S[i][0]){const a=S[i-1],b=S[i],t=(v-a[0])/(b[0]-a[0]);return[a[1][0]+(b[1][0]-a[1][0])*t,a[1][1]+(b[1][1]-a[1][1])*t,a[1][2]+(b[1][2]-a[1][2])*t]}return S[S.length-1][1]}
@@ -134,17 +155,24 @@ function giorni(){let s='';for(let n=0;n<ORE.length;n++){const t=new Date(ORE[n]
   const x=(n/(ORE.length-1)*100).toFixed(2);if(hr===0&&n>0)s+='<i style="left:'+x+'%"></i>';if(hr===12)s+='<em style="left:'+x+'%">'+new Intl.DateTimeFormat('it',{weekday:'short',timeZone:'Europe/Rome'}).format(t)+'</em>'}
  Q('gg').innerHTML=s}
 function testi(){const o=ora(h),t=new Date(o.t+':00Z');
- Q('tl').textContent=new Intl.DateTimeFormat('it',{weekday:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}).format(t);
- const reg=o.a2>=1?"Aria rimescolata: il vento scavalca i monti.":o.a2>=0.25?"Aria poco stabile: il vento in parte scavalca, in parte aggira i monti.":"Aria stabile: il vento aggira i monti e lascia ridossi lunghi.";
+ Q('tl').textContent=new Intl.DateTimeFormat('it',{weekday:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}).format(t)+(MOD[mi].alt?' · '+(MOD[mi].nome.indexOf('Kothon')===0&&!MOD[mi].k[h]?'1 km (Kothon di giorno)':MOD[mi].nome):'');
+ const reg=o.a2==null?'':o.a2>=1?"Aria rimescolata: il vento scavalca i monti.":o.a2>=0.25?"Aria poco stabile: il vento in parte scavalca, in parte aggira i monti.":"Aria stabile: il vento aggira i monti e lascia ridossi lunghi.";
  if(strato==='pioggia'){Q('leg').innerHTML='<div class="lt">Pioggia e temporali</div><div class="bande">'+SP.map(s=>'<div><i style="background:'+rgb(s[1])+'"></i>'+num(s[0],s[0]<1?1:0)+'</div>').join('')+'<div><i style="background:rgb(150,60,190)"></i>⚡</div></div><p>Pioggia in mm all\'ora. Viola: possibili temporali, dove c\'è energia nell\'aria (CAPE) e piove.</p>'}
  else{const b=[[0,'calma'],[5,'debole'],[10,'moderato'],[15,'teso'],[20,'fresco'],[25,'forte'],[32,'burrasca'],[40,'']];
-  Q('leg').innerHTML='<div class="lt">'+(strato==='vento'?'Vento a 10 m':'Raffiche')+' · nodi</div><div class="bande" style="grid-template-columns:repeat(7,1fr)">'+b.slice(0,7).map(s=>'<div><i style="background:'+rgb(sfuma(WS,s[0]+2.5))+'"></i>'+s[0]+'+<small>'+s[1]+'</small></div>').join('')+'</div><p>'+reg+(o.q?' A 750 m: '+o.q[0]+' nodi da '+rosa(o.q[1])+'.':'')+(strato==='raff'?' Le raffiche sono più forti dove il vento esce da terra o dalla scia di un monte.':'')+'</p>'}
+  Q('leg').innerHTML='<div class="lt">'+(strato==='vento'?'Vento a 10 m':'Raffiche'+(MOD[mi].alt?' stimate':''))+' · nodi</div><div class="bande" style="grid-template-columns:repeat(7,1fr)">'+b.slice(0,7).map(s=>'<div><i style="background:'+rgb(sfuma(WS,s[0]+2.5))+'"></i>'+s[0]+'+<small>'+s[1]+'</small></div>').join('')+'</div><p>'+reg+(o.q?' A 750 m: '+o.q[0]+' nodi da '+rosa(o.q[1])+'.':'')+(strato==='raff'?' Le raffiche sono più forti dove il vento esce da terra o dalla scia di un monte.':'')+'</p>'}
  if(sel==null){Q('info').innerHTML='<p class="vuoto">Tocca la carta: nel punto compaiono vento, raffiche e pioggia.</p>';return}
  const i=sel%nx,j=Math.floor(sel/nx),u=o.U[sel],w=o.W[sel],d=(Math.atan2(-u,-w)*180/Math.PI+360)%360,p=pioggia(o,i,j),tt=temporale(o,i,j);
  Q('info').innerHTML='<div class="ig"><span>Vento</span><b>'+num(o.S[sel],0)+' nodi · forza '+forza(o.S[sel])+'</b><span>Da</span><b>'+rosa(d)+' · '+nome(d)+' ('+Math.round(d)+'°)</b><span>Raffiche</span><b>'+num(o.G[sel],0)+' nodi</b><span>Pioggia</span><b>'+(p>=0.1?num(p,1)+' mm/h':'niente')+(tt>0.15?' · temporale possibile':'')+'</b><span>Dove</span><b>'+(MAR[sel]?'mare':'terra')+'</b></div>'}
 function premi(g,v){document.querySelectorAll('#'+g+' button[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
 Q('viste').innerHTML=VISTE.map(v=>'<button type="button" data-v="'+v+'">'+v+'</button>').join('');
 Q('viste').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vista=b.dataset.v;premi('viste',vista);part=[];sel=null;disegna()});
+if(MOD.length>1){const r=document.createElement('div');r.className='riga';r.id='modelli';
+ r.innerHTML=MOD.map((m,k)=>'<button type="button" data-m="'+k+'" aria-pressed="'+(k===0)+'">'+m.sig+'</button>').join('');Q('strati').after(r);
+ r.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.m;if(k===mi)return;
+  const t=Date.parse(ORE[h].t+':00Z');mi=k;ORE=MOD[k].ORE;let best=0,bd=1e18;for(let n=0;n<ORE.length;n++){const d=Math.abs(Date.parse(ORE[n].t+':00Z')-t);if(d<bd){bd=d;best=n}}
+  h=best;Q('cur').max=ORE.length-1;Q('cur').value=h;r.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const pm=Q('pmod');if(pm)pm.hidden=!MOD[k].alt;giorni();part=[];disegna()});
+ const pm=Q('pmod');if(pm){pm.hidden=true;const c=MOD[1].corsa;if(c)pm.querySelector('span').textContent=new Intl.DateTimeFormat('it',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}).format(new Date(c))}}
 Q('strati').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;strato=b.dataset.v;premi('strati',strato);disegna()});
 Q('flx').addEventListener('click',()=>{flusso=!flussoAttivo();aggiornaFlusso()});
 Q('cur').max=ORE.length-1;Q('cur').addEventListener('input',e=>{h=+e.target.value;disegna()});
@@ -205,6 +233,7 @@ def pagina(dati, base, mime="image/webp"):
 <div class="cursore"><input type="range" id="cur" min="0" value="0" aria-label="ora"><div id="gg"></div></div></div>
 <div class="tl" id="tl"></div><div class="leg" id="leg"></div><div class="info" id="info"></div></div>
 <div class="card note"><p>Vento e raffiche a 10 m, in nodi, quadretti di {dati['dx']:.0f} m. Il vento di {modello} è ricalcolato sul rilievo vero{l2}: si vedono ridossi, accelerazioni e il vento che si incanala tra i monti. Le scie bianche mostrano il flusso. Pioggia e temporali vengono da ICON-2I.</p>
-<p>Fonti: ECMWF e ICON-2I via Open-Meteo.com (CC BY 4.0); radar Sentinel-1, Copernicus; rilievo Copernicus DEM GLO-30; copertura del suolo ESA WorldCover 2021 (CC BY 4.0); nomi © OpenStreetMap (ODbL).</p></div>
+<p id="pmod" hidden>Con i tasti del modello puoi scegliere tra ECMWF + ICON-2I, Phoenician 1 km e Kothon 333 m. Phoenician e Kothon sono modelli sperimentali (WRF) ancora in prova e non verificati: Kothon copre solo un riquadro attorno al golfo e solo le ore di luce, altrove vale il 1 km. Le raffiche si stimano dal rapporto raffica/vento degli altri modelli; pioggia e temporali restano quelli degli altri modelli. Ultima corsa: <span></span>.</p>
+<p>Fonti: ECMWF e ICON-2I via Open-Meteo.com (CC BY 4.0); Phoenician e Kothon: WRF con dati ECMWF open data (CC BY 4.0); radar Sentinel-1, Copernicus; rilievo Copernicus DEM GLO-30; copertura del suolo ESA WorldCover 2021 (CC BY 4.0); nomi © OpenStreetMap (ODbL).</p></div>
 <img id="base" alt="" hidden src="data:{mime};base64,{base}">
 </main><script>{JS.replace("__ETICHETTE__", ETICHETTE).replace("__DATI__", json.dumps(dati, separators=(",", ":"), ensure_ascii=False))}</script></body></html>"""

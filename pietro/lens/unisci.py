@@ -85,6 +85,15 @@ def main():
         for k in ("mv", "md", "r"):
             o.pop(k, None)
     P.pop("quota", None)
+    d["alt"] = []
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pistrice"))
+        import fenice
+        cart = os.environ.get("FENICE_DIR", "fenice")
+        if os.path.isdir(cart):
+            d["alt"] = fenice.alternative(d, P["ore"], cart)
+    except Exception as ex:
+        print("Phoenician e Kothon non aggiunti:", ex)
     blocchi = []
     for k in ("v", "g", "d"):
         a = np.stack(campi_[k])

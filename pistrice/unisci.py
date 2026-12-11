@@ -75,7 +75,16 @@ def main():
     except Exception as ex:
         print("onde non lette:", ex)
     dati = {k: d[k] for k in ("nx", "ny", "dx", "m", "NX", "NY", "gx", "gy", "interno", "generato") if k in d}
-    dati.update({"modello": d.get("nome_modello") or d.get("modello"), "onde": onde,
+    alt = []
+    try:
+        sys.path.insert(0, QUI)
+        import fenice
+        cart = os.environ.get("FENICE_DIR", "fenice")
+        if os.path.isdir(cart):
+            alt = fenice.alternative(d, [x[0] for x in ore_out], cart)
+    except Exception as ex:
+        print("Phoenician e Kothon non aggiunti:", ex)
+    dati.update({"alt": alt, "modello": d.get("nome_modello") or d.get("modello"), "onde": onde,
                  "gz": base64.b64encode(gzip.compress(json.dumps(pacco, separators=(",", ":")).encode(), 9)).decode(),
                  "bin": base64.b64encode(gzip.compress(np.concatenate(bin_).tobytes(), 9)).decode()})
     sys.path.insert(0, QUI)
