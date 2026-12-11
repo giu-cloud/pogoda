@@ -87,8 +87,11 @@ def main():
     P.pop("quota", None)
     d["alt"] = []
     try:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pistrice"))
-        import fenice
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "fenice", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pistrice", "fenice.py"))
+        fenice = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fenice)
         cart = os.environ.get("FENICE_DIR", "fenice")
         if os.path.isdir(cart):
             d["alt"] = fenice.alternative(d, P["ore"], cart)
