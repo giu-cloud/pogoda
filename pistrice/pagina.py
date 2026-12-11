@@ -41,9 +41,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfe3ec;font:15px/1.4 
 .strati button,.tondo{font:inherit;font-size:12px;font-weight:650;border:0;background:rgba(255,255,255,.9);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#14171c;border-radius:12px;padding:7px 10px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;min-width:74px;text-align:center}
 .strati button[aria-pressed=true]{background:#14171c;color:#fff}
 #flx[aria-pressed=true]{background:#1f3a66;color:#fff}
-#modbox{position:relative;margin-top:4px}#modbox>#mod{width:100%;box-sizing:border-box}
-.modelli{position:absolute;right:calc(100% + 8px);top:0;display:flex;flex-direction:column;gap:5px}.modelli[hidden]{display:none}
-.modelli button{min-width:0;font-size:12px;padding:8px 11px;white-space:nowrap}
+#modbox{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:8px 0 0}#modbox>span{font-size:11px;color:#55585e;margin-right:2px}
+#modbox button{min-width:0;font-size:12px;padding:7px 10px;white-space:nowrap;border-radius:16px;border:1px solid #cfd2d8;background:#fff;color:#1b1d21;cursor:pointer}
+#modbox button[aria-pressed=true]{background:#14233b;border-color:#14233b;color:#fff}
 .leaflet-container{background:#cfe3ec;font:inherit}
 .leaflet-control-attribution{font-size:9px!important;background:rgba(255,255,255,.6)!important;margin-bottom:var(--cassetto,118px)!important}
 .leaflet-control-zoom{display:none}
@@ -100,7 +100,7 @@ catch(e){document.body.insertAdjacentHTML('beforeend','<p style="position:fixed;
 const ORE0=P.ore,NH0=ORE0.length,nx=D.nx,ny=D.ny,N=nx*ny,[S0,N0,O0,E0]=D.interno;
 function somma(B,nh,nc,n_){const acc=new Uint8Array(n_);for(let f=0;f<nc;f++){acc.fill(0);for(let n=0;n<nh;n++){const o=(f*nh+n)*n_;for(let k=0;k<n_;k++){acc[k]=(acc[k]+B[o+k])&255;B[o+k]=acc[k]}}}}
 somma(BIN,NH0,3,N);
-// modelli: quello di sempre e, se ci sono, Phoenician 1 km e Kothon 333 m (griglia piu' rada, portata a 100 m quando serve)
+// modelli: quello di sempre e, se ci sono, Phoenician 3 km, 1 km e Kothon 333 m (griglia piu' rada, portata a 100 m quando serve)
 const MOD=[{nome:D.modello||'ECMWF e ICON-2I',sig:'ECMWF + ICON-2I',ORE:ORE0,NH:NH0}];
 for(const a of (D.alt||[])){try{const B=await gunzip(a.bin,false),na=a.nx*a.ny,nh=a.idx.length;somma(B,nh,2,na);
  MOD.push({nome:a.nome,sig:a.sig,alt:a,B:B,na:na,NH:nh,k:a.k,corsa:a.corsa,ORE:a.idx.map(i=>Object.assign({},ORE0[i],{a2:null,q:null}))})}catch(e){}}
@@ -263,14 +263,12 @@ document.querySelectorAll('.strati button[data-v]').forEach(b=>b.addEventListene
 Q('flx').addEventListener('click',()=>{flusso=strato==='onde'?!ondeOn():!flussoOn();aggiornaFlusso();frecceOnde()});
 const cur=Q('cur');cur.max=NH-1;cur.value=h;cur.addEventListener('input',()=>{h=+cur.value;tutto()});
 // scelta del modello
-if(MOD.length>1){const col=document.querySelector('.strati'),wm=document.createElement('div'),bt=document.createElement('button'),bx=document.createElement('div');wm.id='modbox';
- bt.type='button';bt.id='mod';bt.textContent='Modello ▾';bt.setAttribute('aria-pressed','false');bx.className='modelli';bx.hidden=true;
- bx.innerHTML=MOD.map((m,k)=>'<button type="button" data-m="'+k+'" aria-pressed="'+(k===0)+'">'+m.sig+'</button>').join('');
- wm.appendChild(bt);wm.appendChild(bx);col.appendChild(wm);
- bt.onclick=()=>{bx.hidden=!bx.hidden;bt.setAttribute('aria-pressed',!bx.hidden)};
- bx.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=+b.dataset.m;if(k===mi){bx.hidden=true;bt.setAttribute('aria-pressed','false');return}
+if(MOD.length>1){const wm=document.createElement('div');wm.id='modbox';
+ wm.innerHTML='<span>Modello</span>'+MOD.map((m,k)=>'<button type="button" data-m="'+k+'" aria-pressed="'+(k===0)+'">'+m.sig+'</button>').join('');
+ Q('sc').after(wm);
+ wm.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=+b.dataset.m;if(k===mi)return;
   const t=Date.parse(ORE[h].t+':00Z');mi=k;ORE=MOD[k].ORE;NH=MOD[k].NH;let best=0,bd=1e18;for(let n=0;n<NH;n++){const d=Math.abs(Date.parse(ORE[n].t+':00Z')-t);if(d<bd){bd=d;best=n}}
-  h=best;cur.max=NH-1;cur.value=h;bx.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));bx.hidden=true;bt.setAttribute('aria-pressed','false');
+  h=best;cur.max=NH-1;cur.value=h;wm.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   const pm=Q('pmod');if(pm)pm.hidden=!MOD[k].alt;giorni();tutto();aggiornaFlusso()});
  const pm=Q('pmod');if(pm){pm.hidden=true;const c=MOD[1].corsa;if(c){const dd=new Date(c);pm.querySelector('span').textContent=new Intl.DateTimeFormat('it',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}).format(dd)}}}
 const vai=d=>{h=Math.max(0,Math.min(NH-1,h+d));cur.value=h;tutto()};Q('prima').onclick=()=>vai(-1);Q('dopo').onclick=()=>vai(1);
@@ -318,7 +316,7 @@ def pagina(dati):
 <h3>Informazioni</h3>
 <p>Previsione ad alta risoluzione di vento, raffiche, pioggia e onde sui golfi di Palermo e Mondello, prodotta da Pistrice Sailing Weather Lab. Vento e raffiche a 10 m, in nodi; onde come altezza significativa, direzione e periodo.</p>
 <p>Si allarga con due dita. Le scie bianche mostrano il flusso e si spengono con «≋ scie». Un tocco sulla carta mostra i valori del punto, un secondo tocco li toglie.</p>
-<p id="pmod" hidden>Con il tasto «Modello» scegli tra ECMWF + ICON-2I, Phoenician 1 km e Kothon 333 m. Phoenician e Kothon sono modelli sperimentali (WRF) ancora in prova e non verificati: Kothon copre solo un riquadro attorno al golfo e solo le ore di luce, altrove vale il 1 km. Le raffiche si stimano dal rapporto raffica/vento degli altri modelli; pioggia, temporali e onde restano quelli degli altri modelli. Ultima corsa: <span></span>.</p>
+<p id="pmod" hidden>Con i tasti «Modello» scegli tra ECMWF + ICON-2I, Phoenician 3 km, Phoenician 1 km e Kothon 333 m. Phoenician (3 km e 1 km) e Kothon (333 m) sono modelli sperimentali (WRF) ancora in prova e non verificati: Kothon copre solo un riquadro attorno al golfo e solo le ore di luce, altrove vale il 1 km. Le raffiche si stimano dal rapporto raffica/vento degli altri modelli; pioggia, temporali e onde restano quelli degli altri modelli. Ultima corsa: <span></span>.</p>
 <p>Aggiornata il {gen:%d/%m alle %H:%M}, due volte al giorno. Previsione indicativa: non sostituisce i bollettini ufficiali. <span id="vecchio" style="color:#9a5b00;font-weight:600"></span></p>
 <p style="font-size:11.5px;color:#6b6e74">Fonti dei dati: ECMWF, ICON-2I e modelli del mare via Open-Meteo.com (CC BY 4.0); Phoenician e Kothon: Phoenician-Meteo (WRF, dati ECMWF open data, CC BY 4.0); Copernicus Sentinel-1; Copernicus DEM GLO-30; ESA WorldCover 2021 (CC BY 4.0); © OpenStreetMap contributors (ODbL); Leaflet (BSD).</p>
 <div class="firma"><img src="logo.png" alt=""><p><b>Pistrice Sailing · Weather Lab</b><br><i>I like the shape of the sail</i><br>Crafted by Giuseppe Ferrarella</p></div>

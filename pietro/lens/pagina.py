@@ -13,7 +13,7 @@ header{margin:0 2px 14px}h1{font-family:'Garamond Stara',Georgia,serif;font-weig
 .motto{font-family:'Garamond Stara',Georgia,serif;font-style:italic;font-size:1.2rem;color:#3d4450;margin:2px 0 6px}
 .agg{font-size:.8rem;color:var(--ink2);margin:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
-.riga{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.riga::-webkit-scrollbar{display:none}
+.riga{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}#modelli{flex-wrap:wrap;overflow:visible;align-items:center}#modelli .modl{font-size:12px;color:#6b6f76}#modelli button{font-size:13px;padding:7px 12px}.riga::-webkit-scrollbar{display:none}
 button{font:inherit;font-size:.84rem;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
 button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .mw{position:relative;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);background:#cfe3ec}
@@ -52,7 +52,7 @@ const ORE0=P.ore,nx=D.nx,ny=D.ny,KB=D.kb,N=nx*ny,NH0=ORE0.length;
 // i campi sono differenze ora per ora (forza e raffica in mezzi nodi, direzione in 128 passi): qui si risommano
 function somma(B,nh,nc,n_){const acc=new Uint8Array(n_);for(let f=0;f<nc;f++){acc.fill(0);for(let n=0;n<nh;n++){const o=(f*nh+n)*n_;for(let k=0;k<n_;k++){acc[k]=(acc[k]+B[o+k])&255;B[o+k]=acc[k]}}}}
 somma(BIN,NH0,3,N);
-// modelli: quello di sempre e, se ci sono, Phoenician 1 km e Kothon 333 m (griglia piu' rada, portata a 100 m quando serve)
+// modelli: quello di sempre e, se ci sono, Phoenician 3 km, 1 km e Kothon 333 m (griglia piu' rada, portata a 100 m quando serve)
 const MOD=[{nome:'ECMWF e ICON-2I',sig:'ECMWF + ICON-2I',ORE:ORE0}];
 for(const a of (D.alt||[])){try{const B=new Uint8Array(await new Response(new Blob([dec(a.bin)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),na=a.nx*a.ny,nh=a.idx.length;somma(B,nh,2,na);
  MOD.push({nome:a.nome,sig:a.sig,alt:a,B:B,na:na,NH:nh,k:a.k,corsa:a.corsa,ORE:a.idx.map(i=>({t:ORE0[i].t,pr:ORE0[i].pr,ca:ORE0[i].ca}))})}catch(e){}}
@@ -167,7 +167,7 @@ function premi(g,v){document.querySelectorAll('#'+g+' button[data-v]').forEach(b
 Q('viste').innerHTML=VISTE.map(v=>'<button type="button" data-v="'+v+'">'+v+'</button>').join('');
 Q('viste').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vista=b.dataset.v;premi('viste',vista);part=[];sel=null;disegna()});
 if(MOD.length>1){const r=document.createElement('div');r.className='riga';r.id='modelli';
- r.innerHTML=MOD.map((m,k)=>'<button type="button" data-m="'+k+'" aria-pressed="'+(k===0)+'">'+m.sig+'</button>').join('');Q('strati').after(r);
+ r.innerHTML='<span class="modl">Modello</span>'+MOD.map((m,k)=>'<button type="button" data-m="'+k+'" aria-pressed="'+(k===0)+'">'+m.sig+'</button>').join('');Q('strati').after(r);
  r.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.m;if(k===mi)return;
   const t=Date.parse(ORE[h].t+':00Z');mi=k;ORE=MOD[k].ORE;let best=0,bd=1e18;for(let n=0;n<ORE.length;n++){const d=Math.abs(Date.parse(ORE[n].t+':00Z')-t);if(d<bd){bd=d;best=n}}
   h=best;Q('cur').max=ORE.length-1;Q('cur').value=h;r.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
@@ -233,7 +233,7 @@ def pagina(dati, base, mime="image/webp"):
 <div class="cursore"><input type="range" id="cur" min="0" value="0" aria-label="ora"><div id="gg"></div></div></div>
 <div class="tl" id="tl"></div><div class="leg" id="leg"></div><div class="info" id="info"></div></div>
 <div class="card note"><p>Vento e raffiche a 10 m, in nodi, quadretti di {dati['dx']:.0f} m. Il vento di {modello} è ricalcolato sul rilievo vero{l2}: si vedono ridossi, accelerazioni e il vento che si incanala tra i monti. Le scie bianche mostrano il flusso. Pioggia e temporali vengono da ICON-2I.</p>
-<p id="pmod" hidden>Con i tasti del modello puoi scegliere tra ECMWF + ICON-2I, Phoenician 1 km e Kothon 333 m. Phoenician e Kothon sono modelli sperimentali (WRF) ancora in prova e non verificati: Kothon copre solo un riquadro attorno al golfo e solo le ore di luce, altrove vale il 1 km. Le raffiche si stimano dal rapporto raffica/vento degli altri modelli; pioggia e temporali restano quelli degli altri modelli. Ultima corsa: <span></span>.</p>
+<p id="pmod" hidden>Con i tasti «Modello» puoi scegliere tra ECMWF + ICON-2I, Phoenician 3 km, Phoenician 1 km e Kothon 333 m. Phoenician (3 km e 1 km) e Kothon (333 m) sono modelli sperimentali (WRF) ancora in prova e non verificati: Kothon copre solo un riquadro attorno al golfo e solo le ore di luce, altrove vale il 1 km. Le raffiche si stimano dal rapporto raffica/vento degli altri modelli; pioggia e temporali restano quelli degli altri modelli. Ultima corsa: <span></span>.</p>
 <p>Fonti: ECMWF e ICON-2I via Open-Meteo.com (CC BY 4.0); Phoenician e Kothon: WRF con dati ECMWF open data (CC BY 4.0); radar Sentinel-1, Copernicus; rilievo Copernicus DEM GLO-30; copertura del suolo ESA WorldCover 2021 (CC BY 4.0); nomi © OpenStreetMap (ODbL).</p></div>
 <img id="base" alt="" hidden src="data:{mime};base64,{base}">
 </main><script>{JS.replace("__ETICHETTE__", ETICHETTE).replace("__DATI__", json.dumps(dati, separators=(",", ":"), ensure_ascii=False))}</script></body></html>"""

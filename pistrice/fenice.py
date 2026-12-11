@@ -1,4 +1,4 @@
-"""Phoenician (1 km) e Kothon (333 m) sulla griglia della carta, accanto al modello di prima (ECMWF e ICON-2I).
+"""Phoenician (3 km e 1 km) e Kothon (333 m) sulla griglia della carta, accanto al modello di prima (ECMWF e ICON-2I).
 
 I GRIB li fa il deposito pubblico Phoenician-Meteo/shift-wrf (release "prove-grib"):
   - ultima_tirreno-sud-palermo.json: indice dell'ultima corsa intera a 1 km sul golfo di Palermo;
@@ -39,8 +39,14 @@ def scarica(cart):
     os.makedirs(cart, exist_ok=True)
     gh("release", "download", REL, "-R", RIF, "-p", INDICE, "-D", cart, "--clobber")
     corsa = json.load(open(os.path.join(cart, INDICE)))["corsa_id"]
-    gh("release", "download", REL, "-R", RIF, "-p", f"phoenician_tirreno-sud-palermo_{corsa}_h*_inv-no_2dom_1km.grb2",
-       "-D", cart, "--clobber")
+    for d in ("1km", "3km"):
+        try:
+            gh("release", "download", REL, "-R", RIF, "-p", f"phoenician_tirreno-sud-palermo_{corsa}_h*_inv-no_2dom_{d}.grb2",
+               "-D", cart, "--clobber")
+        except Exception as e:
+            if d == "1km":
+                raise
+            print("3 km non scaricato:", e)
     try:
         rid = gh("api", f"repos/{RIF}/releases/tags/{REL}", "--jq", ".id").strip()
         nomi = gh("api", "--paginate", f"repos/{RIF}/releases/{rid}/assets?per_page=100", "--jq", ".[].name").split()
@@ -105,13 +111,13 @@ def pesi_kothon(glat, glon, lat, lon):
     return np.clip((d - SFUMA_KM[0]) / (SFUMA_KM[1] - SFUMA_KM[0]), 0, 1)
 
 
-def istanti_1km(cart):
-    """{istante: (lat, lon, u, v)}, dove due pezzi si toccano vale il pezzo dopo; e la corsa."""
+def istanti_1km(cart, dom="1km"):
+    """{istante: (lat, lon, u, v)}, dove due pezzi si toccano vale il pezzo dopo; e la corsa. dom: "1km" o "3km"."""
     corsa = json.load(open(os.path.join(cart, INDICE)))["corsa_id"]
     def inizio(f):
         return int(re.search(r"_h(\d+)_", os.path.basename(f)).group(1))
     out = {}
-    for f in sorted(glob.glob(os.path.join(cart, f"phoenician_tirreno-sud-palermo_{corsa}_h*_inv-no_2dom_1km.grb2")), key=inizio):
+    for f in sorted(glob.glob(os.path.join(cart, f"phoenician_tirreno-sud-palermo_{corsa}_h*_inv-no_2dom_{dom}.grb2")), key=inizio):
         out.update(leggi(f))
     return out, corsa
 
@@ -131,7 +137,7 @@ def istanti_kothon(cart):
     return out
 
 
-FATTORE = {"1km": 4, "333m": 3}  # celle della carta (100 m) per cella salvata: 400 m per il 1 km, 300 m per Kothon
+FATTORE = {"3km": 6, "1km": 4, "333m": 3}  # celle della carta (100 m) per cella salvata: 600 m per il 3 km, 400 m per il 1 km, 300 m per Kothon
 
 
 def codifica(v, dd):
@@ -161,11 +167,19 @@ def alternative(d, ore, cart):
     if not uno:
         return []
     kot = istanti_kothon(cart)
+    try:
+        tre = istanti_1km(cart, "3km")[0]
+    except Exception as e:
+        print("Phoenician 3 km non letto:", e)
+        tre = {}
     S0, N0, O0, E0 = d["interno"]
     out = []
     emessa = dt.datetime.strptime(corsa, "%Y%m%d_%H").strftime("%Y-%m-%dT%H:%MZ")
-    for nome, titolo, sig in (("1km", "Phoenician 1 km", "Phoenician 1 km"), ("333m", "Kothon 333 m", "Kothon 333 m")):
+    for nome, titolo, sig in (("3km", "Phoenician 3 km", "Phoenician 3 km"), ("1km", "Phoenician 1 km", "Phoenician 1 km"),
+                              ("333m", "Kothon 333 m", "Kothon 333 m")):
         if nome == "333m" and not kot:
+            continue
+        if nome == "3km" and not tre:
             continue
         nx, ny = max(8, round(d["nx"] / FATTORE[nome])), max(8, round(d["ny"] / FATTORE[nome]))
         lat = N0 - (np.arange(ny) + .5) / ny * (N0 - S0)
@@ -174,9 +188,10 @@ def alternative(d, ore, cart):
         for n, o in enumerate(ore):
             o = o[0] if isinstance(o, tuple) else o
             t = dt.datetime.strptime(o["t"], "%Y-%m-%dT%H:%M")
-            if t not in uno:
+            sorg = tre if nome == "3km" else uno
+            if t not in sorg:
                 continue
-            glat, glon, u1, v1 = uno[t]
+            glat, glon, u1, v1 = sorg[t]
             U, V, usa = su_griglia(glat, glon, u1, lat, lon), su_griglia(glat, glon, v1, lat, lon), 0
             if nome == "333m" and t in kot:
                 kla, klo, uk, vk, _c = kot[t]
