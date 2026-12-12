@@ -73,6 +73,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfe3ec;font:15px/1.4 
 .cursore{flex:1;min-width:0;position:relative;padding-bottom:15px}.cursore input{width:100%;margin:0;accent-color:#9c1a24}
 #gg{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:10.5px;color:#6b6e74}
 #gg i{position:absolute;top:-13px;width:1px;height:8px;background:#d8d5cc}#gg em{position:absolute;transform:translateX(-50%);font-style:normal}
+#cop{position:relative;margin:2px 8px 0;font-size:9.5px;color:#55585e}
+#cop div{position:relative;height:11px;margin-top:2px;border-radius:3px;background:#efede6;cursor:pointer}
+#cop div b{position:absolute;top:0;bottom:0;background:#9fb3c8;border-radius:3px}
+#cop div.su b{background:#14233b}
+#cop div span{position:absolute;left:4px;top:-1px;line-height:12px;font-weight:600;color:#14171c;text-shadow:0 0 2px #fff,0 0 2px #fff;pointer-events:none;white-space:nowrap}
+#cop .adesso{position:absolute;top:0;bottom:0;width:2px;background:#9c1a24;margin-left:-1px;pointer-events:none}
 .ora{display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 6px}
 .ora b{font-size:16px;font-variant-numeric:tabular-nums;text-transform:capitalize;white-space:nowrap}.ora span{font-size:11.5px;color:#6b6e74;text-align:right;margin-left:10px}
 .scala{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin:6px 0 0;text-align:center;font-size:10.5px;color:#55585e;font-variant-numeric:tabular-nums}
@@ -244,7 +250,21 @@ map.on('click',e=>{if(sel){sel=null}else{const v=valori(h,e.latlng);sel=v?e.latl
 map.on('zoomend',()=>{if(sel)bolla()});
 // ---- cassetto
 function giorni(){let s='';for(let n=0;n<NH;n++){const t=new Date(ORE[n].t+':00Z'),hr=+new Intl.DateTimeFormat('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Rome'}).format(t),x=(n/(NH-1)*100).toFixed(2);
- if(hr===0&&n>0)s+='<i style="left:'+x+'%"></i>';if(hr===12)s+='<em style="left:'+x+'%">'+new Intl.DateTimeFormat('it',{weekday:'short',timeZone:'Europe/Rome'}).format(t)+'</em>'}Q('gg').innerHTML=s}
+ if(hr===0&&n>0)s+='<i style="left:'+x+'%"></i>';if(hr===12)s+='<em style="left:'+x+'%">'+new Intl.DateTimeFormat('it',{weekday:'short',timeZone:'Europe/Rome'}).format(t)+'</em>'}Q('gg').innerHTML=s;copertura()}
+// fascia dei modelli sotto il cursore (Giano 12/12, come in Shift): per ogni modello le ore che copre, sulla stessa scala
+// del cursore; Kothon solo dove c'è davvero (di giorno). Un tocco sulla riga sceglie il modello.
+function copertura(){const C=Q('cop');if(!C)return;if(MOD.length<2){C.innerHTML='';return}
+ const t0=Date.parse(ORE[0].t+':00Z'),t1=Date.parse(ORE[NH-1].t+':00Z'),L=t1-t0||1,px=t=>Math.max(0,Math.min(100,(t-t0)/L*100));
+ let s='';MOD.forEach((M,k)=>{let seg=[],a=null,b=null;
+  M.ORE.forEach((o,n)=>{if(M.k&&M.nome.indexOf('Kothon')===0&&!M.k[n])return;const t=Date.parse(o.t+':00Z');
+   if(a!==null&&t-b>1.5*3600e3){seg.push([a,b]);a=null}if(a===null)a=t;b=t});if(a!==null)seg.push([a,b]);
+  const bar=seg.filter(q=>q[1]>=t0&&q[0]<=t1).map(q=>{const x=px(q[0]),w=Math.max(0.6,px(q[1]+3600e3)-x);return '<b style="left:'+x.toFixed(2)+'%;width:'+w.toFixed(2)+'%"></b>'}).join('');
+  s+='<div data-m="'+k+'" class="'+(k===mi?'su':'')+'">'+bar+'<span>'+M.sig+'</span></div>'});
+ C.innerHTML=s+'<i class="adesso" id="copora"></i>';
+ C.querySelectorAll('div[data-m]').forEach(r=>r.onclick=()=>{const b=document.querySelector('#modbox button[data-m="'+r.dataset.m+'"]');if(b)b.click()});
+ coporaPosa()}
+function coporaPosa(){const i=Q('copora');if(!i)return;const t0=Date.parse(ORE[0].t+':00Z'),t1=Date.parse(ORE[NH-1].t+':00Z');
+ i.style.left=((Date.parse(ORE[h].t+':00Z')-t0)/((t1-t0)||1)*100).toFixed(2)+'%'}
 function legenda(){if(strato==='onde'){Q('sc').style.gridTemplateColumns='repeat(8,1fr)';Q('sc').innerHTML=SO.map(s=>'<div><i style="background:'+rgb(s[1])+'"></i>'+num(s[0],s[0]%1?(s[0]<1?2:1):0)+'</div>').join('');Q('un').textContent='onda, metri'+(OD?' · '+OD.modello:'');return}
  if(strato==='pioggia'){Q('sc').style.gridTemplateColumns='repeat(6,1fr)';Q('sc').innerHTML=SP.map(s=>'<div><i style="background:'+rgb(s[1])+'"></i>'+num(s[0],s[0]<1?1:0)+'</div>').join('')+'<div><i style="background:rgb(150,60,190)"></i>⚡</div>';Q('un').textContent='mm/h'}
  else{Q('sc').style.gridTemplateColumns='repeat(8,1fr)';Q('sc').innerHTML=WS.map(s=>'<div><i style="background:'+rgb(sfuma(WS,s[0]+2))+'"></i>'+s[0]+'</div>').join('');Q('un').textContent=strato==='raff'?'raffiche, nodi':'vento, nodi'}}
@@ -258,7 +278,7 @@ function dettagli(){const m=ORE[h];
  Q('punto').innerHTML='<p><b>'+sel.lat.toFixed(4)+'° N, '+sel.lng.toFixed(4)+'° E</b> · '+(v0&&v0.mare?'mare':'terra')+(v0?' · '+NOMI[Math.round(v0.d/45)%8]:'')+'</p><table class="tab"><tr><th>ora</th><th>nodi</th><th>raffica</th><th>da</th><th>Bft</th><th>pioggia</th><th>onda</th></tr>'+r+'</table>'}
 function etichetta(){const m=MOD[mi];if(!m.alt)return;let t=m.nome;if(m.nome.indexOf('Kothon')===0&&!m.k[h])t='1 km (Kothon di giorno)';
  Q('un').textContent=(strato==='raff'?'raffiche stimate':Q('un').textContent)+' · '+t}
-function tutto(){Q('tl').textContent=fmtOra(ORE[h].t);immagine();bolla();dettagli();legenda();etichetta();frecceOnde()}
+function tutto(){Q('tl').textContent=fmtOra(ORE[h].t);coporaPosa();immagine();bolla();dettagli();legenda();etichetta();frecceOnde()}
 document.querySelectorAll('.strati button[data-v]').forEach(b=>b.addEventListener('click',()=>{strato=b.dataset.v;document.querySelectorAll('.strati button[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));tutto();aggiornaFlusso()}));
 Q('flx').addEventListener('click',()=>{flusso=strato==='onde'?!ondeOn():!flussoOn();aggiornaFlusso();frecceOnde()});
 const cur=Q('cur');cur.max=NH-1;cur.value=h;cur.addEventListener('input',()=>{h=+cur.value;tutto()});
@@ -310,6 +330,7 @@ def pagina(dati):
 <div id="base"><div class="ora"><b id="tl"></b><span id="un"></span></div>
 <div class="riga"><button type="button" class="tb" id="prima" aria-label="ora prima">‹</button><button type="button" class="tb" id="play" aria-label="scorri">▶</button><button type="button" class="tb" id="dopo" aria-label="ora dopo">›</button>
 <div class="cursore"><input type="range" id="cur" min="0" value="0" aria-label="ora"><div id="gg"></div></div></div>
+<div id="cop"></div>
 <div class="scala" id="sc"></div></div>
 <div class="altro"><h3>Nel punto</h3><div id="punto"></div>
 <h3>L'aria adesso</h3><p id="aria"></p>
