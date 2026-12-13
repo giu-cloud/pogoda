@@ -14,6 +14,13 @@ def riquadro(lat, lon, lato):
     return lat - dlat, lat + dlat, lon - dlon, lon + dlon  # S, N, O, E
 
 
+def ngrid(lato):
+    """Punti per lato della griglia dei campi. Le carte strette ne hanno meno: il modello ha celle di 2-7 km, quindi
+    oltre un punto ogni 2 km si chiederebbe piu' volte la stessa cella (e ogni punto e' una chiamata a Open-Meteo)."""
+    return 7 if lato <= 10 else (9 if lato <= 25 else (11 if 100 < lato <= 300 else G))
+
+
 def griglia(lat, lon, lato):
     s, n, o, e = riquadro(lat, lon, lato)
-    return [(n - r * (n - s) / (G - 1), o + c * (e - o) / (G - 1)) for r in range(G) for c in range(G)]  # riga 0 = nord
+    g = ngrid(lato)
+    return [(n - r * (n - s) / (g - 1), o + c * (e - o) / (g - 1)) for r in range(g) for c in range(g)]  # riga 0 = nord

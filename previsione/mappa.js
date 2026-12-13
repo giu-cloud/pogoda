@@ -7,12 +7,13 @@ function lingua(l){lang=l;document.body.dataset.l=l;if(window.alAdesso)setTimeou
  if(box){const h=document.querySelector('.lng[data-l="'+l+'"] h1'),t=document.getElementById('tt');if(h&&t){const p=h.textContent.split(' · ');t.innerHTML='<b>'+p[0]+'</b>'+(p[1]?'<small>'+p[1]+'</small>':'')}testi()}}
 document.querySelectorAll('.lsw button').forEach(b=>b.addEventListener('click',()=>lingua(b.dataset.l)));
 if(!box||!MM){lingua(lang);return}
-const Q=id=>document.getElementById(id),G=13;
+const Q=id=>document.getElementById(id);
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
 const PRINC=[0,1,2,3,4,16,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
 let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=0,sel=null,giro=null,ACC=null,flusso=null,altri=false;
+const fkc=Q('fk'),fkx=fkc.getContext('2d');let FK=null;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
 const VENTO={},UV={};
 const mw=Q('mw'),st=Q('st');let S=1,z=1,tx=0,ty=0,VW=1,VH=1;
@@ -34,7 +35,7 @@ function scegli(){const l=+scalaK,i=LATI.indexOf(l);
  if(i>0&&z<0.98){cambia(String(LATI[i-1]));return true}
  return false}
 function zoomA(f,x,y){const z2=Math.max(zmin(),Math.min(+scalaK===LATI[LATI.length-1]?4:5,z*f));tx=x-(x-tx)*z2/z;ty=y-(y-ty)*z2/z;z=z2;scegli();applica();mosso()}
-function mosso(){px.clearRect(0,0,pc.width,pc.height);linee();if(sel!=null)info()}
+function mosso(){px.clearRect(0,0,pc.width,pc.height);linee();fiocchi();if(sel!=null)info()}
 // gesti: un dito sposta, due dita ingrandiscono, un tocco senza movimento sceglie il punto
 const dita=new Map();let tocco=null,pizzico=false;
 mw.addEventListener('pointerdown',e=>{if(e.target.closest('#flx'))return;mw.setPointerCapture(e.pointerId);dita.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -61,7 +62,7 @@ function carica(k){const m=MM.m[k];scalaK=k;
   // interpolazione bicubica (Catmull-Rom) della griglia del modello: campi morbidi, senza quadretti
   const gi=new Uint16Array(16*n*n),gw=new Float32Array(16*n*n);
   const cr=t=>{const t2=t*t,t3=t2*t;return[(-t3+2*t2-t)/2,(3*t3-5*t2+2)/2,(-3*t3+4*t2+t)/2,(t3-t2)/2]};
-  const cl=v=>Math.max(0,Math.min(G-1,v));
+  const G=m.c.G||13,cl=v=>Math.max(0,Math.min(G-1,v));
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){const gx=(c+.5)/n*(G-1),gy=(r+.5)/n*(G-1),x0=Math.min(G-2,Math.floor(gx)),y0=Math.min(G-2,Math.floor(gy)),q=16*(r*n+c);
    const ax=cr(gx-x0),ay=cr(gy-y0);let j=0;
    for(let a=0;a<4;a++)for(let b=0;b<4;b++){gi[q+j]=cl(y0-1+a)*G+cl(x0-1+b);gw[q+j]=ay[a]*ax[b];j++}}
@@ -78,6 +79,7 @@ function carica(k){const m=MM.m[k];scalaK=k;
  if(!ora0){ora=C.passate||0;ora0=true}if(ora>H-1)ora=H-1;Q('cur').max=H-1;Q('cur').value=ora;sel=null;
  document.querySelectorAll('#mw [data-k]').forEach(e=>{e.style.display=e.dataset.k===k?'':'none'});
  document.querySelectorAll('#scale button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ if((MANCA[strato]&&!C[MANCA[strato]])||(strato==16&&!MD))strato=0;
  giorni();nitida(k)}
 function bl(a,k){const q=16*k;let v=0;for(let j=0;j<16;j++)v+=a[I[q+j]]*WX[q+j];return v}
 // vento del modello come componenti (verso est, verso nord), km/h, sulla griglia del modello
@@ -136,13 +138,15 @@ function classe(S,v){let c=S[0][1];for(const x of S)if(v>=x[0])c=x[1];return c}
 const num=(x,n)=>(x==null||isNaN(x))?'–':x.toFixed(n||0).replace('.',',').replace('-','−');
 const MANCA={12:'sw',13:'p',14:'cape',15:'T850'};
 function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=(MANCA[strato]&&!C[MANCA[strato]])||(strato==16&&!MD);
- const W=(strato==5||strato==7||strato==8)?vento(ora):null;
+ const W=(strato==5||strato==7||strato==8)?vento(ora):null,fk=(strato==2||strato==3)&&!vuoto?new Float32Array(N*N):null;
  for(let k=0;k<N*N;k++){let c=null,a=0;
   if(strato&&!vuoto){const p=punto(k,ora);
    switch(strato){
    case 1:{const q=p.sn;c=[95+155*q,102+148*q,118+135*q];a=Math.max(222*q,p.low*1.15*(1-q));break}
-   case 2:if(p.pr>=0.1&&p.tw>0.5){c=p.tw<=1.5?[120,170,235]:[30,100,210];a=Math.min(235,90+p.pr*90)}break;
-   case 3:if(p.cm>=0.05){c=classe(SF,p.cm);a=210*Math.min(1,(p.cm-0.05)/0.1)}break;
+   case 2:if(p.pr>=0.1){if(p.tw>1.5){c=[30,100,210];a=Math.min(235,90+p.pr*90)}
+    else if(p.tw>0.5){c=[120,170,235];a=Math.min(220,80+p.pr*80);fk[k]=Math.max(0.05,p.cm)}
+    else{c=[176,170,238];a=Math.min(175,55+p.pr*60);fk[k]=Math.max(0.05,p.cm)}}break;
+   case 3:if(p.cm>=0.05){c=classe(SF,p.cm);a=210*Math.min(1,(p.cm-0.05)/0.1);fk[k]=p.cm}break;
    case 4:{const v=ACC[ora*N*N+k];if(v>=0.3){c=classe(SA,v);a=210*Math.min(1,(v-0.3)/0.4)}break}
    case 16:{const v=manto(k);if(v>=1){c=classe(SM,v);a=200*Math.min(1,(v-1)/2)}break}
    case 5:c=sfuma(SW,W.s[k]);a=165;break;
@@ -157,7 +161,7 @@ function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=(MANCA[st
    case 14:{const v=Math.max(0,bl(C.cape[ora],k));if(v>=50){c=sfuma(SC,v);a=Math.min(200,80+v/10)}break}
    case 15:c=sfuma(ST,bl(C.T850[ora],k)/10);a=155;break}}
   const o=4*k;if(c){d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=a}else{d[o+3]=0}}
- cx.putImageData(im,0,0);linee();aggiornaFlusso();tempo();info()}
+ cx.putImageData(im,0,0);FK=fk;linee();fiocchi();aggiornaFlusso();tempo();info()}
 // ---- linee: isobare, isoterma di zero gradi (quadrati in marcia sulla griglia della carta)
 function campoLinea(){if(MANCA[strato]&&!C[MANCA[strato]])return null;if(strato==13){const a=new Float32Array(N*N);for(let k=0;k<N*N;k++)a[k]=bl(C.p[ora],k)/10;return{a:a,passo:2,fmt:v=>num(v,0)}}
  if(strato==6||strato==8){const a=new Float32Array(N*N);const W=strato==8?vento(ora):null;for(let k=0;k<N*N;k++){const p=punto(k,ora);a[k]=W?percepita(p.T,W.s[k]):p.T}return{a:a,livelli:[0],fmt:()=>'0°'}}
@@ -184,9 +188,25 @@ function linee(){const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(lc.width!==
    if(!best||bd>.22||usati.some(u=>Math.hypot(u[0]-best[0],u[1]-best[1])<N*.25))continue;usati.push(best);
    const A=P(best[0],best[1]),t=L.fmt(v);lx.font=(600*1)+' '+(11*r)+'px system-ui,sans-serif';lx.textAlign='center';lx.textBaseline='middle';
    lx.lineWidth=3.5*r;lx.strokeStyle='rgba(255,255,255,.95)';lx.strokeText(t,A[0],A[1]);lx.fillStyle=zero?'#1b3f8f':'#1e2230';lx.fillText(t,A[0],A[1])}}}
+// ---- fiocchi di neve (come su Windy): piu' fitti e piu' grandi dove nevica di piu'. Ancorati alla carta, non allo schermo.
+function fiocchi(){const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(fkc.width!==w)fkc.width=w;if(fkc.height!==h)fkc.height=h;
+ fkx.clearRect(0,0,w,h);if(!FK||analisi())return;
+ const q=S*z,gf=22/q,n=Math.ceil(1/gf),i0=Math.max(0,Math.floor(-tx/q/gf)),i1=Math.min(n,Math.ceil((VW-tx)/q/gf)),j0=Math.max(0,Math.floor(-ty/q/gf)),j1=Math.min(n,Math.ceil((VH-ty)/q/gf));
+ const rnd=(i,j,s)=>{let x=Math.imul(i+1,374761393)^Math.imul(j+1,668265263)^Math.imul(s+7,1274126177);x=Math.imul(x^(x>>>13),1103515245);return((x^(x>>>16))>>>0)/4294967296};
+ const lista=[];
+ for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const fx=(i+.1+.8*rnd(i,j,1))*gf,fy=(j+.1+.8*rnd(i,j,2))*gf;if(fx>=1||fy>=1)continue;
+  const v=FK[Math.floor(fy*N)*N+Math.floor(fx*N)];if(!(v>0))continue;
+  if(rnd(i,j,3)>Math.min(0.9,0.10+v*0.5))continue;
+  lista.push([(tx+fx*q)*r,(ty+fy*q)*r,(2.4+Math.min(4.4,Math.sqrt(v)*3.2)*(0.8+0.4*rnd(i,j,4)))*r])}
+ const traccia=()=>{fkx.beginPath();for(const [x,y,R] of lista){for(let a=0;a<3;a++){const t=a*Math.PI/3+Math.PI/6,c=Math.cos(t)*R,s_=Math.sin(t)*R;fkx.moveTo(x-c,y-s_);fkx.lineTo(x+c,y+s_)}
+   if(R>5*r)for(let a=0;a<6;a++){const t=a*Math.PI/3+Math.PI/6,c=Math.cos(t),s_=Math.sin(t),b=R*0.62,l=R*0.3,tx_=-s_,ty_=c;
+    fkx.moveTo(x+c*b+tx_*l,y+s_*b+ty_*l);fkx.lineTo(x+c*R*0.9,y+s_*R*0.9);fkx.lineTo(x+c*b-tx_*l,y+s_*b-ty_*l)}}};
+ fkx.lineCap='round';fkx.lineJoin='round';
+ traccia();fkx.strokeStyle='rgba(28,45,110,.9)';fkx.lineWidth=2.9*r;fkx.stroke();
+ traccia();fkx.strokeStyle='#fff';fkx.lineWidth=1.3*r;fkx.stroke()}
 // ---- flusso del vento: particelle che seguono il vento sul rilievo
 let part=[],anim=null;
-function flussoAttivo(){return flusso==null?strato==5||strato==7:flusso}
+function flussoAttivo(){if(analisi())return false;return flusso==null?strato==5||strato==7:flusso}
 function aggiornaFlusso(){const on=flussoAttivo();Q('flx').setAttribute('aria-pressed',on);
  if(!on){if(anim){cancelAnimationFrame(anim);anim=null}px.clearRect(0,0,pc.width,pc.height);return}
  const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(pc.width!==w||pc.height!==h){pc.width=w;pc.height=h;part=[]}
@@ -206,7 +226,7 @@ function passo(){const r=window.devicePixelRatio||1,w=pc.width,h=pc.height,W=ven
  px.stroke();anim=requestAnimationFrame(passo)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&anim){cancelAnimationFrame(anim);anim=null}else if(!document.hidden)aggiornaFlusso()});
 // ---- scala grafica e giorni sotto il cursore del tempo
-function scalaGrafica(){const ppk=S*z/(+scalaK),pas=[0.1,0.2,0.5,1,2,5,10,20,25,50];let km=pas[0];for(const v of pas)if(v*ppk<=110)km=v;
+function scalaGrafica(){const ppk=S*z/(+scalaK),pas=[0.1,0.2,0.5,1,2,5,10,20,25,50,100,200];let km=pas[0];for(const v of pas)if(v*ppk<=110)km=v;
  Q('sb').innerHTML='<span style="width:'+(km*ppk).toFixed(0)+'px"></span><b>'+num(km,km<1?1:0)+' km</b>'}
 function giorni(){const t0=new Date(C.t0+':00Z');let s='';
  for(let h=0;h<H;h++){const t=new Date(t0.getTime()+h*3600e3);const ore=+new Intl.DateTimeFormat('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Warsaw'}).format(t);
@@ -232,7 +252,8 @@ function info(){const T=TXT[lang],mk=Q('mk');if(sel==null){Q('info').innerHTML='
 function scalaHtml(S,a,b,tacche,unita){return '<div class="scala" style="background:linear-gradient(90deg,'+S.filter(s=>s[0]>=a&&s[0]<=b).map(s=>'rgb('+s[1].map(Math.round).join(',')+') '+((s[0]-a)/(b-a)*100).toFixed(0)+'%').join(',')+')"></div><div class="tacche">'+tacche.map(t=>'<span>'+t+'</span>').join('')+'<span class="u">'+unita+'</span></div>'}
 function scalaClassi(S,unita){return '<div class="classi">'+S.map(x=>'<div><i style="background:rgb('+x[1].join(',')+')"></i>'+x[2]+'</div>').join('')+'<div class="u">'+unita+'</div></div>'}
 function testi(){const T=TXT[lang];
- const bott=ids=>ids.map(i=>'<button type="button" data-s="'+i+'" aria-pressed="'+(i==strato)+'">'+T.strati[i]+'</button>').join('');
+ const manca=i=>(MANCA[i]&&!C[MANCA[i]])||(i==16&&!MD);
+ const bott=ids=>ids.filter(i=>!manca(i)).map(i=>'<button type="button" data-s="'+i+'" aria-pressed="'+(i==strato)+'">'+T.strati[i]+'</button>').join('');
  // con la carta a tutto schermo: un solo pulsante con lo strato scelto, che apre l'elenco di tutti
  if(Q('tendina')){Q('tendina').innerHTML='<span>'+T.strati[strato]+'</span><i>▾</i>';Q('strati').innerHTML=bott(PRINC.concat(ALTRI));Q('strati2').hidden=true}
  else{Q('strati').innerHTML=bott(PRINC)+'<button type="button" class="piu" data-piu aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>';
@@ -250,8 +271,9 @@ function testi(){const T=TXT[lang];
  if(strato==13)h=scalaHtml(SP,985,1040,['985','1000','1013','1025','1040'],'hPa');
  if(strato==14)h=scalaHtml(SC,50,2500,['50','300','1000','2500'],'J/kg');
  let st='';if(AT&&(strato==5||strato==7||strato==8)){const f=froude(ora),fr=Math.sqrt(f);st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
- Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+'</div>'+h+'<p>'+lg+st+'</p><p class="src">'+T.modello+': '+MM.modello+(AT&&(strato==5||strato==7||strato==8)?' · '+T.lens:'')+'</p>';
- Q('flx').title=T.flusso;giorni();tempo();info()}
+ Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+'</div>'+h+'<p>'+lg+st+'</p><p class="src">'+T.modello+': '+(MM.m[scalaK].nm||MM.modello)+(AT&&(strato==5||strato==7||strato==8)?' · '+T.lens:'')+'</p>';
+ Q('flx').title=T.flusso;const vb=document.querySelectorAll('#vsw button');if(vb.length){vb[0].textContent=T.vm;vb[1].textContent=T.va}
+ giorni();tempo();info()}
 document.addEventListener('click',e=>{const bar=Q('barre');
  if(e.target.closest('#tendina')){bar.classList.toggle('menu');return}
  if(bar&&bar.classList.contains('menu')&&!e.target.closest('#strati'))bar.classList.remove('menu');
@@ -264,22 +286,17 @@ function avanti(d){ora=Math.max(0,Math.min(H-1,ora+d));Q('cur').value=ora;disegn
 Q('pr').addEventListener('click',()=>avanti(-1));Q('nx').addEventListener('click',()=>avanti(1));
 Q('play').addEventListener('click',()=>{if(giro){clearInterval(giro);giro=null;Q('play').classList.remove('on');return}
  Q('play').classList.add('on');giro=setInterval(()=>{ora=(ora+1)%H;Q('cur').value=ora;disegna()},700)});
-// cassetto: una striscia in basso (tempo e legenda) che si tira su per il resto; sul tablet e' un pannello fisso
-const cas=Q('cas'),man=Q('man'),largo=matchMedia('(min-width:900px)');let aperto=false,cy=0;
-function chiuso(){return Math.max(0,cas.offsetHeight-man.offsetHeight-Q('base').offsetHeight-4)}
-function posa(y){if(largo.matches){cas.style.transform='';document.documentElement.style.setProperty('--vis','0px');return}
- cy=Math.max(0,Math.min(chiuso(),y));cas.style.transform='translateY('+cy+'px)';document.documentElement.style.setProperty('--vis',(cas.offsetHeight-cy)+'px')}
-function apri(a){aperto=a;cas.classList.toggle('aperto',a);document.body.classList.toggle('cas-aperto',a&&!largo.matches);cas.classList.add('anima');posa(a?0:chiuso())}
-let tir=null;
-[man,Q('base')].forEach(el=>el.addEventListener('pointerdown',e=>{if(largo.matches||e.target.closest('button,input'))return;tir={y:e.clientY,c:cy,t:Date.now(),m:false};cas.classList.remove('anima');el.setPointerCapture(e.pointerId)}));
-[man,Q('base')].forEach(el=>el.addEventListener('pointermove',e=>{if(!tir)return;const d=e.clientY-tir.y;if(Math.abs(d)>4)tir.m=true;if(tir.m)posa(tir.c+d)}));
-[man,Q('base')].forEach(el=>el.addEventListener('pointerup',e=>{if(!tir)return;const d=e.clientY-tir.y,t=tir;tir=null;
- if(!t.m){if(e.target.closest('.man')||!e.target.closest('.leg'))apri(!aperto);else apri(aperto);return}
- apri(d<-30?true:(d>30?false:cy<chiuso()/2))}));
-Q('altro').addEventListener('scroll',()=>{if(!aperto&&!largo.matches)apri(true)},{passive:true});
-function rifai(){const s0=misura(),cx_=(VW/2-tx)/(s0*z),cy_=(VH/2-ty)/(s0*z);tx=VW/2-cx_*S*z;ty=VH/2-cy_*S*z;applica();part=[];mosso();aggiornaFlusso();posa(aperto?0:chiuso())}
+// telefono: o la mappa con la striscia del tempo in basso, o l'analisi a tutto schermo (linguette in alto). Sul tablet in orizzontale: mappa a sinistra, pannello a destra.
+const cas=Q('cas'),largo=matchMedia('(min-width:900px)');
+function analisi(){return document.body.dataset.v==='a'&&!largo.matches}
+function posa(){document.documentElement.style.setProperty('--vis',(largo.matches||analisi()?0:cas.offsetHeight)+'px')}
+function vista(v){document.body.dataset.v=v;document.querySelectorAll('#vsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+ try{history.replaceState(null,'',v==='a'?'#analisi':location.pathname+location.search)}catch(e){}
+ posa();aggiornaFlusso();fiocchi();if(v==='a'&&window.alAdesso)setTimeout(alAdesso,30)}
+Q('vsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)vista(b.dataset.v)});
+function rifai(){const s0=misura(),cx_=(VW/2-tx)/(s0*z),cy_=(VH/2-ty)/(s0*z);tx=VW/2-cx_*S*z;ty=VH/2-cy_*S*z;applica();part=[];mosso();aggiornaFlusso();posa()}
 window.addEventListener('resize',rifai);largo.addEventListener('change',rifai);
-carica(MM.k[MM.k.length>2?1:0]);misura();centra();lingua(lang);disegna();applica();mosso();
-requestAnimationFrame(()=>{posa(chiuso());requestAnimationFrame(()=>cas.classList.add('anima'))});
+carica(MM.k[0]);misura();centra();lingua(lang);disegna();applica();mosso();posa();
+if(location.hash==='#analisi')vista('a');
 
 })();

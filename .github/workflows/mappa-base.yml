@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["mappa/base.py", "mappa/geo.py", "mappa/vento.py", "mappa/solutore.py", ".github/workflows/mappa-base.yml"]
+    paths: ["mappa/base.py", "mappa/geo.py", "mappa/vento.py", "mappa/solutore.py", "mappa/ne/**", ".github/workflows/mappa-base.yml"]
 permissions:
   contents: write
 jobs:

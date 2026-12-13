@@ -3,7 +3,7 @@ Scrive mappa/uscita/campi.json (senza coordinate). Gira solo quando girano le pr
 import datetime as dt, json, math, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comune.base import casa, scarica_json, pulisci, SUF
-from mappa.geo import griglia, G, LATI
+from mappa.geo import griglia, ngrid, LATI
 
 QUI = os.path.dirname(__file__)
 MODELLI = ["chmi_aladin_central_europe_2km", "icon_eu"]
@@ -12,7 +12,10 @@ VAR = ["temperature_2m", "dew_point_2m", "precipitation", "cloud_cover_low", "cl
        "pressure_msl", "cape", "shortwave_radiation", "visibility", "temperature_850hPa"]
 # Open-Meteo conta ogni punto come una richiesta (di piu' oltre 10 variabili), con un tetto di 600 al minuto:
 # qui si tiene il conto e si aspetta quando serve.
-PESO = math.ceil(len(VAR) / 10)
+# Carta larga (mezza Polonia): solo dieci variabili (conta una chiamata per punto, non due) e solo ICON-EU, che la copre tutta.
+VAR_LARGA = ["temperature_2m", "dew_point_2m", "precipitation", "cloud_cover_low", "cloud_cover",
+             "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "pressure_msl", "cape"]
+LARGA = 300  # oltre questo lato (km) la carta e' "larga"
 SPESI = []
 
 
@@ -28,15 +31,16 @@ ORE = 48
 PASSATE = 36
 
 
-def leggi(punti, modello):
+def leggi(punti, modello, var=VAR):
     tutti = []
+    peso = math.ceil(len(var) / 10)
     for i in range(0, len(punti), 85):
         p = punti[i:i + 85]
         base = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(f"{a:.4f}" for a, _ in p)
-                + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=" + ",".join(VAR)
+                + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=" + ",".join(var)
                 + f"&models={modello}&past_days=2&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
         d = None
-        attendi(len(p) * PESO)
+        attendi(len(p) * peso)
         for extra in ("&elevation=nan", "&elevation=" + ",".join(["nan"] * len(p)), ""):
             stato, d = scarica_json(base + extra, timeout=60)
             if stato == 429:
@@ -87,8 +91,9 @@ def manto(lat, lon, lato, ora):
     f = os.path.join(QUI, "uscita" + SUF, f"manto_{lato}.json")
     if os.path.exists(f) and os.environ.get("FORZA_PREVISIONI") != "1":
         try:
-            vecchio = dt.datetime.fromisoformat(json.load(open(f))["t"]).replace(tzinfo=dt.timezone.utc)
-            if (ora - vecchio).total_seconds() < 20 * 3600:
+            att = json.load(open(f))
+            vecchio = dt.datetime.fromisoformat(att["t"]).replace(tzinfo=dt.timezone.utc)
+            if (ora - vecchio).total_seconds() < 20 * 3600 and len(att["sd"]) == len(griglia(lat, lon, lato)):
                 return
         except Exception:
             pass
@@ -118,10 +123,12 @@ def manto(lat, lon, lato, ora):
 
 def campo(lat, lon, lato, ora):
     punti = griglia(lat, lon, lato)
+    G = ngrid(lato)
+    larga = lato > LARGA
     dati, usato = None, None
-    for m in MODELLI:
+    for m in (["icon_eu"] if larga else MODELLI):
         try:
-            dati = leggi(punti, m)
+            dati = leggi(punti, m, VAR_LARGA if larga else VAR)
             # il modello deve coprire tutta la carta, non solo il centro
             if sum(1 for x in dati if x["hourly"]["temperature_2m"][0] is not None) >= 0.97 * len(dati):
                 usato = m
@@ -139,7 +146,7 @@ def campo(lat, lon, lato, ora):
     i0 = max(0, ia - PASSATE)
     n = min(ORE + (ia - i0), len(tempi) - i0)
     z = [x.get("elevation") for x in dati]
-    col = lambda k, h, f=1: [None if x["hourly"][k][i0 + h] is None else round(x["hourly"][k][i0 + h] * f) for x in dati]
+    col = lambda k, h, f=1: [None if k not in x["hourly"] or x["hourly"][k][i0 + h] is None else round(x["hourly"][k][i0 + h] * f) for x in dati]
     out = {"modello": usato, "t0": tempi[i0], "ore": n, "passate": ia - i0, "G": G, "z": [None if a is None else round(a) for a in z],
            "T": [], "Td": [], "pr": [], "low": [], "nuv": [], "ws": [], "wd": [], "wg": [], "gamma": [],
            "p": [], "cape": [], "sw": [], "vis": [], "T850": []}
@@ -151,7 +158,8 @@ def campo(lat, lon, lato, ora):
         out["p"].append(col("pressure_msl", h, 10)); out["cape"].append(col("cape", h))
         out["sw"].append(col("shortwave_radiation", h)); out["vis"].append(col("visibility", h, 0.01))
         out["T850"].append(col("temperature_850hPa", h, 10))
-        out["gamma"].append(round(pendenza(z, [x["hourly"]["temperature_2m"][i0 + h] for x in dati]), 2))
+        # carta larga: su 500 km la regressione T-quota mescolerebbe i gradienti orizzontali con quello verticale; uso quello standard
+        out["gamma"].append(-6.0 if larga else round(pendenza(z, [x["hourly"]["temperature_2m"][i0 + h] for x in dati]), 2))
     os.makedirs(os.path.join(QUI, "uscita" + SUF), exist_ok=True)
     json.dump(out, open(os.path.join(QUI, "uscita" + SUF, f"campi_{lato}.json"), "w"), separators=(",", ":"))
     print(f"campi {lato} km: {usato}, {n} ore, quote celle {min(a for a in z if a is not None):.0f}-{max(a for a in z if a is not None):.0f} m, gradienti {min(out['gamma'])}..{max(out['gamma'])}")

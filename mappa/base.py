@@ -12,6 +12,7 @@ QUI = os.path.dirname(__file__)
 NB = 3000   # pixel di lavoro (e della carta nitida per lo zoom)
 NOUT = 1000  # pixel dell'immagine dentro la pagina (quella nitida si carica a parte)
 SP = NB / 1500  # spessore delle linee rispetto alla carta di prima
+LARGA = 300  # oltre questo lato (km) la carta e' "larga": niente WorldCover ne' Overpass
 NDEM = 150  # lato del rilievo passato alla pagina
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
 os.environ.setdefault("CPL_VSIL_CURL_ALLOWED_EXTENSIONS", ".tif")
@@ -171,11 +172,58 @@ def tinte(z):
     return np.stack([np.interp(z, q, [p[1][k] for p in RAMPA]) for k in range(3)], axis=-1)
 
 
+def larga_ne(img, bbox, px):
+    """Carta larga (mezza Polonia): fiumi, confini di stato, voivodati e citta' da Natural Earth (dominio pubblico,
+    ritagli in mappa/ne), perche' a 500 km Overpass e WorldCover sarebbero troppo pesanti. Disegna sull'immagine e
+    restituisce (numero di fiumi, citta', nomi dei fiumi lungo il corso)."""
+    s, n, o, e = bbox
+    d = ImageDraw.Draw(img)
+    carica = lambda f: json.load(open(os.path.join(QUI, "ne", f), encoding="utf-8"))
+    for l in carica("regioni.json"):  # voivodati: sottili
+        pts = [px(la, lo) for lo, la in l]
+        if len(pts) > 1:
+            d.line(pts, fill=(150, 98, 128), width=round(2 * SP), joint="curve")
+    nf, per_nome = 0, {}
+    for f in carica("fiumi.json"):
+        pts = [px(la, lo) for lo, la in f["p"]]
+        d.line(pts, fill=(66, 128, 204), width=round(3 * SP), joint="curve")
+        nf += 1
+        if f.get("n"):
+            per_nome.setdefault(f["n"], []).append(f["p"])
+    for l in carica("confini.json"):  # confini di stato: piu' marcati
+        pts = [px(la, lo) for lo, la in l]
+        d.line(pts, fill=(96, 40, 84), width=round(4.5 * SP), joint="curve")
+    paesi = []
+    for c in carica("citta.json"):
+        if s < c["lat"] < n and o < c["lon"] < e:
+            paesi.append({"n": c["n"], "x": round((c["lon"] - o) / (e - o), 4), "y": round((n - c["lat"]) / (n - s), 4),
+                          "c": 1 if (c["p"] >= 150000 or c["cap"]) else 0, "p": c["p"]})
+    nomi = []
+    for nome, pezzi in per_nome.items():
+        pezzo = max(pezzi, key=len)
+        pts = [((lo - o) / (e - o), (n - la) / (n - s)) for lo, la in pezzo]
+        dentro = [p for p in pts if 0.04 < p[0] < 0.96 and 0.04 < p[1] < 0.96]
+        if len(dentro) < 6:
+            continue
+        L = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(dentro, dentro[1:]))
+        if L < 0.15:
+            continue
+        if dentro[-1][0] < dentro[0][0]:
+            dentro = dentro[::-1]
+        passo = max(1, len(dentro) // 20)
+        nomi.append({"n": nome, "L": round(L, 3), "p": [[round(a, 4), round(b, 4)] for a, b in dentro[::passo]]})
+    nomi.sort(key=lambda f: -f["L"])
+    return nf, paesi, nomi[:4]
+
+
 def carta(lat, lon, quota, lato):
     bbox = riquadro(lat, lon, lato)
     s, n, o, e = bbox
+    larga = lato > LARGA
     z = rilievo(bbox)
     try:
+        if larga:
+            raise RuntimeError("carta larga: niente copertura del suolo")
         cov = copertura(bbox)
     except Exception as ex:
         print("WorldCover non letto:", type(ex).__name__, ex)
@@ -188,8 +236,10 @@ def carta(lat, lon, quota, lato):
     mescola(cov == 80, (120, 172, 222), 0.92)  # acqua
     # ombreggiatura come in Shift: luce da nord-ovest alta 45 gradi, mai troppo scura
     passo = lato * 1000 / NB
-    esag = 3.2 if lato > 30 else (2.6 if lato > 10 else 2.0)
+    esag = 6.0 if larga else 3.2 if lato > 30 else (2.6 if lato > 10 else 2.0)
     zo = z
+    if larga:
+        mescola(z <= 0, (120, 172, 222), 0.92)  # mare (il rilievo vale zero)
     if passo < 20:  # carte strette: il rilievo a 30 m ingrandito fa le faccette, lo ammorbidisco solo per l'ombra
         from scipy.ndimage import gaussian_filter
         zo = gaussian_filter(z, 12.0 / passo)
@@ -199,7 +249,7 @@ def carta(lat, lon, quota, lato):
     rgb *= np.clip(0.52 + 0.48 * rel, 0.55, 1.16)[..., None]
     # curve di livello brune, piu' marcate le direttrici
     inchiostro = np.array((0x7A, 0x5A, 0x3C), np.float32)
-    passo_curve, direttrici = (200, 1000) if lato > 100 else ((100, 500) if lato > 30 else ((50, 250) if lato > 10 else (20, 100)))
+    passo_curve, direttrici = (500, 1500) if larga else (200, 1000) if lato > 100 else ((100, 500) if lato > 30 else ((50, 250) if lato > 10 else (20, 100)))
     def curve(intervallo, forza):
         liv = np.floor(z / intervallo)
         bordo = np.zeros(liv.shape, dtype=bool)
@@ -215,7 +265,10 @@ def carta(lat, lon, quota, lato):
     curve(direttrici, 0.62)
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
     px = lambda la, lo: ((lo - o) / (e - o) * NB, (n - la) / (n - s) * NB)
-    el = osm(bbox, lato)
+    if larga:
+        el, fiumi_ne, paesi_ne, nomi_ne = [], *larga_ne(img, bbox, px)
+    else:
+        el = osm(bbox, lato)
     d = ImageDraw.Draw(img)
     fiumi = 0
     for x in el:
@@ -252,8 +305,11 @@ def carta(lat, lon, quota, lato):
             if len(scelti) >= massimo:
                 break
         return scelti
-    paesi = sfoltisci(paesi, lambda p: (p["c"], p["p"]), 0.13, 16)
-    nomi_fiumi = fiumi_con_nome(el, s, n, o, e, 5 if lato > 100 else (4 if lato > 30 else 3))
+    if larga:
+        paesi, fiumi, nomi_fiumi = sfoltisci(paesi_ne, lambda p: p["p"], 0.075, 22), fiumi_ne, nomi_ne
+    else:
+        paesi = sfoltisci(paesi, lambda p: (p["c"], p["p"]), 0.13, 16)
+        nomi_fiumi = fiumi_con_nome(el, s, n, o, e, 5 if lato > 100 else (4 if lato > 30 else 3))
     cime = sfoltisci(cime, lambda p: p["q"], 0.16, 7)
     os.makedirs(os.path.join(QUI, "base" + SUF), exist_ok=True)
     img.save(os.path.join(QUI, "base" + SUF, f"base_{lato}_hd.jpg"), quality=80, optimize=True, progressive=True)
@@ -280,7 +336,10 @@ def main():
     lat, lon, quota = casa()
     for lato in LATI:
         ERRORI.clear()
-        carta(lat, lon, quota, lato)
+        try:
+            carta(lat, lon, quota, lato)
+        except Exception as ex:  # una carta che non riesce non deve fermare le altre
+            print(f"base {lato} km: NON RIUSCITA, {type(ex).__name__}: {ex}")
 
 
 if __name__ == "__main__":

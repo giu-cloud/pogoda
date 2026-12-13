@@ -82,6 +82,8 @@ def atlante(lato):
 
 def main():
     for lato in LATI:
+        if lato > 300:
+            continue  # la carta larga non ha l'atlante: a 500 km il rilievo non piega il vento in modo utile
         atlante(lato)
 
 
