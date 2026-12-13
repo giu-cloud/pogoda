@@ -28,7 +28,6 @@ for u in (f"https://danepubliczne.imgw.pl/datastore/getfiledown/{P}/{ultimo}",
         print("no", u, type(e).__name__, str(e)[:120])
 if dati:
     import subprocess, sys
-    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--break-system-packages", "h5py", "numpy"], check=True)
     import h5py, numpy as np
     f = h5py.File(io.BytesIO(dati))
     def mostra(nome, o):
