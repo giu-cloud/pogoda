@@ -111,7 +111,8 @@ JS = {
            in_nube="w chmurze", nebbia="mgła w dolinie", fuori_nube="poza chmurą",
            quota="Wysokość", temp="Temperatura", percepita="Odczuwalna", vento="Wiatr", raffica="Porywy", precip="Opad", ur="Wilgotność",
            cielo="Chmura", visib="Widoczność", pressione="Ciśnienie", nuova="Śnieg z 36 h", manto="Pokrywa śnieżna", modello="model",
-           rd_attr="Dane radarowe: IMGW-PIB (przetworzone: przeliczone na mapę i pokolorowane).", rd_fa="min temu", rd_vecchio="Uwaga: ostatni obraz radaru ma {m} min, dane mogą być nieaktualne.", rd_no="Radar chwilowo niedostępny.", rd_carica="Wczytuję radar…"),
+           rd_attr="Dane radarowe: IMGW-PIB (przetworzone: przeliczone na mapę i pokolorowane).", rd_fa="min temu", rd_vecchio="Uwaga: ostatni obraz radaru ma {m} min, dane mogą być nieaktualne.", rd_no="Radar chwilowo niedostępny.", rd_carica="Wczytuję radar…",
+           sn24="Śnieg w ciągu najbliższych 24 h", sn24x="Śnieg w ciągu 24 h od wybranej godziny", snN="Śnieg w pozostałych {n} h", sn_fino="do {x} cm", sn_poco="mniej niż 1 cm", sn_casa="przy domu {x} cm", sn_brak="brak śniegu", sn_calc="liczę…"),
 "it": dict(strati=["Terreno", "Nube / nebbia", "Precipitazioni", "Neve", "Neve delle ultime 36 h", "Vento", "Temperatura",
                    "Raffiche", "Percepita", "Umidità", "Visibilità", "Nuvolosità", "Sole", "Pressione", "Temporali", "1500 m", "Manto nevoso", "Radar"],
            piu="Altro ▾", meno="Meno ▴", flusso="Flusso del vento", vm="Mappa", va="Analisi",
@@ -141,6 +142,7 @@ JS = {
            in_nube="nella nube", nebbia="nebbia di valle", fuori_nube="fuori dalla nube",
            quota="Quota", temp="Temperatura", percepita="Percepita", vento="Vento", raffica="Raffiche", precip="Precipitazione", ur="Umidità",
            cielo="Nube", visib="Visibilità", pressione="Pressione", nuova="Neve delle ultime 36 h", manto="Manto nevoso", modello="modello",
-           rd_attr="Dati radar: IMGW-PIB (elaborati: riproiettati sulla mappa e colorati).", rd_fa="min fa", rd_vecchio="Attenzione: l'ultima immagine radar ha {m} minuti, i dati potrebbero non essere aggiornati.", rd_no="Radar al momento non disponibile.", rd_carica="Carico il radar…"),
+           rd_attr="Dati radar: IMGW-PIB (elaborati: riproiettati sulla mappa e colorati).", rd_fa="min fa", rd_vecchio="Attenzione: l'ultima immagine radar ha {m} minuti, i dati potrebbero non essere aggiornati.", rd_no="Radar al momento non disponibile.", rd_carica="Carico il radar…",
+           sn24="Neve nelle prossime 24 h", sn24x="Neve nelle 24 h dall'ora scelta", snN="Neve nelle {n} h rimanenti", sn_fino="fino a {x} cm", sn_poco="meno di 1 cm", sn_casa="a casa {x} cm", sn_brak="nessuna neve", sn_calc="calcolo…"),
 }
 NOMI_MODELLI = {"chmi_aladin_central_europe_2km": "ALADIN CHMI 2,3 km", "icon_eu": "ICON-EU 7 km"}

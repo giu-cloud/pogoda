@@ -112,7 +112,7 @@ function punto(k,h){const z0=bl(C.z,k),T0=bl(C.T[h],k)/10,D0=bl(C.Td[h],k)/10,g=
  const pr=Math.max(0,bl(C.pr[h],k)/10)*Math.max(0.6,Math.min(1.6,1+0.0006*dz));
  const sn=Math.max(Math.min(1,Math.max(0,(ur-94)/3)),(g<-2&&low>=50)?Math.min(1,Math.max(0,(dem[k]-base+40)/80)):0);
  const w=tw(T,ur);
- return{z:dem[k],T:T,Td:Td,ur:ur,nube:nube,sn:sn,mgla:nube&&g>=-2&&dz<0,low:low,pr:pr,tw:w,neve:pr>=0.1&&w<=1.0,cm:pr<0.1?0:(w<=0.5?pr*(T>=0?1:Math.min(2,1-T*0.1)):(w<=1.5?pr*0.5:0)),base:base}}
+ return{z:dem[k],T:T,Td:Td,ur:ur,nube:nube,sn:sn,mgla:nube&&g>=-2&&dz<0,low:low,pr:pr,tw:w,neve:pr>=0.1&&w<=1.0,cm:pr*Math.max(0,Math.min(1,(pr-0.05)/0.1))*(w<=0.5?1:w<=1.5?1-0.5*(w-0.5):w<=2?(2-w):0)*(T>=0?1:Math.min(2,1-T*0.1)),base:base}}
 function percepita(T,v){return(T<=10&&v>4.8)?13.12+0.6215*T-11.37*Math.pow(v,0.16)+0.3965*T*Math.pow(v,0.16):T}
 function visib(p,k,h){const v=C.vis?Math.max(0.05,bl(C.vis[h],k)/10):null;const f=p.sn>0.5?0.15+0.5*(1-p.sn):null;
  return v==null?f:(f==null?v:Math.min(v,f))}
@@ -138,18 +138,29 @@ function sfuma(S,t){if(t<=S[0][0])return S[0][1];for(let i=1;i<S.length;i++)if(t
 function classe(S,v){let c=S[0][1];for(const x of S)if(v>=x[0])c=x[1];return c}
 const num=(x,n)=>(x==null||isNaN(x))?'–':x.toFixed(n||0).replace('.',',').replace('-','−');
 const MANCA={12:'sw',13:'p',14:'cape',15:'T850'};
+// ---- campi di precipitazione e neve: calcolati su tutta la carta e lisciati (piu' per le carte larghe), cosi' il fondo e' sfumato e non a chiazze
+function raggio(){const l=+scalaK;return l>=1000?3:l>=400?2:l>=100?1:0}
+function sfoca(a,r){if(!r)return a;const n=N,b=new Float32Array(n*n),w=2*r+1;
+ for(let y=0;y<n;y++){let s=0;for(let x=-r;x<=r;x++)s+=a[y*n+Math.max(0,Math.min(n-1,x))];for(let x=0;x<n;x++){b[y*n+x]=s/w;s+=a[y*n+Math.min(n-1,x+r+1)]-a[y*n+Math.max(0,x-r)]}}
+ for(let x=0;x<n;x++){let s=0;for(let y=-r;y<=r;y++)s+=b[Math.max(0,Math.min(n-1,y))*n+x];for(let y=0;y<n;y++){a[y*n+x]=s/w;s+=b[Math.min(n-1,y+r+1)*n+x]-b[Math.max(0,y-r)*n+x]}}
+ return a}
+const frNeve=tw=>Math.max(0,Math.min(1,(1.8-tw)/1.3));  // 1 = neve, 0 = pioggia, continuo
+function campiPrec(){const n=N*N,pr=new Float32Array(n),cm=new Float32Array(n),fp=new Float32Array(n);
+ for(let k=0;k<n;k++){const p=punto(k,ora);pr[k]=p.pr>=0.05?p.pr:0;cm[k]=p.cm;fp[k]=pr[k]*frNeve(p.tw)}
+ const r=raggio();sfoca(pr,r);sfoca(cm,r);sfoca(fp,r);return{pr:pr,cm:cm,fr:k=>pr[k]>0.01?fp[k]/pr[k]:0}}
+function campoUnico(f){const a=new Float32Array(N*N);for(let k=0;k<N*N;k++)a[k]=f(k);return sfoca(a,raggio())}
 function disegna(){const d=im.data;if(strato==4)accumula();const vuoto=(MANCA[strato]&&!C[MANCA[strato]])||(strato==16&&!MD);
- const W=(strato==5||strato==7||strato==8)?vento(ora):null,fk=(strato==2||strato==3)&&!vuoto?new Float32Array(N*N):null;
+ const CP=(strato==2||strato==3)&&!vuoto?campiPrec():null,CA=strato==4&&!vuoto?campoUnico(k=>ACC[ora*N*N+k]):null,CM=strato==16&&!vuoto?campoUnico(k=>manto(k)):null;
+ const W=(strato==5||strato==7||strato==8)?vento(ora):null,fk=CP?new Float32Array(N*N):null;
  for(let k=0;k<N*N;k++){let c=null,a=0;
-  if(strato&&!vuoto){const p=punto(k,ora);
+  if(strato&&!vuoto){const p=(strato==2||strato==3||strato==4||strato==16)?null:punto(k,ora);
    switch(strato){
    case 1:{const q=p.sn;c=[95+155*q,102+148*q,118+135*q];a=Math.max(222*q,p.low*1.15*(1-q));break}
-   case 2:if(p.pr>=0.1){if(p.tw>1.5){c=[30,100,210];a=Math.min(235,90+p.pr*90)}
-    else if(p.tw>0.5){c=[120,170,235];a=Math.min(220,80+p.pr*80);fk[k]=Math.max(0.05,p.cm)}
-    else{c=[176,170,238];a=Math.min(175,55+p.pr*60);fk[k]=Math.max(0.05,p.cm)}}break;
-   case 3:if(p.cm>=0.05){c=classe(SF,p.cm);a=210*Math.min(1,(p.cm-0.05)/0.1);fk[k]=p.cm}break;
-   case 4:{const v=ACC[ora*N*N+k];if(v>=0.3){c=classe(SA,v);a=210*Math.min(1,(v-0.3)/0.4)}break}
-   case 16:{const v=manto(k);if(v>=1){c=classe(SM,v);a=200*Math.min(1,(v-1)/2)}break}
+   case 2:{const q=CP.pr[k];if(q>=0.03){const f=CP.fr(k),sb=Math.min(1,q/0.25),ac=(1-f)*Math.min(235,90+q*90)+f*Math.min(175,55+q*60);
+     c=[30+146*f,100+70*f,210+28*f];a=ac*sb;if(f>0.05)fk[k]=Math.max(0.03,CP.cm[k])}break}
+   case 3:{const v=CP.cm[k];if(v>=0.02){c=sfuma(SF,v);a=215*Math.min(1,v/0.25);fk[k]=v}break}
+   case 4:{const v=CA[k];if(v>=0.1){c=sfuma(SA,v);a=215*Math.min(1,v/0.6)}break}
+   case 16:{const v=CM[k];if(v>=0.3){c=sfuma(SM,v);a=205*Math.min(1,v/2)}break}
    case 5:c=sfuma(SW,W.s[k]);a=165;break;
    case 6:c=sfuma(ST,p.T);a=155;break;
    case 7:c=sfuma(SW,bl(C.wg[ora],k)*W.r[k]);a=165;break;
@@ -196,15 +207,18 @@ function fiocchi(){const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(fkc.width
  const rnd=(i,j,s)=>{let x=Math.imul(i+1,374761393)^Math.imul(j+1,668265263)^Math.imul(s+7,1274126177);x=Math.imul(x^(x>>>13),1103515245);return((x^(x>>>16))>>>0)/4294967296};
  const lista=[];
  for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const fx=(i+.1+.8*rnd(i,j,1))*gf,fy=(j+.1+.8*rnd(i,j,2))*gf;if(fx>=1||fy>=1)continue;
-  const v=FK[Math.floor(fy*N)*N+Math.floor(fx*N)];if(!(v>0))continue;
-  if(rnd(i,j,3)>Math.min(0.9,0.10+v*0.5))continue;
-  lista.push([(tx+fx*q)*r,(ty+fy*q)*r,(2.4+Math.min(4.4,Math.sqrt(v)*3.2)*(0.8+0.4*rnd(i,j,4)))*r])}
- const traccia=()=>{fkx.beginPath();for(const [x,y,R] of lista){for(let a=0;a<3;a++){const t=a*Math.PI/3+Math.PI/6,c=Math.cos(t)*R,s_=Math.sin(t)*R;fkx.moveTo(x-c,y-s_);fkx.lineTo(x+c,y+s_)}
+  const v=FK[Math.floor(fy*N)*N+Math.floor(fx*N)];if(!(v>=0.03))continue;
+  if(rnd(i,j,3)>0.9*(1-Math.exp(-v/0.9)))continue;
+  lista.push([(tx+fx*q)*r,(ty+fy*q)*r,(1.5+Math.min(5,3.3*Math.sqrt(v))*(0.85+0.3*rnd(i,j,4)))*r,v<0.25?0:1])}
+ const traccia=L=>{fkx.beginPath();for(const [x,y,R] of L){for(let a=0;a<3;a++){const t=a*Math.PI/3+Math.PI/6,c=Math.cos(t)*R,s_=Math.sin(t)*R;fkx.moveTo(x-c,y-s_);fkx.lineTo(x+c,y+s_)}
    if(R>5*r)for(let a=0;a<6;a++){const t=a*Math.PI/3+Math.PI/6,c=Math.cos(t),s_=Math.sin(t),b=R*0.62,l=R*0.3,tx_=-s_,ty_=c;
     fkx.moveTo(x+c*b+tx_*l,y+s_*b+ty_*l);fkx.lineTo(x+c*R*0.9,y+s_*R*0.9);fkx.lineTo(x+c*b-tx_*l,y+s_*b-ty_*l)}}};
  fkx.lineCap='round';fkx.lineJoin='round';
- traccia();fkx.strokeStyle='rgba(28,45,110,.9)';fkx.lineWidth=2.9*r;fkx.stroke();
- traccia();fkx.strokeStyle='#fff';fkx.lineWidth=1.3*r;fkx.stroke()}
+ // nevicata debole: fiocchi piccoli, sottili e un po' trasparenti; forte: pieni e con bordo scuro
+ for(const forte of [0,1]){const L=lista.filter(f=>f[3]===forte);if(!L.length)continue;
+  fkx.globalAlpha=forte?1:0.78;traccia(L);fkx.strokeStyle='rgba(28,45,110,.9)';fkx.lineWidth=(forte?2.9:2.2)*r;fkx.stroke();
+  traccia(L);fkx.strokeStyle='#fff';fkx.lineWidth=(forte?1.3:1.0)*r;fkx.stroke()}
+ fkx.globalAlpha=1}
 // ---- flusso del vento: particelle che seguono il vento sul rilievo
 let part=[],anim=null;
 function flussoAttivo(){if(analisi())return false;return flusso==null?strato==5||strato==7:flusso}
@@ -327,6 +341,22 @@ function rdMostra(){if(!MM.rd)return;rdc.style.display='';RD.vis=true;
  rdCarica(()=>{if(strato!==17)return;rdDisegna();testi();if(!RD.visto){RD.visto=true;rdVia()}})}
 function rdNascondi(){if(!RD.vis)return;RD.vis=false;RD.visto=false;rdc.style.display='none';rdFermo()}
 const disegna0=disegna;disegna=function(){disegna0();if(strato==17)rdMostra();else rdNascondi()};
+
+// ---- sintesi sulla carta: neve attesa nelle prossime 24 h (somma oraria del modello, lisciata), "fino a" = 95o percentile, e alla casa (centro)
+const CMH={};let sintGen=0;
+function cmOra(h){const key=scalaK+'_'+h;if(CMH[key])return CMH[key];if(Object.keys(CMH).length>160)for(const q in CMH)delete CMH[q];
+ const a=new Float32Array(N*N);for(let k=0;k<N*N;k++)a[k]=punto(k,h).cm;return CMH[key]=a}
+function arrotonda(v){return v<1?null:v<10?Math.round(v):Math.round(v/5)*5}
+function sintesi(){const el=Q('sint'),g=++sintGen;if(!(strato==2||strato==3||strato==4)){el.style.display='none';return}
+ const T=TXT[lang],h0=ora,n=Math.min(24,H-h0),sum=new Float32Array(N*N),tit=n<24?T.snN.replace('{n}',n):(h0===(C.passate||0)?T.sn24:T.sn24x);
+ el.style.display='';el.innerHTML='<b>❄ '+tit+'</b><span>'+T.sn_calc+'</span>';let h=0;
+ const passo=()=>{if(g!==sintGen)return;const a=cmOra(h0+h);for(let k=0;k<N*N;k++)sum[k]+=a[k];h++;if(h<n)setTimeout(passo,0);else fine()};
+ const fine=()=>{sfoca(sum,raggio());const s=Float32Array.from(sum).sort(),p95=s[Math.floor(0.95*(s.length-1))],c=N>>1;let casa=0;for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)casa+=sum[(c+y)*N+c+x]/9;
+  const A=arrotonda(Math.max(p95,casa)),B=arrotonda(casa),f=(v,k)=>v==null?T.sn_poco:T[k].replace('{x}',v);
+  el.innerHTML='<b>❄ '+tit+'</b><span>'+(p95<0.3&&casa<0.3?T.sn_brak:f(A,'sn_fino')+' · '+(casa<0.3?T.sn_brak:f(B,'sn_casa')))+'</span>'};
+ setTimeout(passo,40)}
+const lingua0=lingua;lingua=function(l){lingua0(l);if(strato==2||strato==3||strato==4)sintesi()};
+const disegna1=disegna;disegna=function(){disegna1();sintesi()};
 setInterval(()=>{if(strato==17&&document.visibilityState==='visible'){const b=Math.floor(Date.now()/300000);if(b!==RD.b){RD.visto=true;rdCarica(()=>{rdDisegna();rdAgg()})}else rdAgg()}},60000);
 document.addEventListener('click',e=>{if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});
 document.addEventListener('input',e=>{if(e.target.id==='rds'){rdFermo();RD.i=+e.target.value;rdDisegna();rdAgg()}});

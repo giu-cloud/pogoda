@@ -560,7 +560,7 @@ def blocco_mappa(ris, mappe):
             '<text x="13" y="32" text-anchor="middle" style="font:700 10px system-ui;fill:#222;stroke:#fff;stroke-width:3px;paint-order:stroke">N</text></svg>')
     html_ = {
         "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas><canvas id="rd" width="10" height="10" style="display:none"></canvas>{etichette}<div id="mk"></div></div>'
-               f'<canvas id="lc"></canvas><canvas id="fk"></canvas><canvas id="pc"></canvas>{nord}<div class="sb" id="sb"></div>'
+               f'<canvas id="lc"></canvas><canvas id="fk"></canvas><canvas id="pc"></canvas><div id="sint" style="display:none"></div>{nord}<div class="sb" id="sb"></div>'
                '<button type="button" id="flx" aria-pressed="false">≋</button></div>'),
         "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><button type="button" id="tendina"></button><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',
         "base": ('<div class="tempo"><button type="button" class="tb" id="pr" aria-label="-1 h">‹</button><button type="button" class="tb" id="play" aria-label="play">▶</button>'
