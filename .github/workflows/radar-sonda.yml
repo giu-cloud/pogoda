@@ -1,0 +1,11 @@
+name: radar-sonda
+# Prova una tantum, sola lettura: guarda il servizio radar di IMGW. Non modifica nulla.
+on:
+  workflow_dispatch:
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 radar/sonda.py
