@@ -13,7 +13,7 @@ def prendi(url, dati=None):
 
 
 lista, _ = prendi(B + "/getFilesList", urllib.parse.urlencode({"path": P}).encode())
-nomi = re.findall(r"(\d{14}dBZ\.cmax\.h5)", lista.decode())
+nomi = sorted(set(re.findall(r"(\d{16}dBZ\.cmax\.h5)", lista.decode())))
 print("file nell'elenco:", len(nomi), "primo", nomi[0], "ultimo", nomi[-1])
 ultimo = nomi[-1]
 dati = None
@@ -28,7 +28,7 @@ for u in (f"https://danepubliczne.imgw.pl/datastore/getfiledown/{P}/{ultimo}",
         print("no", u, type(e).__name__, str(e)[:120])
 if dati:
     import subprocess, sys
-    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "h5py", "numpy"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--break-system-packages", "h5py", "numpy"], check=True)
     import h5py, numpy as np
     f = h5py.File(io.BytesIO(dati))
     def mostra(nome, o):
