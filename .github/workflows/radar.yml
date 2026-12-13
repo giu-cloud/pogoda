@@ -1,0 +1,35 @@
+name: radar
+# Radar meteo IMGW per le pagine della Polonia: ogni 10 minuti scarica il composito, lo riproietta sulle carte da 1200 e 500 km
+# e pubblica le immagini sul ramo "radar" (riscritto ogni volta: nessuna cronologia che cresce). Deposito pubblico: minuti gratuiti.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: radar
+  cancel-in-progress: true
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CASA_LAT: ${{ secrets.CASA_LAT }}
+      CASA_LON: ${{ secrets.CASA_LON }}
+      FIODOR_LAT: ${{ secrets.FIODOR_LAT }}
+      FIODOR_LON: ${{ secrets.FIODOR_LON }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet h5py numpy pillow
+      - name: converti
+        run: python3 radar/radar.py "$RUNNER_TEMP/radar"
+      - name: pubblica sul ramo radar
+        run: |
+          cd "$RUNNER_TEMP/radar"
+          git init -q -b radar
+          git config user.name "pogoda"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Radar $(date -u +%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" radar:radar
