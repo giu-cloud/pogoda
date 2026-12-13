@@ -33,11 +33,16 @@ def mosaico(urls_di_tessera, passo, bbox, ricampiona, tipo, vuoto):
             r0, r1 = round((n - n1) / (n - s) * NB), round((n - s1) / (n - s) * NB)
             if c1 > c0 and r1 > r0:
                 url = urls_di_tessera(lat0, lon0)
-                with rasterio.open(url) as ds:
-                    a = ds.read(1, window=from_bounds(w1, s1, e1, n1, ds.transform), out_shape=(r1 - r0, c1 - c0),
-                                resampling=ricampiona, boundless=True)
-                fuori[r0:r1, c0:c1] = a
-                print("letta", os.path.basename(url), a.shape)
+                try:
+                    with rasterio.open(url) as ds:
+                        a = ds.read(1, window=from_bounds(w1, s1, e1, n1, ds.transform), out_shape=(r1 - r0, c1 - c0),
+                                    resampling=ricampiona, boundless=True)
+                    fuori[r0:r1, c0:c1] = a
+                    print("letta", os.path.basename(url), a.shape)
+                except Exception as ex:  # tessera assente: succede in mare aperto (Baltico), dove il rilievo vale zero
+                    if (n - s) <= 8:
+                        raise
+                    print("tessera assente:", os.path.basename(url), type(ex).__name__)
             lon0 += passo
         lat0 += passo
     return fuori
@@ -53,9 +58,11 @@ def eo(v):
 
 def rilievo(bbox):
     from rasterio.enums import Resampling
+    # carte larghissime (oltre ~8 gradi di lato): rilievo a 90 m, nove volte meno dati e nessuna perdita a 1200 km su 3000 pixel
+    grosso = (bbox[1] - bbox[0]) > 8
     def url(la, lo):
-        nome = f"Copernicus_DSM_COG_10_{ns(la)}_00_{eo(lo)}_00_DEM"
-        return f"https://copernicus-dem-30m.s3.amazonaws.com/{nome}/{nome}.tif"
+        nome = f"Copernicus_DSM_COG_{30 if grosso else 10}_{ns(la)}_00_{eo(lo)}_00_DEM"
+        return f"https://copernicus-dem-{90 if grosso else 30}m.s3.amazonaws.com/{nome}/{nome}.tif"
     return mosaico(url, 1, bbox, Resampling.cubic, np.float32, 0).astype(np.float32)
 
 
@@ -253,7 +260,7 @@ def carta(lat, lon, quota, lato):
     rgb *= np.clip(0.52 + 0.48 * rel, 0.55, 1.16)[..., None]
     # curve di livello brune, piu' marcate le direttrici
     inchiostro = np.array((0x7A, 0x5A, 0x3C), np.float32)
-    passo_curve, direttrici = (500, 1500) if larga else (200, 1000) if lato > 100 else ((100, 500) if lato > 30 else ((50, 250) if lato > 10 else (20, 100)))
+    passo_curve, direttrici = ((1000, 2000) if lato > 700 else (500, 1500)) if larga else (200, 1000) if lato > 100 else ((100, 500) if lato > 30 else ((50, 250) if lato > 10 else (20, 100)))
     def curve(intervallo, forza):
         liv = np.floor(z / intervallo)
         bordo = np.zeros(liv.shape, dtype=bool)

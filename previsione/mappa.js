@@ -226,7 +226,7 @@ function passo(){const r=window.devicePixelRatio||1,w=pc.width,h=pc.height,W=ven
  px.stroke();anim=requestAnimationFrame(passo)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&anim){cancelAnimationFrame(anim);anim=null}else if(!document.hidden)aggiornaFlusso()});
 // ---- scala grafica e giorni sotto il cursore del tempo
-function scalaGrafica(){const ppk=S*z/(+scalaK),pas=[0.1,0.2,0.5,1,2,5,10,20,25,50,100,200];let km=pas[0];for(const v of pas)if(v*ppk<=110)km=v;
+function scalaGrafica(){const ppk=S*z/(+scalaK),pas=[0.1,0.2,0.5,1,2,5,10,20,25,50,100,200,500];let km=pas[0];for(const v of pas)if(v*ppk<=110)km=v;
  Q('sb').innerHTML='<span style="width:'+(km*ppk).toFixed(0)+'px"></span><b>'+num(km,km<1?1:0)+' km</b>'}
 function giorni(){const t0=new Date(C.t0+':00Z');let s='';
  for(let h=0;h<H;h++){const t=new Date(t0.getTime()+h*3600e3);const ore=+new Intl.DateTimeFormat('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Warsaw'}).format(t);
