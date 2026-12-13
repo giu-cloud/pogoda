@@ -512,7 +512,8 @@ def svg_mappa(ris, mappa, lato):
                 presi.append(r)
                 return verso
         return None
-    for s in sorted(ris.get("mappa_stazioni", {}).get(lato, []), key=lambda s: s.get("T") is None):
+    # sulla carta larga (mezza Polonia) le stazioni si affollerebbero intorno alla casa e coprirebbero le citta'
+    for s in ([] if int(lato) > 300 else sorted(ris.get("mappa_stazioni", {}).get(lato, []), key=lambda s: s.get("T") is None)):
         x, y = s["x"], s["y"]
         if s.get("T") is not None:
             testo = f'{s["n"]} {f(s["T"], 1)}°'
