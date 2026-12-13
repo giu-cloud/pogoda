@@ -2,6 +2,7 @@ name: battito
 # Il "battito": GitHub salta molti giri programmati (cron) dei depositi pubblici, anche per mezza giornata.
 # Questo lavoro resta acceso per ~5 ore e 45 minuti, guarda ogni 5 minuti e rilancia i giri che mancano:
 #   - pogoda  (Polonia: stazioni, modelli, pagine): se l'ultimo giro e' piu' vecchio di 28 minuti
+#   - radar (immagini radar IMGW, ogni 10 minuti): se l'ultimo giro e' piu' vecchio di 25 minuti
 #   - pistrice e pietro (Lens, due volte al giorno): se l'ultimo giro riuscito e' piu' vecchio di 13 ore
 # Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
@@ -41,6 +42,7 @@ jobs:
           fine=$(( $(date +%s) + 5*3600 + 45*60 ))
           while [ "$(date +%s)" -lt "$fine" ]; do
             [ "$(eta pogoda)" -gt 28 ] && rilancia pogoda -f 'inputs[forza]=0'
+            [ "$(eta radar)" -gt 25 ] && rilancia radar
             [ "$(eta pistrice)" -gt 780 ] && rilancia pistrice
             [ "$(eta pietro)" -gt 780 ] && rilancia pietro
             sleep 300

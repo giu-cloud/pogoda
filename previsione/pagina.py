@@ -2,7 +2,7 @@
 import datetime as dt, html, json, math
 from zoneinfo import ZoneInfo
 from previsione.testi import TR, JS, GIORNI as GG, ROSA, NOMI_MODELLI
-from comune.base import CFG
+from comune.base import CFG, SITO
 
 FUSO = ZoneInfo("Europe/Warsaw")
 L = "pl"          # lingua in corso (la pagina viene composta una volta per lingua)
@@ -549,6 +549,7 @@ def blocco_mappa(ris, mappe):
     primo = mappe[chiavi[0]]["campi"]
     suolo = next((o.get("suolo_cm") for o in ris["ore"][:3] if o.get("suolo_cm") is not None), None)
     dati = {"casa": CFG["casa"], "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi,
+            "rd": {"u": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "s": SITO} if any(int(k) >= 500 for k in chiavi) else None,
             "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto"),
                 "nm": NOMI_MODELLI.get(m["campi"].get("modello"), m["campi"].get("modello"))} for k, m in mappe.items()}}
     scale = "".join(f'<button type="button" data-k="{k}">{k} × {k} km</button>' for k in chiavi)
@@ -558,7 +559,7 @@ def blocco_mappa(ris, mappe):
     nord = ('<svg class="nord" viewBox="0 0 26 34"><path d="M13 2L20 22L13 18L6 22Z" fill="#222" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>'
             '<text x="13" y="32" text-anchor="middle" style="font:700 10px system-ui;fill:#222;stroke:#fff;stroke-width:3px;paint-order:stroke">N</text></svg>')
     html_ = {
-        "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas>{etichette}<div id="mk"></div></div>'
+        "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas><canvas id="rd" width="10" height="10" style="display:none"></canvas>{etichette}<div id="mk"></div></div>'
                f'<canvas id="lc"></canvas><canvas id="fk"></canvas><canvas id="pc"></canvas>{nord}<div class="sb" id="sb"></div>'
                '<button type="button" id="flx" aria-pressed="false">≋</button></div>'),
         "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><button type="button" id="tendina"></button><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',

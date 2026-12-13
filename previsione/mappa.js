@@ -11,7 +11,7 @@ const Q=id=>document.getElementById(id);
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
-const PRINC=[0,1,2,3,4,16,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
+const PRINC=[0,1,2,17,3,4,16,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
 let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=0,sel=null,giro=null,ACC=null,flusso=null,altri=false;
 const fkc=Q('fk'),fkx=fkc.getContext('2d');let FK=null;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
@@ -19,7 +19,7 @@ const VENTO={},UV={};
 const mw=Q('mw'),st=Q('st');let S=1,z=1,tx=0,ty=0,VW=1,VH=1;
 const LATI=MM.k.map(Number).sort((a,b)=>b-a);
 function misura(){VW=mw.clientWidth;VH=mw.clientHeight;const s0=S;S=Math.max(VW,VH);return s0}
-function zmin(){return +scalaK===LATI[0]?1:0.5}
+function zmin(){return +scalaK===LATI[0]?0.55:0.5}
 function limita(){const W=S*z;tx=W>=VW?Math.min(0,Math.max(VW-W,tx)):(VW-W)/2;ty=W>=VH?Math.min(0,Math.max(VH-W,ty)):(VH-W)/2}
 function applica(){limita();st.style.width=st.style.height=S+'px';st.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
  st.style.setProperty('--k',1/z);etichette();scalaGrafica()}
@@ -52,7 +52,8 @@ mw.addEventListener('dblclick',e=>{const r=mw.getBoundingClientRect();zoomA(2,e.
 function tap(e){const r=st.getBoundingClientRect();if(sel!=null){sel=null;info();return}
  const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(fx<0||fy<0||fx>1||fy>1)return;
  sel=Math.min(N-1,Math.floor(fy*N))*N+Math.min(N-1,Math.floor(fx*N));info()}
-function centra(){z=1;tx=(VW-S)/2;ty=(VH-S)/2}
+// la prima carta (la piu' larga) si apre con circa 900 km di larghezza in vista: tutta la Polonia e i vicini, anche su un telefono in verticale
+function centra(){z=+scalaK===LATI[0]&&LATI[0]>=1000?Math.min(1,Math.max(zmin(),1.33*VW/S)):1;tx=(VW-S*z)/2;ty=(VH-S*z)/2}
 // carte nitide (3000 pixel) caricate dopo la pagina, se ci sono
 function nitida(k){const img=st.querySelector('img[data-k="'+k+'"]');if(!img||img._hd)return;img._hd=1;const i=new Image();i.onload=()=>{img.src=i.src};i.src='carta_'+k+'.jpg'}
 function carica(k){const m=MM.m[k];scalaK=k;
@@ -270,8 +271,9 @@ function testi(){const T=TXT[lang];
  if(strato==12)h=scalaHtml(SS,0,600,['0','100','300','600'],'W/m²');
  if(strato==13)h=scalaHtml(SP,985,1040,['985','1000','1013','1025','1040'],'hPa');
  if(strato==14)h=scalaHtml(SC,50,2500,['50','300','1000','2500'],'J/kg');
+ if(strato==17)h=rdHtml(T);
  let st='';if(AT&&(strato==5||strato==7||strato==8)){const f=froude(ora),fr=Math.sqrt(f);st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
- Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+'</div>'+h+'<p>'+lg+st+'</p><p class="src">'+T.modello+': '+(MM.m[scalaK].nm||MM.modello)+(AT&&(strato==5||strato==7||strato==8)?' · '+T.lens:'')+'</p>';
+ Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+'</div>'+h+'<p>'+lg+st+'</p>'+(strato==17?'':'<p class="src">'+T.modello+': '+(MM.m[scalaK].nm||MM.modello)+(AT&&(strato==5||strato==7||strato==8)?' · '+T.lens:'')+'</p>');
  Q('flx').title=T.flusso;const vb=document.querySelectorAll('#vsw button');if(vb.length){vb[0].textContent=T.vm;vb[1].textContent=T.va}
  giorni();tempo();info()}
 document.addEventListener('click',e=>{const bar=Q('barre');
@@ -296,6 +298,39 @@ function vista(v){document.body.dataset.v=v;document.querySelectorAll('#vsw butt
 Q('vsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)vista(b.dataset.v)});
 function rifai(){const s0=misura(),cx_=(VW/2-tx)/(s0*z),cy_=(VH/2-ty)/(s0*z);tx=VW/2-cx_*S*z;ty=VH/2-cy_*S*z;applica();part=[];mosso();aggiornaFlusso();posa()}
 window.addEventListener('resize',rifai);largo.addEventListener('change',rifai);
+
+// ---- radar IMGW: immagini gia' riproiettate sulla carta (1200 e 500 km), ogni 10 minuti, ultime 2 ore
+const SR=[[5,[150,205,255]],[12,[105,170,250]],[20,[60,125,240]],[27,[25,80,215]],[33,[20,60,185]],[38,[30,165,130]],[43,[150,205,60]],[48,[250,215,40]],[53,[245,135,30]],[58,[225,45,45]],[65,[205,40,165]]];
+const RD={ls:{},idx:null,b:-1,i:0,t:null,h:0,fetch:false,err:false,vis:false};
+const rdc=Q('rd');
+function rdLato(){return +scalaK>600?1200:500}
+function rdMin(){return RD.idx?(Date.now()-Date.parse(RD.idx.t[RD.idx.t.length-1]))/60000:0}
+function rdEtichetta(T){if(!RD.idx)return T.rd_carica;const n=RD.idx.t.length,d=new Date(RD.idx.t[RD.i]),m=Math.round((Date.now()-d.getTime())/60000);
+ let o;try{o=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}).format(d)}catch(e){o=d.toISOString().slice(11,16)}
+ return o+' · '+Math.max(0,m)+' '+T.rd_fa}
+function rdHtml(T){const n=RD.idx?RD.idx.t.length:1;
+ let h='<div class="rdc"><button type="button" id="rdp" aria-label="play">'+(RD.t?'❚❚':'▶')+'</button><input type="range" id="rds" min="0" max="'+(n-1)+'" value="'+RD.i+'" aria-label="radar"><span id="rdt">'+(RD.err?T.rd_no:rdEtichetta(T))+'</span></div>';
+ if(RD.idx&&rdMin()>25)h+='<div class="rdw">'+T.rd_vecchio.replace('{m}',Math.round(rdMin()))+'</div>';
+ return h+scalaHtml(SR,5,65,['5','20','35','50','65'],'dBZ')+'<div class="rda">'+T.rd_attr+'</div>'}
+function rdAgg(){const T=TXT[lang],t=Q('rdt'),s=Q('rds');if(t)t.textContent=RD.err?T.rd_no:rdEtichetta(T);if(s){s.max=RD.idx?RD.idx.t.length-1:0;s.value=RD.i}}
+function rdDisegna(){const a=RD.ls[rdLato()];if(!a)return;const im=a[RD.i],x=rdc.getContext('2d');
+ if(rdc.width!==1000){rdc.width=rdc.height=1000}x.clearRect(0,0,1000,1000);if(!im||!im.naturalWidth)return;
+ const w=im.naturalWidth,f=rdLato()===1200?1:Math.min(1,+scalaK/500),o=(1-f)/2*w;x.imageSmoothingEnabled=true;x.globalAlpha=.93;x.drawImage(im,o,o,w*f,w*f,0,0,1000,1000)}
+function rdFermo(){if(RD.t){clearInterval(RD.t);RD.t=null}const b=Q('rdp');if(b)b.textContent='▶'}
+function rdVia(){rdFermo();RD.h=0;RD.t=setInterval(()=>{const n=RD.idx.t.length;if(RD.i>=n-1&&RD.h<3){RD.h++;return}RD.h=0;RD.i=(RD.i+1)%n;rdDisegna();rdAgg()},550);const b=Q('rdp');if(b)b.textContent='❚❚'}
+function rdFrames(fine){const L=rdLato();if(RD.ls[L]){fine();return}const a=RD.idx.sigle.map(s=>{const im=new Image();im.src=MM.rd.u+MM.rd.s+'_'+L+'_'+s+'.png';return im});RD.ls[L]=a;let n=0;
+ a.forEach(im=>{im.onload=im.onerror=()=>{if(++n===a.length)fine()}})}
+function rdCarica(fine){if(RD.fetch)return;const b=Math.floor(Date.now()/300000);if(RD.idx&&RD.b===b){rdFrames(fine);return}RD.fetch=true;
+ fetch(MM.rd.u+'index.json?b='+b).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const nuovo=!RD.idx||j.sigle[j.sigle.length-1]!==RD.idx.sigle[RD.idx.sigle.length-1];RD.fetch=false;RD.err=false;RD.b=b;if(nuovo){RD.idx=j;RD.ls={};RD.i=j.sigle.length-1}rdFrames(fine)})
+  .catch(()=>{RD.fetch=false;RD.err=true;rdAgg()})}
+function rdMostra(){if(!MM.rd)return;rdc.style.display='';RD.vis=true;
+ rdCarica(()=>{if(strato!==17)return;rdDisegna();testi();if(!RD.visto){RD.visto=true;rdVia()}})}
+function rdNascondi(){if(!RD.vis)return;RD.vis=false;RD.visto=false;rdc.style.display='none';rdFermo()}
+const disegna0=disegna;disegna=function(){disegna0();if(strato==17)rdMostra();else rdNascondi()};
+setInterval(()=>{if(strato==17&&document.visibilityState==='visible'){const b=Math.floor(Date.now()/300000);if(b!==RD.b){RD.visto=true;rdCarica(()=>{rdDisegna();rdAgg()})}else rdAgg()}},60000);
+document.addEventListener('click',e=>{if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});
+document.addEventListener('input',e=>{if(e.target.id==='rds'){rdFermo();RD.i=+e.target.value;rdDisegna();rdAgg()}});
+if(!MM.rd){const i=PRINC.indexOf(17);if(i>=0)PRINC.splice(i,1)}
 carica(MM.k[0]);misura();centra();lingua(lang);disegna();applica();mosso();posa();
 if(location.hash==='#analisi')vista('a');
 
