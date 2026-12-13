@@ -172,6 +172,10 @@ def tinte(z):
     return np.stack([np.interp(z, q, [p[1][k] for p in RAMPA]) for k in range(3)], axis=-1)
 
 
+PL_FIUMI = {"Vistula": "Wisła", "Oder": "Odra", "Dniester": "Dniestr", "Danube": "Dunaj", "Donau": "Dunaj", "Tisa": "Cisa", "Tisza": "Cisa",
+            "Southern Bug": "Boh Południowy", "Mures": "Marusza", "Mureș": "Marusza", "Pripyat": "Prypeć", "Morava": "Morawa"}
+
+
 def larga_ne(img, bbox, px):
     """Carta larga (mezza Polonia): fiumi, confini di stato, voivodati e citta' da Natural Earth (dominio pubblico,
     ritagli in mappa/ne), perche' a 500 km Overpass e WorldCover sarebbero troppo pesanti. Disegna sull'immagine e
@@ -211,7 +215,7 @@ def larga_ne(img, bbox, px):
         if dentro[-1][0] < dentro[0][0]:
             dentro = dentro[::-1]
         passo = max(1, len(dentro) // 20)
-        nomi.append({"n": nome, "L": round(L, 3), "p": [[round(a, 4), round(b, 4)] for a, b in dentro[::passo]]})
+        nomi.append({"n": PL_FIUMI.get(nome, nome), "L": round(L, 3), "p": [[round(a, 4), round(b, 4)] for a, b in dentro[::passo]]})
     nomi.sort(key=lambda f: -f["L"])
     return nf, paesi, nomi[:4]
 
