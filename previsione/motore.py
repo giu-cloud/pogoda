@@ -247,14 +247,16 @@ def calcola(prev, oss, quota, ora=None):
 
 def affidabilita(g):
     """Quanto ci si puo' fidare di un giorno, dall'accordo tra gli scenari degli insiemi (0 = per niente, 1 = molto).
+    Tre pezzi: scarto della temperatura media (10-90%, su 10 gradi), scarto del vento massimo (10-90%, su 30 km/h),
+    dubbio sulla pioggia (massimo quando la probabilita' di almeno 1 mm e' 50%).
     Non e' una misura di errore: dice quanto gli scenari sono d'accordo tra loro. Soglie ancora da tarare con i dati veri."""
     tm, v, pp = g.get("tm"), g.get("v"), g.get("pp")
     if not tm or None in tm:
         return None
     sT = min((tm[2] - tm[0]) / 10.0, 1.0)
-    sW = min(((v[2] - v[0]) / max(v[1], 12.0)) / 1.2, 1.0) if v and None not in v else 0.5
+    sW = min((v[2] - v[0]) / 30.0, 1.0) if v and None not in v else 0.5
     sP = 4 * pp * (1 - pp) if pp is not None else 0.5
-    return round(1.0 - (0.45 * sT + 0.30 * sW + 0.25 * sP), 2)
+    return round(1.0 - (0.40 * sT + 0.30 * sW + 0.30 * sP), 2)
 
 
 def livello(c):
