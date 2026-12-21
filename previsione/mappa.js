@@ -11,8 +11,8 @@ const Q=id=>document.getElementById(id);
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
-const PRINC=[0,1,2,17,3,4,16,5,6],ALTRI=[7,8,9,10,11,12,13,14,15];
-let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=0,sel=null,giro=null,ACC=null,flusso=null,altri=false;
+const PRINC=[5,6,2,17,3,4,16,1,0],ALTRI=[7,8,9,10,11,12,13,14,15];
+let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=5,sel=null,giro=null,ACC=null,flusso=null,altri=false;
 const fkc=Q('fk'),fkx=fkc.getContext('2d');let FK=null;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
 const VENTO={},UV={};

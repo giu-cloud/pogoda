@@ -55,6 +55,13 @@ svg{display:block}svg text{font:11px system-ui,sans-serif;fill:var(--ink2)}
 .al{display:inline-flex;align-items:center;justify-content:center;min-width:1.7em;height:1.7em;border-radius:8px;font-size:1rem;background:var(--card);border:1.5px solid var(--warn)}
 .al.b{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}.gg7.inc .al{border-style:dashed}
 .alk{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:.8rem;color:var(--ink2)}
+.cf{margin-top:5px;font-size:.8rem;letter-spacing:2px;line-height:1}.cf.l2{color:var(--ok)}.cf.l1{color:var(--warn)}.cf.l0{color:var(--bad)}.cf.l0 i,.cf.l1 i{font-style:normal;opacity:.35}
+.gg7 .gp{color:var(--ink2);font-size:.76rem;font-variant-numeric:tabular-nums}
+.fr{display:inline-block;font-weight:700;line-height:1}.big small{font-size:1rem;font-weight:500;color:var(--ink2)}
+.vv{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}.vv .big{font-size:3.4rem}.t2{font-size:1.5rem;font-weight:650}
+.tend{list-style:none;margin:0 0 6px;padding:0}.tend li{display:grid;grid-template-columns:5.5em 1fr;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.tend li:last-child{border-bottom:0}.tend .tk{color:var(--ink2);font-size:.85rem;font-weight:600}.tend .tz{color:var(--ink2);font-size:.8rem;grid-column:2}
+.tend b{font-size:1rem}.g14 svg text.m{font-size:10px}
 details summary{cursor:pointer;font-weight:600}.note{color:var(--ink2);font-size:.85rem}.note li{margin:.3em 0}
 """
 
@@ -293,13 +300,57 @@ def allarmi_giorno(v):
     return out
 
 
-def settimana(ore):
-    """Una scheda per giorno: icona, minima e massima, neve, pioggia, raffica e allarmi. I giorni oltre il quinto sono tratteggiati."""
+def puntini(liv, extra=""):
+    """Affidabilita' del giorno: tre pallini (2 alta, 1 media, 0 bassa), dall'accordo tra gli scenari degli insiemi."""
+    if liv is None:
+        return ""
+    t = tr("cf")[liv]
+    pien = "●" * (liv + 1)
+    vuoti = "○" * (2 - liv)
+    return f'<div class="cf l{liv}" title="{e(t)}{extra}" aria-label="{e(t)}">{pien}<i>{vuoti}</i></div>'
+
+
+def icona_ins(g, t):
+    """Icona di un giorno dagli insiemi: neve o pioggia se probabili, altrimenti dalla nuvolosita' media."""
+    if (g.get("pn") or 0) >= 0.5 or ((g.get("sn") or [0])[0] or 0) >= 0.5:
+        return "🌨️"
+    if (g.get("pp") or 0) >= 0.5 or ((g.get("pr") or [0])[0] or 0) >= 1.0:
+        return "🌧️"
+    n = g.get("nu")
+    if n is None:
+        return "⛅"
+    return "☁️" if n >= 80 else ("⛅" if n >= 35 else "☀️")
+
+
+def scheda_ins(g, d):
+    """Scheda di un giorno dalla seconda settimana (insiemi): solo tendenza, bordo tratteggiato."""
+    tx, tn, v, gr, pr, sn = g["tx"], g["tn"], g.get("v"), g.get("g"), g.get("pr") or [0, 0], g.get("sn") or [0, 0]
+    sp = (tx[2] - tx[0]) / 2 if tx and None not in tx else None
+    neve = sn[0] or 0
+    pio = max(0.0, (pr[0] or 0) - neve / 1.2)
+    raff = (gr[0] if gr and gr[0] is not None else (v[1] if v and v[1] is not None else None))
+    al = ""
+    if raff is not None and raff >= 60:
+        x = tr("al_vento", r=f(raff))
+        al = f'<span class="al {"b" if raff >= 80 else ""}" title="{e(x)}" aria-label="{e(x)}">💨</span>'
+    extra = f" · {tr('cf_sp', s=f(sp))}" if sp is not None else ""
+    pp = g.get("pp")
+    return (f'<div class="gg7 inc"><div class="gn">{GIORNI[d.weekday()]} {d.day}</div><div class="gi">{icona_ins(g, d)}</div>'
+            f'<div class="gtt">{f(tx[1])}° <small>/ {f(tn[1])}°</small></div>'
+            f'<div class="gp">±{f(sp)}°</div>'
+            f'<div class="gv">❄ {f(neve, 1 if neve < 10 else 0)} cm</div><div class="gv">💧 {f(pio, 1 if pio < 10 else 0)} mm</div>'
+            f'<div class="gv">💨 {f(raff)} km/h</div><div class="ga">{al}</div>{puntini(g.get("liv"), extra)}</div>')
+
+
+def settimana(ore, lungo=None):
+    """Una scheda per giorno: 7 giorni dai modelli (con allarmi), poi altri 7 dagli insiemi (tendenza). Pallini = affidabilita'."""
     per = {}
     for o in ore:
         per.setdefault(loc(o["t"]).date(), []).append(o)
+    ins = {g["d"]: g for g in (lungo or {}).get("giorni", [])}
     sch = []
     t0 = loc(ore[0]["t"])
+    d0 = t0.date()
     for d, v in list(per.items())[:7]:
         if len(v) < 6:
             continue
@@ -318,13 +369,122 @@ def settimana(ore):
             ic = icona(min(v, key=lambda o: abs(loc(o["t"]).hour - 13)))
         al = "".join(f'<span class="al {c}" title="{e(x)}" aria-label="{e(x)}">{i}</span>' for i, c, x in allarmi_giorno(v))
         inc = (loc(v[0]["t"]) - t0).total_seconds() / 3600 >= 96
+        gi = ins.get(d.isoformat())
         sch.append(f'<div class="gg7{" inc" if inc else ""}"><div class="gn">{GIORNI[d.weekday()]} {d.day}</div><div class="gi">{ic}</div>'
                    f'<div class="gtt">{f(max(t))}° <small>/ {f(min(t))}°</small></div>'
                    f'<div class="gv">❄ {f(neve, 1 if neve < 10 else 0)} cm</div><div class="gv">💧 {f(pio, 1 if pio < 10 else 0)} mm</div>'
-                   f'<div class="gv">💨 {f(raff)} km/h</div><div class="ga">{al}</div></div>')
+                   f'<div class="gv">💨 {f(raff)} km/h</div><div class="ga">{al}</div>{puntini(gi.get("liv") if gi else None)}</div>')
+    n2 = 0
+    for k in range(7, 14):
+        d = d0 + dt.timedelta(days=k)
+        g = ins.get(d.isoformat())
+        if g and g.get("tx") and None not in g["tx"] and g.get("tn") and None not in g["tn"]:
+            sch.append(scheda_ins(g, d))
+            n2 += 1
     chiave = (f'<div class="alk"><span><span class="al">🧊</span> {e(tr("al_ghiaccio"))}</span><span><span class="al">💨</span> {e(tr("al_vento", r="60+"))}</span>'
               f'<span><span class="al">🌨️</span> {e(tr("al_bufera"))}</span><span><span class="al">⛈️</span> {e(tr("al_temporale"))}</span></div>')
-    return f'<div class="sg7">{"".join(sch)}</div>{chiave}<p class="note">{e(tr("al_nota"))}</p>'
+    cf = ""
+    if ins:
+        cf = (f'<div class="alk"><span class="cf l2">●●●</span> {e(tr("cf")[2])}<span class="cf l1">●●<i>○</i></span> {e(tr("cf")[1])}'
+              f'<span class="cf l0">●<i>○○</i></span> {e(tr("cf")[0])}</div><p class="note">{e(tr("cf_nota"))}</p>')
+    nota = tr("al_nota") + (" " + tr("sett2_nota") if n2 else "")
+    return f'<div class="sg7">{"".join(sch)}</div>{chiave}{cf}<p class="note">{e(nota)}</p>'
+
+
+def tendenza(lungo):
+    """Seconda settimana rispetto alla prima, scenario per scenario: quanto cambia e quanti scenari sono d'accordo."""
+    sw = (lungo or {}).get("sett")
+    if not sw:
+        return ""
+    def riga(chiave, nome, dm, su, unita, soglia, cresc, cala, uguale, dec=1):
+        if dm is None or su is None:
+            return ""
+        x = dm[1]
+        acc = max(su, 1 - su) * 100
+        if abs(x) < soglia:
+            testo = tr(uguale)
+        else:
+            testo = tr(cresc if x > 0 else cala, x=f(abs(x), dec))
+        zg = tr("tn_zg", p=f(acc), a=f(dm[0], dec), b=f(dm[2], dec), u=unita)
+        return f'<li><span class="tk">{e(nome)}</span><span><b>{testo}</b></span><span class="tz">{zg}</span></li>'
+    righe = (riga("T", tr("tn_T"), sw["dT"], sw["T_su"], "°C", 1.0, "tn_T_su", "tn_T_giu", "tn_T_uguale") +
+             riga("V", tr("tn_V"), sw.get("dV"), sw.get("V_su"), "km/h", 3.0, "tn_V_su", "tn_V_giu", "tn_V_uguale", 0) +
+             riga("P", tr("tn_P"), sw["dP"], sw["P_su"], "mm", 3.0, "tn_P_su", "tn_P_giu", "tn_P_uguale", 0))
+    d1, d2 = dt.date.fromisoformat(sw.get("d2") or sw["da"]), dt.date.fromisoformat(sw["a"])
+    num = tr("tn_cifre", t=f(sw["T2"], 1), v=f(sw.get("V2")), p=f(sw["P2"]))
+    return (f'<div class="card"><h2>{tr("tn_titolo")}</h2><p class="note" style="margin:-4px 0 6px">{tr("tn_sub", a=f"{d1.day}.{d1.month:02d}", b=f"{d2.day}.{d2.month:02d}")}</p>'
+            f'<ul class="tend">{righe}</ul><p class="kv">{num}</p><p class="note">{tr("tn_nota")}</p></div>')
+
+
+def g14(lungo, ore):
+    """Quattordici giorni in grafico: temperatura, vento e precipitazione con la fascia 10-90% degli scenari."""
+    if not lungo or not lungo.get("giorni"):
+        return ""
+    d0 = loc(ore[0]["t"]).date()
+    gs = [g for g in lungo["giorni"] if d0 <= dt.date.fromisoformat(g["d"]) < d0 + dt.timedelta(days=14)]
+    if len(gs) < 8:
+        return ""
+    W, SXg, DXg = 44, 34, 8
+    larg = SXg + W * len(gs) + DXg
+    xc = lambda i: SXg + i * W + W / 2
+
+    def pannello(alto, ymin, ymax, passo, unita, corpo, zero=False, ytop=8):
+        y = lambda v: ytop + (alto - ytop - 20) * (1 - (v - ymin) / (ymax - ymin))
+        r = [f'<svg width="{larg}" height="{alto}" viewBox="0 0 {larg} {alto}" role="img" style="margin-bottom:4px">']
+        v = ymin
+        while v <= ymax + 1e-9:
+            r.append(f'<line class="gr" x1="{SXg}" x2="{larg - DXg}" y1="{y(v):.1f}" y2="{y(v):.1f}"/><text x="{SXg - 5}" y="{y(v) + 4:.1f}" text-anchor="end">{f(v)}</text>')
+            v += passo
+        for i, g in enumerate(gs):
+            d = dt.date.fromisoformat(g["d"])
+            lb = f"{GIORNI[d.weekday()]} {d.day}"
+            fine = ' font-weight="600"' if d.weekday() in (5, 6) else ""
+            r.append(f'<text x="{xc(i):.1f}" y="{alto - 5}" text-anchor="middle" class="m"{fine}>{lb}</text>')
+            if i == 7:
+                r.append(f'<line class="dy" x1="{SXg + i * W}" x2="{SXg + i * W}" y1="4" y2="{alto - 18}"/>')
+        if zero and ymin < 0 < ymax:
+            r.append(f'<line class="zero" x1="{SXg}" x2="{larg - DXg}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
+        r.append(corpo(y))
+        r.append(f'<text x="{SXg + 4}" y="12">{unita}</text></svg>')
+        return "".join(r)
+
+    def banda(y, chiave, cls, mediana):
+        su = " ".join(f"{xc(i):.1f},{y(g[chiave][2]):.1f}" for i, g in enumerate(gs) if g.get(chiave) and None not in g[chiave])
+        giu = " ".join(f"{xc(i):.1f},{y(g[chiave][0]):.1f}" for i, g in reversed(list(enumerate(gs))) if g.get(chiave) and None not in g[chiave])
+        med = " ".join(f"{xc(i):.1f},{y(g[chiave][1]):.1f}" for i, g in enumerate(gs) if g.get(chiave) and None not in g[chiave])
+        return f'<polygon points="{su} {giu}" style="fill:var({cls});fill-opacity:.2"/><polyline class="{mediana}" points="{med}"/>'
+
+    lo = min(g["tn"][0] for g in gs if g.get("tn") and g["tn"][0] is not None)
+    hi = max(g["tx"][2] for g in gs if g.get("tx") and g["tx"][2] is not None)
+    a, b, p = scala(lo, hi, 8)
+    t_ = pannello(170, a, b, p, "°C", lambda y: banda(y, "tx", "--c2", "l2") + banda(y, "tn", "--c1", "l1"), zero=True)
+    topv = max([g["v"][2] for g in gs if g.get("v") and g["v"][2] is not None] + [30])
+    a2, b2, p2 = scala(0, topv, 20)
+    v_ = pannello(140, a2, b2, p2, "km/h", lambda y: banda(y, "v", "--c1", "l1"))
+
+    def corpo_p(y):
+        r = []
+        for i, g in enumerate(gs):
+            pr = g.get("pr") or [0, 0]
+            x = xc(i) - W * 0.34
+            if pr[0] and pr[0] >= 0.1:
+                cl = "f5" if (g.get("pn") or 0) >= 0.5 else "f1"
+                r.append(f'<rect class="{cl}" x="{x:.1f}" y="{y(pr[0]):.1f}" width="{W * 0.68:.1f}" height="{y(0) - y(pr[0]):.1f}" rx="2"><title>{f(pr[0], 1)} mm</title></rect>')
+            if pr[1] and pr[1] > (pr[0] or 0) + 0.2:
+                r.append(f'<line class="wk" x1="{x + 4:.1f}" x2="{x + W * 0.68 - 4:.1f}" y1="{y(pr[1]):.1f}" y2="{y(pr[1]):.1f}"/>')
+            pp = g.get("pp")
+            if pp is not None and pp >= 0.3:
+                r.append(f'<text x="{xc(i):.1f}" y="{y(max(pr[1] or 0, pr[0] or 0)) - 4:.1f}" text-anchor="middle" class="m">{pp * 100:.0f}%</text>')
+        return "".join(r)
+    topp = max([(g.get("pr") or [0, 0])[1] or 0 for g in gs] + [4])
+    a3, b3, p3 = scala(0, topp, 4)
+    p_ = pannello(150, a3, b3, p3, "mm/dzień", corpo_p, ytop=18)
+    pun = "".join(f'<text x="{xc(i):.1f}" y="12" text-anchor="middle" class="m" style="fill:var(--{["bad", "warn", "ok"][g["liv"]]})">{"●" * (g["liv"] + 1)}</text>' for i, g in enumerate(gs) if g.get("liv") is not None)
+    cima = f'<svg width="{larg}" height="16" viewBox="0 0 {larg} 16" role="img">{pun}</svg>'
+    return (f'<div class="card sett g14"><h2>{tr("g14")}</h2><p class="note" style="margin:-4px 0 6px">{tr("g14_n")}</p><div class="scorri">'
+            f'{cima}<span class="gt">{tr("g14_t")}</span>{t_}<div class="leg"><i style="background:var(--c2)"></i>{tr("g14_max")}<i style="background:var(--c1)"></i>{tr("g14_min")}</div>'
+            f'<span class="gt">{tr("g14_v")}</span>{v_}<span class="gt">{tr("g14_p")}</span>{p_}'
+            f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div></div></div>')
 
 
 def tabella(teste, righe):
@@ -381,6 +541,13 @@ def icona(o):
     return "☀️" if g else "🌙"
 
 
+def freccia(d, extra=""):
+    """Freccia che punta dove va il vento (la direzione dei dati e' quella da cui arriva)."""
+    if d is None:
+        return ""
+    return f'<span class="fr" {extra} style="transform:rotate({(d + 180) % 360:.0f}deg)" aria-hidden="true">↑</span>'
+
+
 def tessere(ore):
     out = []
     # adesso, poi mattina, mezzogiorno e sera (7, 13, 19 ora locale): sempre le stesse ore, non distanze a caso da adesso
@@ -390,8 +557,9 @@ def tessere(ore):
         l = loc(o["t"])
         quando_ = tr("ora") if k == 0 else f"{GIORNI[l.weekday()]} {l.hour:02d}"
         gelo = ' style="color:var(--c1)"' if o["T"] is not None and o["T"] <= 0 else ""
-        out.append(f'<div class="tes"><div class="tq">{quando_}</div><div class="ti">{icona(o)}</div><div class="tt"{gelo}>{f(o["T"])}°</div>'
-                   f'<div class="tv">{f(o["raffica"])} km/h</div></div>')
+        out.append(f'<div class="tes"><div class="tq">{quando_}</div><div class="ti">{icona(o)}</div>'
+                   f'<div class="tt">{f(o["vento"])} {freccia(o["dir"])}</div><div class="tv">{tr("raf_k")} {f(o["raffica"])}</div>'
+                   f'<div class="tv"{gelo}>{f(o["T"])}°</div></div>')
     return '<div class="tessere">' + "".join(out) + "</div>"
 
 
@@ -399,15 +567,19 @@ def blocco_adesso(ris):
     a, ore, q = ris.get("adesso"), ris["ore"], ris["quota"]
     p = []
     o0 = ore[0] if ore else None
+    # il vento per primo: e' la cosa che cambia di piu' e che si sente di piu'
+    ogni = [[o["t"], f(o["T"], 1), tr("modelli_ora", t=f(o["T"], 1), a=f(o["T10"], 1), b=f(o["T90"], 1), v=f(o["vento"]), r=f(o["raffica"]), d=card_dir(o["dir"])),
+             f(o["vento"]), f(o["raffica"]), card_dir(o["dir"]), (o["dir"] + 180) % 360 if o["dir"] is not None else 0] for o in ore[:12]]
+    if o0:
+        p.append(f'<div class="vv"><div class="big"><span data-ora-v>{f(o0["vento"])}</span> <small>km/h</small></div>'
+                 f'<div class="kv"><span class="fr" data-ora-fr style="transform:rotate({((o0["dir"] or 0) + 180) % 360:.0f}deg);font-size:1.6rem">↑</span> '
+                 f'<b data-ora-d>{card_dir(o0["dir"])}</b><br>{tr("raf_k")} <b data-ora-r>{f(o0["raffica"])}</b> km/h</div></div>')
     if a and a.get("T_stima") is not None:
-        p.append(f'<div class="ora"><div class="big">{f(a["T_stima"], 1)}°</div><div class="kv">{tr("stima")}<br>'
+        p.append(f'<div class="ora" style="margin-top:10px"><div class="t2">{f(a["T_stima"], 1)}°</div><div class="kv">{tr("stima")}<br>'
                  f'({e(", ".join(a["T_stima_da"][:5]))})</div></div>')
     elif o0:
-        # senza stazioni il valore "adesso" si aggiorna nel telefono all'ora vera (la pagina si rifa' ogni 3 ore)
-        ogni = [[o["t"], f(o["T"], 1), tr("modelli_ora", t=f(o["T"], 1), a=f(o["T10"], 1), b=f(o["T90"], 1), v=f(o["vento"]), r=f(o["raffica"]), d=card_dir(o["dir"]))]
-                for o in ore[:12]]
-        p.append(f'<div class="ora"><div class="big" data-ora-t>{f(o0["T"], 1)}°</div><div class="kv">{tr("dai_modelli")}</div></div>'
-                 f'<script type="application/json" class="ore-casa">{json.dumps(ogni, ensure_ascii=False)}</script>')
+        p.append(f'<div class="ora" style="margin-top:10px"><div class="t2" data-ora-t>{f(o0["T"], 1)}°</div><div class="kv">{tr("dai_modelli")}</div></div>')
+    p.append(f'<script type="application/json" class="ore-casa">{json.dumps(ogni, ensure_ascii=False)}</script>')
     righe = []
     if o0:
         righe.append('<span data-ora-m>' + tr("modelli_ora", t=f(o0["T"], 1), a=f(o0["T10"], 1), b=f(o0["T90"], 1), v=f(o0["vento"]), r=f(o0["raffica"]), d=card_dir(o0["dir"])) + '</span>')
@@ -457,20 +629,22 @@ def corpo(ris, l, mappa):
                    f'</div></details></div>')
     sett7 = ""
     if len(ore) >= 24:
-        og7 = (ris.get("prima") or [])[-24:] + ore[:144]
+        og7 = (ris.get("prima") or [])[-24:] + ore[:168]
         sett7 = (f'<div class="card sett"><h2>{tr("g7")}</h2><div>'
                  f'<span class="gt">{tr("g_t")} <small>{tr("g_t2")}</small></span>{con_passo(1.9, 30, 6, g_temp, og7)}'
                  f'<span class="gt">{tr("g_p")} <small>{tr("g_p2")}</small></span>{con_passo(1.9, 30, 6, g_prec, og7)}'
                  f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div>'
-                 f'<span class="gt">{tr("g7_n")} <small>{tr("g7_n2")}</small></span>{con_passo(1.9, 30, 6, g_neve_cum, ore[:144])}'
+                 f'<span class="gt">{tr("g7_n")} <small>{tr("g7_n2")}</small></span>{con_passo(1.9, 30, 6, g_neve_cum, ore[:168])}'
                  f'<span class="gt">{tr("g_v")}</span>{con_passo(1.9, 30, 6, g_vento, og7)}'
                  f'<div class="leg"><i style="background:var(--c2)"></i>{tr("l_raff")}<i style="background:var(--c1)"></i>{tr("l_vento")}</div>'
                  f'</div></div>')
-    settimana_ = f'<div class="card"><h2>{tr("sett")}</h2><p class="note" style="margin:-4px 0 10px">{tr("sett_n")}</p>{settimana(ore)}</div>' if len(ore) >= 24 else ""
+    lungo = ris.get("lungo")
+    settimana_ = f'<div class="card"><h2>{tr("sett2" if lungo else "sett")}</h2><p class="note" style="margin:-4px 0 10px">{tr("sett2_n" if lungo else "sett_n")}</p>{settimana(ore, lungo)}</div>' if len(ore) >= 24 else ""
+    settimana_ += tendenza(lungo) + g14(lungo, ore) if len(ore) >= 24 else ""
     mm = NOMI_MODELLI.get(mappa[min(mappa, key=int)]["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
     segna = ""
-    return f"""<script>function oraVera(){{document.querySelectorAll('script.ore-casa').forEach(sc=>{{const L=JSON.parse(sc.textContent),d=new Date(),k=d.toISOString().slice(0,13)+':00';let r=null;for(const x of L)if(x[0]<=k)r=x;if(!r)return;const c=sc.closest('.card')||sc.parentNode;const b=c.querySelector('[data-ora-t]'),m=c.querySelector('[data-ora-m]');if(b)b.textContent=r[1]+'°';if(m)m.innerHTML=r[2]}})}}addEventListener('load',oraVera);setInterval(oraVera,600000);
+    return f"""<script>function oraVera(){{document.querySelectorAll('script.ore-casa').forEach(sc=>{{const L=JSON.parse(sc.textContent),d=new Date(),k=d.toISOString().slice(0,13)+':00';let r=null;for(const x of L)if(x[0]<=k)r=x;if(!r)return;const c=sc.closest('.card')||sc.parentNode;const b=c.querySelector('[data-ora-t]'),m=c.querySelector('[data-ora-m]');if(b)b.textContent=r[1]+'°';if(m)m.innerHTML=r[2];const q=x=>c.querySelector(x);if(q('[data-ora-v]')){{q('[data-ora-v]').textContent=r[3];q('[data-ora-r]').textContent=r[4];q('[data-ora-d]').textContent=r[5];q('[data-ora-fr]').style.transform='rotate('+r[6]+'deg)'}}}})}}addEventListener('load',oraVera);setInterval(oraVera,600000);
 function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
 <div class="lng" data-l="{l}">
 <h1>{e(CFG['titolo'][l])} · {f(ris['quota'])} m</h1>

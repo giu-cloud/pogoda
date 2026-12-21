@@ -15,7 +15,7 @@ from comune.base import SUF
 
 QUI = os.path.dirname(__file__)
 DATI = os.path.join(QUI, "..", "archivio", "dati" + SUF)
-ORE = 144
+ORE = 192  # ore di previsione dei modelli sul punto (8 giorni): i 7 giorni della scheda sono completi
 PRIMA = 36  # ore passate (previste) mostrate nei grafici
 
 
@@ -245,6 +245,33 @@ def calcola(prev, oss, quota, ora=None):
             "quote_celle": {n: m.get("quota_cella") for n, m in (prev or {}).get("modelli", {}).items() if "hourly" in m}}
 
 
+def affidabilita(g):
+    """Quanto ci si puo' fidare di un giorno, dall'accordo tra gli scenari degli insiemi (0 = per niente, 1 = molto).
+    Non e' una misura di errore: dice quanto gli scenari sono d'accordo tra loro. Soglie ancora da tarare con i dati veri."""
+    tm, v, pp = g.get("tm"), g.get("v"), g.get("pp")
+    if not tm or None in tm:
+        return None
+    sT = min((tm[2] - tm[0]) / 10.0, 1.0)
+    sW = min(((v[2] - v[0]) / max(v[1], 12.0)) / 1.2, 1.0) if v and None not in v else 0.5
+    sP = 4 * pp * (1 - pp) if pp is not None else 0.5
+    return round(1.0 - (0.45 * sT + 0.30 * sW + 0.25 * sP), 2)
+
+
+def livello(c):
+    return None if c is None else (2 if c >= 0.62 else (1 if c >= 0.40 else 0))
+
+
+def lungo_ris(raw):
+    """Giorni degli insiemi con affidabilita' e livello (2 alta, 1 media, 0 bassa); confronto tra le due settimane."""
+    if not raw or not raw.get("giorni"):
+        return None
+    giorni = []
+    for g in raw["giorni"]:
+        c = affidabilita(g)
+        giorni.append({**g, "conf": c, "liv": livello(c)})
+    return {"giorni": giorni, "sett": raw.get("sett"), "letto_utc": raw.get("letto_utc"), "sistemi": raw.get("sistemi")}
+
+
 def main():
     import base64
     from comune.base import casa
@@ -263,6 +290,7 @@ def main():
         print("Nessun file di previsioni ancora: salto.")
         return
     ris = calcola(prev, oss, quota)
+    ris["lungo"] = lungo_ris(ultimo("lungo"))
     # posizione delle stazioni sulle carte, come frazioni del quadrato (niente coordinate della casa nei file)
     ris["mappa_stazioni"] = {}
     mappa = {}
