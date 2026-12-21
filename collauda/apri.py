@@ -31,6 +31,18 @@ with sync_playwright() as p:
                 dati = pg.evaluate("({scale: document.querySelectorAll('#scale button').length, corpo: document.body.innerText.length, ora: !!document.getElementById('tendina')})")
                 print(nome, vista, "titolo:", titolo, dati, flush=True)
                 pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}.png"))
+                if vista == "tel" and nome != "feodor":
+                    pg.goto(url + "#analisi", wait_until="load", timeout=90000)
+                    pg.reload(wait_until="load")
+                    pg.wait_for_timeout(4000)
+                    n = pg.evaluate("({schede: document.querySelectorAll('.lng[data-l=pl] .gg7').length, ins: document.querySelectorAll('.lng[data-l=pl] .gg7.inc').length, tend: !!document.querySelector('.lng[data-l=pl] .tend'), g14: !!document.querySelector('.lng[data-l=pl] .g14'), strato: (document.getElementById('tendina')||{}).innerText})")
+                    print(nome, "analisi:", n, flush=True)
+                    pg.screenshot(path=os.path.join(USCITA, f"{nome}_analisi_alto.png"))
+                    for i, sel in enumerate((".lng[data-l=pl] .sg7", ".lng[data-l=pl] .tend", ".lng[data-l=pl] .g14")):
+                        el = pg.query_selector(sel)
+                        if el:
+                            el.scroll_into_view_if_needed()
+                            el.screenshot(path=os.path.join(USCITA, f"{nome}_analisi_{i}.png"))
             except Exception as e:
                 print(nome, vista, "NON SI APRE:", type(e).__name__, str(e)[:300], flush=True)
             for e in errs[:8]:
