@@ -93,8 +93,8 @@ def predefiniti():
     return fuori
 
 
-def mappa(strato, t, trasparente=False):
-    u = (f"{WMS}&request=GetMap&layers={strato}&styles=&crs=EPSG:4326&bbox={S},{O},{N},{E}&width={W}&height={H}"
+def mappa(strato, t, trasparente=False, riq=(S, O, N, E), dim=(W, H)):
+    u = (f"{WMS}&request=GetMap&layers={strato}&styles=&crs=EPSG:4326&bbox={','.join(map(str, riq))}&width={dim[0]}&height={dim[1]}"
          f"&format=image/{'png&transparent=true' if trasparente else 'jpeg'}&time={iso(t)}&tiled=false")
     b = prendi(u)
     im = Image.open(io.BytesIO(b))
@@ -166,6 +166,11 @@ def main():
                 print("fulmini", k, type(ex).__name__)
         if letti < 4:
             raise ValueError(f"solo {letti} immagini")
+        # prova che il dato e' vivo: sull'Africa equatoriale qualche fulmine c'e' sempre. Se non ce n'e', l'immagine e' vuota per un guasto
+        prova = sum(1 for k in range(0, 13, 3) for v in mappa("mtg_fd:li_afa", t - dt.timedelta(minutes=5 * k), True, (-30, -20, 15, 45), (500, 350)).getchannel("A").getdata() if v > 40)
+        print("fulmini, prova sull'Africa:", prova, "pixel")
+        if not prova:
+            raise ValueError("strato dei fulmini vuoto anche sull'Africa")
         im = Image.new("RGBA", (W, H), (236, 238, 232, 255))
         im.alpha_composite(som)
         contorni(im, (110, 110, 105), (45, 45, 45), (255, 255, 255)).convert("RGB").quantize(128).save(os.path.join(dove, "fulmini.png"))
@@ -176,8 +181,8 @@ def main():
         print("fulmini:", type(ex).__name__, ex)
     try:
         base = "https://opendata.dwd.de/weather/charts/analysis/"
-        f = [x for x in re.findall(r'href="([^"]+)"', prendi(base).decode()) if "bwkman_dwdc_" in x and x.endswith("_WV12.png") and re.search(r"_(\d{12})_WV12", x)]
-        u = max(f, key=lambda x: re.search(r"_(\d{12})_WV12", x).group(1))
+        f = [x for x in re.findall(r'href="([^"]+)"', prendi(base).decode()) if re.search("bwkman_dwd(c|na)_", x) and x.endswith("_WV12.png") and re.search(r"_(\d{12})_WV12", x)]
+        u = max(f, key=lambda x: (re.search(r"_(\d{12})_WV12", x).group(1), "dwdc" in x))  # la piu' recente; a pari ora quella dell'Europa centrale
         t = dt.datetime.strptime(re.search(r"_(\d{12})_WV12", u).group(1), "%Y%m%d%H%M")
         im = Image.open(io.BytesIO(prendi(base + u, 90)))
         if im.mode in ("RGBA", "LA", "P"):
