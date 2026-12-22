@@ -1,0 +1,6 @@
+dwd1 image/png Tue, 22 Dec 2026 08:47:29 GMT 4839150
+dwd2 text/html None 16358
+dwd3 text/plain Fri, 20 Feb 2026 21:27:02 GMT 1280
+fu image/gif Tue, 22 Dec 2026 08:14:56 GMT 239333
+ukmo text/html Thu, 03 Dec 2026 10:05:59 GMT 12994
+leg image/png None 6324
