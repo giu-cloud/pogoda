@@ -24,6 +24,11 @@ jobs:
       - run: pip install --quiet h5py numpy pillow
       - name: converti
         run: python3 radar/radar.py "$RUNNER_TEMP/radar"
+      - name: allerte, satellite, fulmini, fronti
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 quadro/quadro.py "$RUNNER_TEMP/radar"
       - name: pubblica sul ramo radar
         run: |
           cd "$RUNNER_TEMP/radar"
