@@ -216,7 +216,7 @@ function nomi(){const q=S*z,k=scalaK+'|'+q.toFixed(0)+'|'+lang;if(NOMI.k===k)ret
  st.querySelectorAll('svg[data-k="'+scalaK+'"] text').forEach(t=>{const c=t.getBoundingClientRect();if(c.width)b.push([c.left-o.left,c.top-o.top,c.right-o.left,c.bottom-o.top])});NOMI={k:k,b:b};return b}
 const SCARTI=[[0,0],[0,-20],[0,20],[-24,0],[24,0],[0,-34],[0,34],[-26,-24],[26,-24],[-26,24],[26,24]];
 function libero(X,Y,w,h){const b=nomi();let m=null,mv=1e9;for(const [dx,dy] of SCARTI){const x=X+dx-tx,y=Y+dy-ty;let a=0;for(const c of b){const u=Math.min(x+w/2,c[2])-Math.max(x-w/2,c[0]),v=Math.min(y+h/2,c[3])-Math.max(y-h/2,c[1]);if(u>0&&v>0)a+=u*v}if(a<mv-.5){mv=a;m=[X+dx,Y+dy]}if(!a)break}return m}
-function numeri(r){if(analisi())return;const el=visti().filter(i=>i!==strato&&!VELI.includes(i)&&i!==13);if(!el.length)return;
+function numeri(r){if(analisi())return;const el=visti().filter(i=>i!==strato&&!VELI.includes(i)&&i!==13&&i!==5);if(!el.length)return;
  if(el.includes(4)&&!ACC)accumula();const W=vento(ora),q=S*z,n=Math.max(1,Math.round(q/(largo.matches?128:96))),dy=15,alt=el.length*dy+5;
  lx.textBaseline='middle';lx.textAlign='left';lx.font='700 '+(12*r)+'px system-ui,sans-serif';
  const alto=largo.matches?66:104,basso=VH-(largo.matches?92:34);

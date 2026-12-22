@@ -131,7 +131,7 @@ TR = {
 JS = {
 "pl": dict(strati=["Teren", "Chmura / mgła", "Opady", "Padający śnieg", "Śnieg z 36 h", "Wiatr", "Temperatura",
                    "Porywy", "Odczuwalna", "Wilgotność", "Widoczność", "Zachmurzenie", "Słońce", "Ciśnienie", "Burze", "1500 m", "Pokrywa śnieżna", "Radar"],
-           piu="Więcej ▾", meno="Mniej ▴", flusso="Strumień wiatru", vm="Mapa", va="Prognoza", misurato="pomiar", previsto="prognoza", fo_linee="linie", fo_velo="biały welon", fo_scie="smugi i liczby", fo_numeri="liczby",
+           piu="Więcej ▾", meno="Mniej ▴", flusso="Strumień wiatru", vm="Mapa", va="Prognoza", misurato="pomiar", previsto="prognoza", fo_linee="linie", fo_velo="biały welon", fo_scie="smugi", fo_numeri="liczby",
            rd_adesso="Radar pokazuje tylko teraz: na tę godzinę widzisz prognozę opadów.", torna="Wróć do teraz",
            corti={"2": "Opady", "6": "Temp.", "11": "Chmury", "16": "Śnieg"},
            q_no="Brak danych: nie udało się odczytać. Nie oznacza to braku ostrzeżeń.", q_nook="Brak ostrzeżeń dla naszych powiatów", q_letto="sprawdzono", q_st="stopień", q_da="od", q_a="do", q_prob="prawdop.", q_ore="stan na", q_img="Obraz chwilowo niedostępny.", q_vecchio="Uwaga: dane sprzed {h} h.", q_ful0="Satelita nie widział błysków w tym obszarze.",
@@ -164,7 +164,7 @@ JS = {
            sn24="Śnieg w ciągu najbliższych 24 h", sn24x="Śnieg w ciągu 24 h od wybranej godziny", snN="Śnieg w pozostałych {n} h", sn_fino="do {x} cm", sn_poco="mniej niż 1 cm", sn_casa="przy domu {x} cm", sn_brak="brak śniegu", sn_calc="liczę…"),
 "it": dict(strati=["Terreno", "Nube / nebbia", "Precipitazioni", "Neve che cade", "Neve delle ultime 36 h", "Vento", "Temperatura",
                    "Raffiche", "Percepita", "Umidità", "Visibilità", "Nuvolosità", "Sole", "Pressione", "Temporali", "1500 m", "Manto nevoso", "Radar"],
-           piu="Altro ▾", meno="Meno ▴", flusso="Flusso del vento", vm="Mappa", va="Previsione", misurato="misurato", previsto="previsione", fo_linee="linee", fo_velo="velo bianco", fo_scie="scie e numeri", fo_numeri="numeri",
+           piu="Altro ▾", meno="Meno ▴", flusso="Flusso del vento", vm="Mappa", va="Previsione", misurato="misurato", previsto="previsione", fo_linee="linee", fo_velo="velo bianco", fo_scie="scie", fo_numeri="numeri",
            rd_adesso="Il radar vale solo per adesso: per quest'ora vedi la pioggia e la neve previste.", torna="Torna ad adesso",
            corti={"2": "Pioggia", "6": "Temp.", "11": "Nubi", "16": "Neve"},
            q_no="Dato non letto. Non vuol dire che non ci siano allerte.", q_nook="Nessuna allerta per le nostre contee", q_letto="controllato", q_st="grado", q_da="da", q_a="a", q_prob="probabilità", q_ore="immagine delle", q_img="Immagine al momento non disponibile.", q_vecchio="Attenzione: dati di {h} ore fa.", q_ful0="Il satellite non ha visto lampi in quest'area.",
