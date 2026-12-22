@@ -181,8 +181,8 @@ def main():
         print("fulmini:", type(ex).__name__, ex)
     try:
         base = "https://opendata.dwd.de/weather/charts/analysis/"
-        f = [x for x in re.findall(r'href="([^"]+)"', prendi(base).decode()) if re.search("bwkman_dwd(c|na)_", x) and x.endswith("_WV12.png") and re.search(r"_(\d{12})_WV12", x)]
-        u = max(f, key=lambda x: (re.search(r"_(\d{12})_WV12", x).group(1), "dwdc" in x))  # la piu' recente; a pari ora quella dell'Europa centrale
+        f = [x for x in re.findall(r'href="([^"]+)"', prendi(base).decode()) if "bwkman_dwdna_" in x and x.endswith("_WV12.png") and re.search(r"_(\d{12})_WV12", x)]
+        u = max(f, key=lambda x: re.search(r"_(\d{12})_WV12", x).group(1))
         t = dt.datetime.strptime(re.search(r"_(\d{12})_WV12", u).group(1), "%Y%m%d%H%M")
         im = Image.open(io.BytesIO(prendi(base + u, 90)))
         if im.mode in ("RGBA", "LA", "P"):
@@ -191,7 +191,9 @@ def main():
             sf.alpha_composite(im)
             im = sf
         im = im.convert("RGB")
-        im.thumbnail((1400, 1400), Image.LANCZOS)
+        a, b = im.size
+        im = im.crop((int(a * .47), int(b * .10), a, int(b * .94)))  # dalle isole britanniche al Mar Nero, la Polonia al centro
+        im.thumbnail((1300, 1300), Image.LANCZOS)
         im.save(os.path.join(dove, "fronti.jpg"), quality=82)
         q["fronti"] = {"ok": True, "t": iso(t)}
     except Exception as ex:
