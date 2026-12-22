@@ -42,7 +42,7 @@ jobs:
           fine=$(( $(date +%s) + 5*3600 + 45*60 ))
           while [ "$(date +%s)" -lt "$fine" ]; do
             [ "$(eta pogoda)" -gt 28 ] && rilancia pogoda -f 'inputs[forza]=0'
-            [ "$(eta radar)" -gt 25 ] && rilancia radar
+            [ "$(eta radar)" -gt 12 ] && rilancia radar
             [ "$(eta pistrice)" -gt 780 ] && rilancia pistrice
             [ "$(eta pietro)" -gt 780 ] && rilancia pietro
             sleep 300
