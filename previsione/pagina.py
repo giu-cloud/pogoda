@@ -62,6 +62,14 @@ svg{display:block}svg text{font:11px system-ui,sans-serif;fill:var(--ink2)}
 .tend{list-style:none;margin:0 0 6px;padding:0}.tend li{display:grid;grid-template-columns:5.5em 1fr;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line)}
 .tend li:last-child{border-bottom:0}.tend .tk{color:var(--ink2);font-size:.85rem;font-weight:600}.tend .tz{color:var(--ink2);font-size:.8rem;grid-column:2}
 .tend b{font-size:1rem}.g14 svg text.m{font-size:10px}
+.mg svg{width:100%;height:auto;touch-action:pan-y;cursor:crosshair}.mg svg text{font-size:10px}.mg svg .gm{font-weight:700;font-size:11px;fill:var(--ink)}.mg svg .tm{font-weight:650;font-size:10px;fill:var(--ink)}.mg svg .em{font-size:15px}
+.mg .notte{fill:var(--ink);fill-opacity:.045}.mg .bt{fill:var(--c2);fill-opacity:.16}.mg .vm{stroke:var(--ok)}.mg .rf{stroke:var(--warn);stroke-width:1.5}.mg .lp{fill:none;stroke:var(--ink2);stroke-width:1.8}
+.mg .fv{fill:var(--ink)}.mg .nb{fill:var(--fog)}.mg .cur{stroke:var(--ink);stroke-width:1}
+.mgv{min-height:2.9em;font-size:.88rem;line-height:1.45;font-variant-numeric:tabular-nums;padding:6px 10px;margin:0 0 8px;border-radius:10px;background:var(--chip)}
+.leg2{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--ink2);margin-top:6px}.leg2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}.leg2 i.ln{height:3px;width:14px;vertical-align:3px}
+.q h3{font-size:.86rem;margin:12px 0 6px;color:var(--ink2)}.q h3:first-of-type{margin-top:0}.q img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:var(--chip)}.q .qt{margin:-4px 0 6px}.qs{margin:-4px 0 8px}
+.qok{margin:0;font-weight:600;color:var(--ok)}.qno{margin:0;font-weight:600;color:var(--warn)}.qal{border-left:5px solid #e0b000;background:var(--chip);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.9rem}.qal.g2{border-color:#e06a00}.qal.g3{border-color:#c0201c}.qal b,.qal span{display:block}.qal span{color:var(--ink2);font-size:.82rem}.qal p{margin:4px 0 0}
+.q a{color:var(--c1)}.mostra{font:600 .9rem system-ui,sans-serif;min-height:42px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--ink);color:var(--card);cursor:pointer;margin-bottom:8px}
 details summary{cursor:pointer;font-weight:600}.note{color:var(--ink2);font-size:.85rem}.note li{margin:.3em 0}
 """
 
@@ -387,7 +395,7 @@ def settimana(ore, lungo=None):
     if ins:
         cf = (f'<div class="alk"><span class="cf l2">●●●</span> {e(tr("cf")[2])}<span class="cf l1">●●<i>○</i></span> {e(tr("cf")[1])}'
               f'<span class="cf l0">●<i>○○</i></span> {e(tr("cf")[0])}</div><p class="note">{e(tr("cf_nota"))}</p>')
-    nota = tr("al_nota") + (" " + tr("sett2_nota") if n2 else "")
+    nota = tr("al_nota") + (" " + tr("sett2_nota", n=sum((lungo.get("sistemi") or {}).values())) if n2 else "")
     return f'<div class="sg7">{"".join(sch)}</div>{chiave}{cf}<p class="note">{e(nota)}</p>'
 
 
@@ -606,6 +614,111 @@ def blocco_adesso(ris):
     return "".join(p)
 
 
+def meteogramma(ore, passo, larg=360):
+    """Un grafico unico, con lo stesso asse del tempo per tutto: icone, temperatura, precipitazione, vento e raffiche, nubi, pressione.
+    passo = ore per casella (1 per le 48 ore, 3 per i 6 giorni). Tutto entra nella larghezza del telefono."""
+    X0, X1 = 26, larg - 6
+    n = len(ore) // passo
+    p = (X1 - X0) / n
+    g = []
+    for i in range(n):
+        v = ore[i * passo:(i + 1) * passo]
+        o = v[len(v) // 2]
+        val = lambda k: [x[k] for x in v if x.get(k) is not None]
+        md = lambda k: sum(val(k)) / len(val(k)) if val(k) else None
+        pr = sum(val("pr"))
+        g.append({"l": loc(v[0]["t"]), "o": {**o, "pr": pr / len(v)}, "T": md("T"), "a": min(val("T10") or [None]) if val("T10") else None, "b": max(val("T90")) if val("T90") else None,
+                  "pr": pr, "sn": sum(val("neve_cm")), "v": md("vento"), "r": max(val("raffica")) if val("raffica") else None, "d": o["dir"], "nuv": md("nuv"), "p": md("p"),
+                  "neve": sum(x["pr"] or 0 for x in v if x["fase"] in ("neve", "mista")) > pr / 2})
+    xc = lambda i: X0 + (i + .5) * p
+    s = []
+    t_ = lambda x, y, tx, c="", a="middle": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}"{(" class=" + chr(34) + c + chr(34)) if c else ""}>{tx}</text>'
+    Y = {"ic": 34, "T": (62, 158), "P": (182, 232), "V": (256, 332), "F": 346, "N": (366, 378), "H": (400, 440)}
+    FINE = 444
+    # notte e giorni
+    i = 0
+    while i < n:
+        if not di_giorno(dt.datetime.fromisoformat(g[i]["o"]["t"])):
+            j = i
+            while j < n and not di_giorno(dt.datetime.fromisoformat(g[j]["o"]["t"])):
+                j += 1
+            s.append(f'<rect x="{X0 + i * p:.1f}" y="18" width="{(j - i) * p:.1f}" height="{FINE - 18}" class="notte"/>')
+            i = j
+        else:
+            i += 1
+    for i, q in enumerate(g):
+        h = q["l"].hour
+        x = X0 + i * p
+        if h < passo and i > 0:
+            s.append(f'<line class="dy" x1="{x:.1f}" x2="{x:.1f}" y1="4" y2="{FINE}"/>')
+        if (h < passo or i == 0) and (n - i) * p > 40 and not (i == 0 and any(z["l"].hour < passo for z in g[1:int(46 / p) + 1])):
+            s.append(t_(x + 3, 12, f"{GIORNI[q['l'].weekday()]} {q['l'].day}", "gm", "start"))
+        if passo == 1 and h % 6 == 0:
+            s.append(t_(x, FINE + 12, f"{h:02d}"))
+        if passo > 1 and 12 <= h < 12 + passo:
+            s.append(t_(xc(i), FINE + 12, f"{GIORNI[q['l'].weekday()]}"))
+    ogni = max(1, round(26 / p))
+    for i in range(ogni // 2, n, ogni):
+        s.append(f'<text x="{xc(i):.1f}" y="{Y["ic"] + 5}" text-anchor="middle" class="em">{icona(g[i]["o"])}</text>')
+
+    def asse(nome, lo, hi, minimo, titolo, zero=False):
+        a, b, ps = scala(lo, hi, minimo)
+        while (b - a) / ps > (Y[nome][1] - Y[nome][0]) / 13:
+            ps *= 2
+            a, b = math.floor(a / ps) * ps, math.ceil(b / ps) * ps
+        y0, y1 = Y[nome]
+        y = lambda v: y1 - (v - a) / (b - a) * (y1 - y0)
+        v = a
+        while v <= b + 1e-9:
+            s.append(f'<line class="{"zero" if zero and v == 0 else "gr"}" x1="{X0}" x2="{X1}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>' + t_(X0 - 4, y(v) + 4, f(v), "", "end"))
+            v += ps
+        s.append(t_(X0, y0 - 6, titolo, "tm", "start"))
+        return y
+    linea_ = lambda k, y, c: f'<polyline class="{c}" points="{" ".join(f"{xc(i):.1f},{y(q[k]):.1f}" for i, q in enumerate(g) if q[k] is not None)}"/>'
+    # temperatura: rossa sopra zero, blu sotto
+    y = asse("T", min(q["a"] for q in g if q["a"] is not None), max(q["b"] for q in g if q["b"] is not None), 6, tr("m_t"), True)
+    su = " ".join(f"{xc(i):.1f},{y(q['b']):.1f}" for i, q in enumerate(g) if q["b"] is not None)
+    giu = " ".join(f"{xc(i):.1f},{y(q['a']):.1f}" for i, q in reversed(list(enumerate(g))) if q["a"] is not None)
+    s.append(f'<polygon points="{su} {giu}" class="bt"/>')
+    uid = f"{L}{passo}"
+    s.append(f'<defs><clipPath id="c{uid}"><rect x="0" y="0" width="{larg}" height="{y(0):.1f}"/></clipPath><clipPath id="f{uid}"><rect x="0" y="{y(0):.1f}" width="{larg}" height="600"/></clipPath></defs>')
+    s.append(f'<g clip-path="url(#c{uid})">{linea_("T", y, "l2")}</g><g clip-path="url(#f{uid})">{linea_("T", y, "l1")}</g>')
+    # precipitazione
+    y = asse("P", 0, max([q["pr"] for q in g] + [2 if passo == 1 else 4]), 2, tr("m_p", h=passo if passo > 1 else ""))
+    for i, q in enumerate(g):
+        if q["pr"] >= 0.1:
+            s.append(f'<rect class="{"f5" if q["neve"] else "f1"}" x="{xc(i) - p * .42:.1f}" y="{y(q["pr"]):.1f}" width="{p * .84:.1f}" height="{y(0) - y(q["pr"]):.1f}"/>')
+    # vento
+    y = asse("V", 0, max([q["r"] or 0 for q in g] + [30]), 20, tr("m_v"))
+    s.append(linea_("r", y, "l2 rf") + linea_("v", y, "l1 vm"))
+    og = max(1, round(21 / p))
+    for i in range(og // 2, n, og):
+        if g[i]["d"] is not None:
+            s.append(f'<path d="M0,-6L3.6,5L0,2.6L-3.6,5Z" class="fv" transform="translate({xc(i):.1f},{Y["F"]}) rotate({(g[i]["d"] + 180) % 360:.0f})"/>')
+    # nubi
+    s.append(t_(X0, Y["N"][0] - 3, tr("m_c"), "tm", "start"))
+    for i, q in enumerate(g):
+        if q["nuv"] is not None:
+            s.append(f'<rect class="nb" x="{X0 + i * p:.1f}" y="{Y["N"][0]}" width="{p + .3:.1f}" height="12" style="fill-opacity:{.06 + .8 * q["nuv"] / 100:.2f}"/>')
+    # pressione
+    pp = [q["p"] for q in g if q["p"] is not None]
+    if pp:
+        y = asse("H", min(pp), max(pp), 10, tr("m_pr"))
+        s.append(linea_("p", y, "lp"))
+    s.append(f'<line class="cur" x1="0" x2="0" y1="18" y2="{FINE}" style="display:none"/>')
+    voci = []
+    for q in g:
+        fine = (q["l"] + dt.timedelta(hours=passo)).hour
+        voci.append(f"<b>{GIORNI[q['l'].weekday()]} {q['l'].day}, {q['l'].hour:02d}{':00' if passo == 1 else f'–{fine:02d}'}</b> {f(q['T'])}° · "
+                    + (f"{f(q['pr'], 1)} mm" + (f" ({f(q['sn'], 1)} cm ❄)" if q["sn"] >= .1 else "") if q["pr"] >= .1 else "0 mm")
+                    + f" · {f(q['v'])}/{f(q['r'])} km/h {card_dir(q['d'])}" + (f" · {f(q['p'])} hPa" if q["p"] is not None else ""))
+    dati = json.dumps({"w": larg, "x": X0, "p": p, "v": voci}, ensure_ascii=False).replace("</", "<\\/")
+    leg = (f'<div class="leg2"><span><i style="background:var(--c1)"></i>{tr("l_pioggia")}</span><span><i style="background:var(--c5)"></i>{tr("l_neve")}</span>'
+           f'<span><i class="ln" style="background:var(--ok)"></i>{tr("l_vento")}</span><span><i class="ln" style="background:var(--warn)"></i>{tr("l_raff")}</span><span>{tr("m_band")}</span></div>')
+    return (f'<div class="mg"><div class="mgv">{voci[0]}</div><svg viewBox="0 0 {larg} {FINE + 16}" role="img">{"".join(s)}</svg>{leg}'
+            f'<script type="application/json">{dati}</script></div>')
+
+
 def corpo(ris, l, mappa):
     lingua(l)
     ore = ris["ore"]
@@ -627,17 +740,22 @@ def corpo(ris, l, mappa):
                    f'<span class="gt">{tr("g_v")}</span>{g_vento(og)}'
                    f'<div class="leg"><i style="background:var(--c2)"></i>{tr("l_raff")}<i style="background:var(--c1)"></i>{tr("l_vento")}</div>'
                    f'</div></details></div>')
-    sett7 = ""
-    if len(ore) >= 24:
-        og7 = (ris.get("prima") or [])[-24:] + ore[:168]
-        sett7 = (f'<div class="card sett"><h2>{tr("g7")}</h2><div>'
-                 f'<span class="gt">{tr("g_t")} <small>{tr("g_t2")}</small></span>{con_passo(1.9, 30, 6, g_temp, og7)}'
-                 f'<span class="gt">{tr("g_p")} <small>{tr("g_p2")}</small></span>{con_passo(1.9, 30, 6, g_prec, og7)}'
-                 f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div>'
-                 f'<span class="gt">{tr("g7_n")} <small>{tr("g7_n2")}</small></span>{con_passo(1.9, 30, 6, g_neve_cum, ore[:168])}'
-                 f'<span class="gt">{tr("g_v")}</span>{con_passo(1.9, 30, 6, g_vento, og7)}'
-                 f'<div class="leg"><i style="background:var(--c2)"></i>{tr("l_raff")}<i style="background:var(--c1)"></i>{tr("l_vento")}</div>'
-                 f'</div></div>')
+    nm = len(ris["modelli"])
+    met = ""
+    if len(ore) >= 48:
+        met = f'<div class="card"><h2>{tr("m48")}</h2><p class="note qs">{tr("m_n", n=nm)}</p>{meteogramma(ore[:48], 1)}</div>'
+    if len(ore) >= 144:
+        met += f'<div class="card"><h2>{tr("m6")}</h2>{meteogramma(ore[:144], 3)}</div>'
+    contee = {"a": "1205", "b": "1821,1801"}.get(SITO, "")
+    anno = gen.year
+    est = lambda k, tit, nota: f'<div class="card q"><h2>{tr(tit)}</h2><div data-q="{k}">…</div><p class="note">{tr(nota, a=anno) if "{a}" in TR[L][nota] else tr(nota)}</p></div>'
+    allerte = (f'<div class="card q"><h2>{tr("q_all")}</h2><h3>{tr("q_imgw")}</h3><div data-q="allerte" data-c="{contee}" data-n="{ {"a": "gorlicki", "b": "leski, bieszczadzki"}.get(SITO, "") }">…</div>'
+               f'<p class="note"><a href="https://meteo.imgw.pl/" target="_blank" rel="noopener">{tr("q_link")}</a></p><h3>{tr("q_nostre")}</h3><ul class="chips">{av}</ul></div>') if mappa else f'<div class="card"><h2>{tr("h48")}</h2><ul class="chips">{av}</ul></div>'
+    quadro = est("fulmini", "q_ful", "q_ful_n") + est("satellite", "q_sat", "q_sat_n") + est("fronti", "q_fro", "q_fro_n") if mappa else ""
+    suolo = next((o.get("suolo_cm") for o in ore[:3] if o.get("suolo_cm") is not None), None)
+    neve_ = (f'<div class="card sett"><h2>{tr("q_neve")}</h2><p class="kv">{tr("neve_ora", c=f(suolo)) if suolo is not None else tr("neve_no")}</p>'
+             + (f'<button type="button" class="mostra" data-mostra="16">❄ {tr("mostra")}</button>' if mappa else "")
+             + (f'<span class="gt" style="display:block">{tr("neve_7")}</span>{con_passo(2.2, 30, 6, g_neve_cum, ore[:144])}' if len(ore) >= 48 else "") + "</div>")
     lungo = ris.get("lungo")
     settimana_ = f'<div class="card"><h2>{tr("sett2" if lungo else "sett")}</h2><p class="note" style="margin:-4px 0 10px">{tr("sett2_n" if lungo else "sett_n")}</p>{settimana(ore, lungo)}</div>' if len(ore) >= 24 else ""
     settimana_ += tendenza(lungo) + g14(lungo, ore) if len(ore) >= 24 else ""
@@ -652,9 +770,11 @@ function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d
 {tessere(ore)}
 {segna}
 <div class="card"><h2>{tr('adesso')}</h2>{blocco_adesso(ris)}</div>
+{met}
+{allerte}
+{quadro}
+{neve_}
 {settimana_}
-<div class="card"><h2>{tr('h48')}</h2><ul class="chips">{av}</ul></div>
-{sett7}
 {grafici}
 <div class="card"><details><summary>{tr('tab_dni')}</summary><div class="scorri">{giorni(ore)}</div></details></div>
 <div class="card"><details><summary>{tr('orario')}</summary><div class="scorri">{orario(ore)}</div></details></div>
@@ -722,7 +842,7 @@ def blocco_mappa(ris, mappe):
     chiavi = sorted(mappe, key=lambda k: -int(k))
     primo = mappe[chiavi[0]]["campi"]
     suolo = next((o.get("suolo_cm") for o in ris["ore"][:3] if o.get("suolo_cm") is not None), None)
-    dati = {"casa": CFG["casa"], "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi,
+    dati = {"casa": CFG["casa"], "q": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi,
             "rd": {"u": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "s": SITO} if any(int(k) >= 500 for k in chiavi) else None,
             "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto"),
                 "nm": NOMI_MODELLI.get(m["campi"].get("modello"), m["campi"].get("modello"))} for k, m in mappe.items()}}
@@ -735,8 +855,8 @@ def blocco_mappa(ris, mappe):
     html_ = {
         "mw": (f'<div class="mw" id="mw"><div id="st">{strati_img}<canvas id="ov" width="150" height="150"></canvas><canvas id="rd" width="10" height="10" style="display:none"></canvas>{etichette}<div id="mk"></div></div>'
                f'<canvas id="lc"></canvas><canvas id="fk"></canvas><canvas id="pc"></canvas><div id="sint" style="display:none"></div>{nord}<div class="sb" id="sb"></div>'
-               '<button type="button" id="flx" aria-pressed="false">≋</button></div>'),
-        "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><button type="button" id="tendina"></button><div class="strati" id="strati"></div><div class="strati" id="strati2" hidden></div></div>',
+               '</div>'),
+        "barre": f'<div id="barre"><div class="strati" id="scale"{nascosto}>{scale}</div><div id="piu"></div></div>',
         "base": ('<div class="tempo"><button type="button" class="tb" id="pr" aria-label="-1 h">‹</button><button type="button" class="tb" id="play" aria-label="play">▶</button>'
                  '<button type="button" class="tb" id="nx" aria-label="+1 h">›</button><div class="cursore"><input type="range" id="cur" min="0" max="47" value="0" aria-label="czas"><div id="gg"></div></div></div>'
                  '<div class="tl" id="tl"></div><div class="leg" id="leg"></div>'),
@@ -766,7 +886,7 @@ def pagina(ris, mappa=None):
     mappa = {k: m for k, m in (mappa or {}).items() if m.get("base") and m.get("campi") and m.get("jpg")} or None
     corpi = "".join(corpo(ris, l, mappa) for l in ("pl", "it"))
     vsw = ('<div class="vsw" id="vsw" role="tablist"><button type="button" role="tab" data-v="m" aria-pressed="true">Mapa</button>'
-           '<button type="button" role="tab" data-v="a" aria-pressed="false">Analiza</button></div>')
+           '<button type="button" role="tab" data-v="a" aria-pressed="false">Prognoza</button></div>')
     lsw = '<div class="lsw"><button type="button" data-l="pl" aria-pressed="true">PL</button><button type="button" data-l="it" aria-pressed="false">IT</button></div>'
     testa = f"""<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -780,5 +900,5 @@ def pagina(ris, mappa=None):
 <div id="testa"><div class="tt" id="tt"></div>{vsw}{lsw}</div>
 {mh['barre']}
 <div id="info" class="info"></div>
-<div id="cas"><div class="man" id="man"><i></i></div><div id="base">{mh['base']}</div><div class="altro" id="altro"><main>{corpi}</main></div></div>
+<div id="cas"><div id="sotto"><div id="val" role="group"></div><div id="base">{mh['base']}</div></div><div class="altro" id="altro"><main>{corpi}</main></div></div>
 <script>{js}</script></body></html>"""

@@ -47,6 +47,14 @@ def quant(v, p):
     return v[i] + (v[j] - v[i]) * (k - i)
 
 
+def dir_media(coppie):
+    """Direzione del vento tra i modelli come media vettoriale: la mediana dei gradi sbaglia vicino al nord
+    (350 e 10 gradi darebbero 180, cioe' sud)."""
+    u = sum(max(v or 0, 0.3) * math.sin(math.radians(d)) for d, v in coppie if d is not None)
+    w = sum(max(v or 0, 0.3) * math.cos(math.radians(d)) for d, v in coppie if d is not None)
+    return None if u == 0 and w == 0 else math.degrees(math.atan2(u, w)) % 360
+
+
 def rugiada(t, ur):
     if t is None or ur is None or ur <= 0:
         return None
@@ -123,7 +131,7 @@ def per_modello(nome, m, quota):
         fuori[t] = {
             "neve": neve, "T": th, "Td": tdh, "UR": urh, "Tw": tw, "grad": grad * 1000, "nube": nube, "valle": valle,
             "base": base, "pr": pr, "fase": fase, "vento": g("wind_speed_10m", i), "raffica": g("wind_gusts_10m", i),
-            "dir": g("wind_direction_10m", i), "basse": basse, "zero": g("freezing_level_height", i),
+            "dir": g("wind_direction_10m", i), "p": g("pressure_msl", i), "basse": basse, "zero": g("freezing_level_height", i),
             "nuv": g("cloud_cover", i), "vis": vis, "Tgrezza": tc, "suolo": g("snow_depth", i),
             "temporale": bool((wc is not None and wc >= 95) or (cape is not None and cape >= 800 and (pr or 0) >= 0.5)),
         }
@@ -196,7 +204,7 @@ def calcola(prev, oss, quota, ora=None):
             "vento": r1(None if not c("vento") else quant(c("vento"), 0.5) * 3.6, 0),
             "raffica": r1(None if not c("raffica") else quant(c("raffica"), 0.5) * 3.6, 0),
             "raffica90": r1(None if not c("raffica") else quant(c("raffica"), 0.9) * 3.6, 0),
-            "dir": r1(quant(c("dir"), 0.5), 0),
+            "dir": r1(dir_media([(x["dir"], x["vento"]) for x in v]), 0), "p": r1(quant(c("p"), 0.5), 1),
             "nube": r1(sum(1 for x in v if x["nube"]) / len(v), 2),
             "valle": r1(sum(1 for x in v if x["valle"]) / len(v), 2),
             "nuv": r1(quant(c("nuv"), 0.5), 0), "zero": r1(zero, -1),

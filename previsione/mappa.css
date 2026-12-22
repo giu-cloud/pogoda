@@ -1,12 +1,10 @@
 .lng{display:none}body[data-l=pl] .lng[data-l=pl],body[data-l=it] .lng[data-l=it]{display:block}
 .lsw button,.strati button,.tb{font:inherit;font-size:.84rem;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;transition:background .15s,color .15s}
 .lsw button[aria-pressed=true],#scale button[aria-pressed=true],.strati button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
-.strati button.piu{border-style:dashed;color:var(--ink2)}
 .tessere{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 12px}
 .tes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 2px;text-align:center}
 .tq{font-size:.72rem;color:var(--ink2)}.ti{font-size:1.5rem;line-height:1.3}.tt{font-weight:650;font-size:1.05rem}.tv{font-size:.7rem;color:var(--ink2)}
 .strati{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.strati::-webkit-scrollbar{display:none}.strati[hidden]{display:none}.strati button{white-space:nowrap}
-#strati2 button{font-size:.8rem;padding:5px 10px}
 #scale{justify-content:flex-start}
 .mw text{font:600 calc(24px*var(--k,1)) system-ui,sans-serif;fill:#14140f;paint-order:stroke;stroke:#fffdf5;stroke-width:calc(5px*var(--k,1));stroke-linejoin:round}
 .mw text.st{font-size:calc(22px*var(--k,1))}
@@ -19,7 +17,6 @@
 .mw text.casa-t{font-size:calc(27px*var(--k,1));font-style:italic;fill:#7d1f16}
 .sb span{display:block;height:5px;border:1.5px solid #222;border-top:0;background:linear-gradient(90deg,#222 50%,#fff 50%);box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
 .sb b{font:600 11px system-ui,sans-serif;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff;margin-top:2px}
-#flx[aria-pressed=true]{background:#1e2a44;color:#fff}
 .tempo{display:flex;align-items:center;gap:6px;margin:12px 0 0}
 .tb{width:34px;height:34px;padding:0;border-radius:50%;flex:none;display:grid;place-items:center;font-size:.95rem}
 #play{width:40px;height:40px;background:var(--ink);color:var(--card);border-color:var(--ink)}#play.on{background:var(--c1);border-color:var(--c1)}
@@ -40,95 +37,88 @@
 
 #gg b.ora{position:absolute;top:-3px;width:2px;height:14px;margin-left:-1px;background:#c0392b;border-radius:1px}
 
-/* ---- carta a tutto schermo, zoom con le dita, cassetto in basso (pannello a destra sul tablet) */
-body.piena{overflow:hidden;height:100dvh;overscroll-behavior:none}
-.mw{position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;background:#d8dccf;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
+/* ---- la mappa e' la prima cosa, poi una colonna sola che scorre. Due formati: telefono in verticale, tablet in orizzontale. */
+.mw{overflow:hidden;background:#d8dccf;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
 .mw.tira{cursor:grabbing}
 #st{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #st img,#st canvas,#st svg{position:absolute;left:0;top:0;width:100%;height:100%}
-#st img{image-rendering:auto}
 #st svg circle,#st svg path{transform-box:fill-box;transform-origin:center;transform:scale(var(--k,1))}
 #st svg path[id]{transform:none}
 #lc,#pc,#fk{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #mk{position:absolute;width:22px;height:22px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 2px #14140f,0 2px 6px rgba(0,0,0,.4);display:none;pointer-events:none;transform:translate(-50%,-50%) scale(var(--k,1))}
 .mw svg.nord{position:absolute;top:calc(env(safe-area-inset-top) + 62px);right:12px;width:22px;height:30px;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
-.sb{position:absolute;left:12px;bottom:calc(var(--vis,150px) + 12px);display:flex;flex-direction:column;align-items:flex-start;pointer-events:none;transition:bottom .25s}
-#flx{position:absolute;right:12px;bottom:calc(var(--vis,150px) + 10px);width:42px;height:42px;border-radius:50%;border:1px solid rgba(0,0,0,.15);background:rgba(255,253,245,.92);font:700 19px/1 system-ui;color:#333;cursor:pointer;backdrop-filter:blur(3px);box-shadow:0 2px 8px rgba(0,0,0,.18);transition:bottom .25s}
-#testa{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:8px;pointer-events:none;z-index:20}
-#testa .tt{pointer-events:auto;background:rgba(251,247,236,.93);border:1px solid rgba(90,61,30,.25);border-radius:12px;padding:5px 12px 6px;box-shadow:0 2px 10px rgba(0,0,0,.15);
- font-family:'Garamond Stara',Georgia,serif;color:#2a2118;line-height:1.1;min-width:0;backdrop-filter:blur(4px)}
+.sb{position:absolute;left:12px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none}
+#testa{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:8px;pointer-events:none;z-index:40}
+#testa .tt{pointer-events:auto;background:rgba(251,247,236,.95);border:1px solid rgba(90,61,30,.25);border-radius:12px;padding:5px 12px 6px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-family:'Garamond Stara',Georgia,serif;color:#2a2118;line-height:1.1;min-width:0}
 #testa .tt b{display:block;font-weight:500;font-size:1.2rem;font-variant:small-caps;letter-spacing:1.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #testa .tt small{display:block;font-style:italic;font-size:.85rem;color:#5a3d1e}
 .lsw{display:flex;gap:4px;margin-left:auto;pointer-events:auto}
-.lsw button{box-shadow:0 2px 8px rgba(0,0,0,.15)}
-#barre{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 62px);z-index:19;padding:0 56px 0 10px;pointer-events:none}
-#barre .strati{pointer-events:auto;padding:2px 0 6px}
-/* sopra la carta i pulsanti hanno sempre i colori della carta, anche col tema scuro del telefono */
-#barre .strati button,#tendina{box-shadow:0 1px 5px rgba(0,0,0,.18);background:rgba(251,247,236,.95);color:#2a2118;border-color:rgba(90,61,30,.3)}
-#barre .strati button[aria-pressed=true]{background:#2a2118;color:#fbf7ec;border-color:#2a2118}
-#scale{flex-wrap:nowrap}
-#tendina{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;font:600 .95rem system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid rgba(90,61,30,.3);cursor:pointer;margin-top:2px}
-#tendina i{font-style:normal;font-size:.8rem;opacity:.7}
-#barre #strati{display:none}
-#barre.menu #strati{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;margin-top:8px;padding:10px;max-width:440px;background:rgba(251,247,236,.97);border:1px solid rgba(90,61,30,.25);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.25)}
-#barre.menu #strati button{box-shadow:none}
-#barre.menu #tendina i{transform:rotate(180deg)}
-.lsw button{background:rgba(251,247,236,.95);color:#2a2118;border-color:rgba(90,61,30,.3)}
-.lsw button[aria-pressed=true]{background:#2a2118;color:#fbf7ec}
-#flx{color:#2a2118}
-#scale button{font-size:.78rem;padding:4px 10px}
-#info{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 160px);z-index:18;max-width:420px;display:none}
-#info.on{display:block}
-#info .ig{background:rgba(252,252,251,.96);box-shadow:0 4px 16px rgba(0,0,0,.2);backdrop-filter:blur(4px)}
-#cas{position:fixed;left:0;right:0;bottom:0;height:88dvh;z-index:30;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.22);
- display:flex;flex-direction:column;transform:translateY(calc(100% - 150px));touch-action:none}
-#cas.anima{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.man{flex:none;height:22px;display:grid;place-items:center;cursor:grab}
-.man i{width:42px;height:5px;border-radius:3px;background:var(--line)}
-#base{flex:none;padding:0 14px 6px}
-#base .tempo{margin:0}
-#base .leg{margin-top:6px;padding:8px 10px}
-.altro{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;border-top:1px solid var(--line)}
-.altro main{max-width:760px;margin:0 auto;padding:12px 14px calc(env(safe-area-inset-bottom) + 40px)}
-@media (min-width:900px){
- .mw{right:400px}
- #cas{left:auto;top:0;width:400px;height:100dvh;border-radius:0;transform:none!important;box-shadow:-4px 0 22px rgba(0,0,0,.18)}
- .man{display:none}#base{padding-top:12px}
- #testa{right:410px}#barre{right:400px}#info{max-width:380px}
- .sb{bottom:14px}#flx{bottom:14px}
-}
-#cas:not(.aperto) #base .leg p{display:none}
-/* linguette Mappa | Analisi: sempre in alto, sempre visibili */
-.vsw{display:flex;gap:2px;flex:none;pointer-events:auto;background:rgba(251,247,236,.96);border:1px solid rgba(90,61,30,.35);border-radius:999px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.lsw button{box-shadow:0 2px 8px rgba(0,0,0,.15);background:rgba(251,247,236,.95);color:#2a2118;border-color:rgba(90,61,30,.3)}
+.lsw button[aria-pressed=true]{background:#2a2118;color:#fbf7ec;border-color:#2a2118}
+.vsw{display:flex;gap:2px;flex:none;pointer-events:auto;background:rgba(251,247,236,.97);border:1px solid rgba(90,61,30,.35);border-radius:999px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .vsw button{font:700 .86rem system-ui,sans-serif;border:0;background:transparent;color:#2a2118;border-radius:999px;padding:7px 14px;cursor:pointer}
 .vsw button[aria-pressed=true]{background:#2a2118;color:#fbf7ec}
-@media (min-width:900px){.vsw{display:none}}
-@media (min-width:1200px){.mw{right:440px}#cas{width:440px}#testa{right:450px}#barre{right:440px}}
-/* telefono (e tablet in verticale): o la mappa con la striscia del tempo, o l'analisi a tutto schermo. Si cambia con le linguette. */
-@media (max-width:899px){
- #testa .tt b{font-size:1.02rem;letter-spacing:.4px}#testa .tt small{display:none}
- .lsw button{padding:6px 9px;font-size:.78rem}
- .man{display:none}
- #cas{height:auto;transform:none!important;border-radius:18px 18px 0 0;padding-top:10px;padding-bottom:env(safe-area-inset-bottom)}
- #cas .altro{display:none}
- body[data-v=a] #cas{top:calc(env(safe-area-inset-top) + 62px);bottom:0;padding:0;border-radius:0;box-shadow:none;background:var(--bg)}
- body[data-v=a] #base{display:none}
- body[data-v=a] #cas .altro{display:block;border-top:0}
- body[data-v=a] #mw,body[data-v=a] #barre,body[data-v=a] #info{visibility:hidden;pointer-events:none}
- body[data-v=a]{background:var(--bg)}
-}
-@media (min-width:900px){#cas #base .leg p{display:block!important}}
-body.cas-aperto #flx,body.cas-aperto .sb{opacity:0;pointer-events:none}
-/* riquadro dei valori sopra la carta: sempre chiaro con scritte scure, anche col tema scuro */
-#info .ig{color:#14140f;border-color:rgba(90,61,30,.25)}
-#info .ig span{color:#6b6257}
-#info .ig b{color:#14140f}
+/* scelta della scala e altri valori, sopra la carta */
+#barre{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 60px);z-index:19;padding:0 44px 0 10px;pointer-events:none}
+#barre .strati{pointer-events:auto;padding:2px 0 6px}
+#scale{flex-wrap:nowrap}
+#barre #scale button,#piub{font:600 .8rem system-ui,sans-serif;padding:7px 11px;border-radius:999px;box-shadow:0 1px 5px rgba(0,0,0,.18);background:rgba(251,247,236,.95);color:#2a2118;border:1px solid rgba(90,61,30,.3);cursor:pointer}
+#barre #scale button[aria-pressed=true]{background:#2a2118;color:#fbf7ec;border-color:#2a2118}
+#piu{pointer-events:auto;display:inline-block;max-width:100%}
+#piul{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:10px;max-width:440px;background:rgba(251,247,236,.98);border:1px solid rgba(90,61,30,.25);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.25)}
+#piul[hidden]{display:none}
+/* i valori da accendere: grandi, sempre in vista; acceso = pieno di colore */
+#val button,#piul button{font:600 .8rem/1.1 system-ui,sans-serif;border:1.5px solid rgba(90,61,30,.28);background:#fffdf6;color:#2a2118;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
+#val button{flex:1 1 0;min-width:0;height:52px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#val button i{font:700 17px/1 system-ui,sans-serif;font-style:normal;color:var(--t)}#val button[data-s="13"] i{font-size:12px;line-height:17px}#val button[data-s="6"] i{font-size:15px;line-height:17px}
+#val button span{font-size:11px;letter-spacing:-.2px;white-space:nowrap}
+#val button[aria-pressed=true],#piul button[aria-pressed=true]{background:var(--t);border-color:var(--t);color:#fff}
+#val button[aria-pressed=true] i,#piul button[aria-pressed=true] i{color:#fff}
+#val button.fan{border:2.5px solid var(--t);background:color-mix(in srgb,var(--t) 14%,#fffdf6)}
+#val button:disabled,#piul button:disabled{opacity:.38;cursor:default}
+#piul button{min-height:40px;padding:6px 12px;display:inline-flex;align-items:center;gap:7px}#piul button i{font-style:normal;color:var(--t)}
+#val button:focus-visible,#piul button:focus-visible{outline:3px solid #14140f;outline-offset:1px}
+#val{display:flex;gap:5px}
+/* legenda */
+.leg .classi i{display:block;width:auto;margin:0 0 3px}
+.leg .lt em{font-style:normal;font-weight:600;font-size:.72rem;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink2);margin-left:4px}.leg .lt em.mis{background:#1450d7;color:#fff}
+.anche{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:.78rem}.anche span{border-left:4px solid var(--t);padding-left:6px;font-weight:600}.anche em{font-style:normal;font-weight:400;color:var(--ink2)}
+#torna{font:600 .78rem system-ui,sans-serif;padding:5px 10px;border-radius:999px;border:0;background:#7a4b00;color:#fff;cursor:pointer}
+/* valori nel punto toccato */
+#info{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 146px);z-index:18;max-width:420px;display:none;pointer-events:none}
+#info.on{display:block}
+#info .ig{background:rgba(252,252,251,.97);box-shadow:0 4px 16px rgba(0,0,0,.2);color:#14140f;border-color:rgba(90,61,30,.25)}
+#info .ig span{color:#6b6257}#info .ig b{color:#14140f}
+#cas{background:var(--bg)}
+#sotto{background:var(--card);border-bottom:1px solid var(--line);padding:8px 10px 10px}
+#base{padding:8px 4px 0}#base .tempo{margin:0}#base .leg{margin-top:6px;padding:8px 10px}
+.altro main{max-width:760px;margin:0 auto;padding:12px 10px calc(env(safe-area-inset-bottom) + 40px)}
 /* radar */
 .rdc{display:flex;align-items:center;gap:8px;margin:4px 0 6px}.rdc input{flex:1;min-width:0}.rdc span{font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-.rdc button{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:13px;line-height:1;cursor:pointer}
+.rdc button{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);background:#fff;color:#14140f;font-size:13px;line-height:1;cursor:pointer}
 .rdw{margin:4px 0;padding:5px 8px;border-radius:8px;background:#fff1d6;color:#7a4b00;font-size:.78rem}.rda{margin-top:4px;font-size:.72rem;color:var(--ink2);opacity:.9}
 /* sintesi della neve sulla carta */
-#sint{position:absolute;left:12px;bottom:calc(var(--vis,150px) + 52px);max-width:calc(100% - 80px);padding:6px 10px;border-radius:12px;background:rgba(255,253,245,.93);border:1px solid rgba(0,0,0,.12);box-shadow:0 1px 6px rgba(0,0,0,.15);color:#2a2118;pointer-events:none;display:flex;flex-direction:column;gap:1px;transition:bottom .25s}
+#sint{position:absolute;left:12px;bottom:46px;max-width:calc(100% - 80px);padding:6px 10px;border-radius:12px;background:rgba(255,253,245,.93);border:1px solid rgba(0,0,0,.12);box-shadow:0 1px 6px rgba(0,0,0,.15);color:#2a2118;pointer-events:none;display:flex;flex-direction:column;gap:1px}
 #sint b{font:650 12.5px/1.25 system-ui,sans-serif}#sint span{font:600 15px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-body.cas-aperto #sint{opacity:0}
-@media (min-width:900px){#sint{bottom:58px}}
+/* telefono in verticale: mappa, poi comandi, poi la colonna che scorre col dito */
+.mw{position:absolute;left:0;right:0;top:0;height:max(320px,calc(100vh - var(--sotto,230px)));height:max(320px,calc(100svh - var(--sotto,230px)))}
+#cas{position:relative;margin-top:max(320px,calc(100vh - var(--sotto,230px)));margin-top:max(320px,calc(100svh - var(--sotto,230px)))}
+#testa .tt b{font-size:1.02rem;letter-spacing:.4px}#testa .tt small{display:none}.lsw button{padding:7px 9px;font-size:.78rem}
+#base .leg p{display:none}
+body[data-v=a]::before{content:'';position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 56px);background:color-mix(in srgb,var(--bg) 94%,transparent);border-bottom:1px solid var(--line);z-index:39}
+/* tablet in orizzontale: mappa ferma a sinistra con i valori grandi in basso, colonna a destra */
+@media (min-width:900px) and (orientation:landscape){
+ body.piena{overflow:hidden;height:100dvh}
+ .mw{position:fixed;right:400px;bottom:0;height:auto}
+ #cas{position:fixed;right:0;top:0;bottom:0;width:400px;margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-shadow:-4px 0 22px rgba(0,0,0,.18);z-index:30}
+ #testa{right:410px}#barre{position:fixed;right:400px}#info{max-width:380px;position:fixed}
+ #val{position:fixed;left:12px;right:412px;bottom:12px;gap:8px;z-index:31;padding:8px;border-radius:18px;background:rgba(251,247,236,.94);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+ #val button{height:56px}#val button i{font-size:20px}#val button span{font-size:13px;letter-spacing:0}
+ .sb{bottom:92px}#sint{bottom:128px}
+ #testa .tt b{font-size:1.2rem;letter-spacing:1.5px}#testa .tt small{display:block}
+ .vsw{display:none}#base .leg p{display:block}
+ body[data-v=a]::before{display:none}
+}
+@media (min-width:1200px) and (orientation:landscape){.mw{right:440px}#cas{width:440px}#testa{right:450px}#barre{right:440px}#val{right:452px}}
+/* tablet in verticale: come il telefono, con pulsanti piu' grandi */
+@media (min-width:600px) and (orientation:portrait){#val button{height:60px}#val button span{font-size:13.5px;letter-spacing:0}#testa .tt small{display:block}}
