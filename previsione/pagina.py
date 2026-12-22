@@ -520,7 +520,7 @@ def orario(ore):
     for o in ore[:48]:
         l = loc(o["t"])
         fen = tr("fen").get(o["fase"], "") if (o["pr"] or 0) >= 0.1 else ""
-        r.append(f"<tr><td>{GIORNI[l.weekday()]} {l.hour:02d}</td><td>{f(o['T'], 1)}</td><td>{f(o['T10'])}…{f(o['T90'])}</td><td>{f(o['UR'])}</td>"
+        r.append(f"<tr><td>{GIORNI[l.weekday()]} {l.day}, {l.hour}:00</td><td>{f(o['T'], 1)}</td><td>{f(o['T10'])}…{f(o['T90'])}</td><td>{f(o['UR'])}</td>"
                  f"<td>{f(o['pr'], 1)} {fen}</td><td>{f(o['vento'])} / {f(o['raffica'])} {card_dir(o['dir'])}</td><td>{f((o['nube'] or 0) * 100)}%</td></tr>")
     return tabella(tr("o_h"), r)
 
@@ -557,18 +557,20 @@ def freccia(d, extra=""):
 
 
 def tessere(ore):
+    """Sei momenti: adesso, poi le 7, le 13 e le 19 locali. Giorno e ora scritti per esteso, ogni numero con il suo nome."""
     out = []
-    # adesso, poi mattina, mezzogiorno e sera (7, 13, 19 ora locale): sempre le stesse ore, non distanze a caso da adesso
     scelte = [0] + [k for k in range(2, len(ore)) if loc(ore[k]["t"]).hour in (7, 13, 19)][:5]
+    d0 = loc(ore[0]["t"]).date()
     for k in scelte:
         o = ore[k]
         l = loc(o["t"])
-        quando_ = tr("ora") if k == 0 else f"{GIORNI[l.weekday()]} {l.hour:02d}"
+        dist = (l.date() - d0).days
+        giorno = tr("oggi") if dist == 0 else (tr("domani") if dist == 1 else f"{GIORNI[l.weekday()]} {l.day}.{l.month:02d}")
+        ora_ = tr("ora") if k == 0 else tr("alle", h=f"{l.hour}:00")
         gelo = ' style="color:var(--c1)"' if o["T"] is not None and o["T"] <= 0 else ""
-        out.append(f'<div class="tes"><div class="tq">{quando_}</div><div class="ti">{icona(o)}</div>'
-                   f'<div class="tt">{f(o["vento"])} {freccia(o["dir"])}</div><div class="tv">{tr("raf_k")} {f(o["raffica"])}</div>'
-                   f'<div class="tv"{gelo}>{f(o["T"])}°</div></div>')
-    return '<div class="tessere">' + "".join(out) + "</div>"
+        out.append(f'<div class="tes"><div class="tq"><b>{giorno}</b> {ora_}</div><div class="ti">{icona(o)} <span class="tt"{gelo}>{f(o["T"])}°</span></div>'
+                   f'<div class="tv">{tr("vento_k")} <b>{f(o["vento"])} km/h</b> {freccia(o["dir"])}</div><div class="tv">{tr("raf_k")} <b>{f(o["raffica"])} km/h</b></div></div>')
+    return '<div class="tessere">' + "".join(out) + f'</div><p class="note" style="margin:-4px 2px 12px">{tr("tes_nota")}</p>'
 
 
 def blocco_adesso(ris):

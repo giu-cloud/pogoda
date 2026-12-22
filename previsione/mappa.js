@@ -388,7 +388,7 @@ function rdCarica(fine){if(RD.fetch)return;const b=Math.floor(Date.now()/300000)
  fetch(MM.rd.u+'index.json?b='+b).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const nuovo=!RD.idx||j.sigle[j.sigle.length-1]!==RD.idx.sigle[RD.idx.sigle.length-1];RD.fetch=false;RD.err=false;RD.b=b;if(nuovo){RD.idx=j;RD.ls={};RD.i=j.sigle.length-1}rdFrames(fine)})
   .catch(()=>{RD.fetch=false;RD.err=true;rdAgg()})}
 function rdMostra(){if(!MM.rd)return;rdc.style.display='';RD.vis=true;
- rdCarica(()=>{if(strato!==17)return;rdDisegna();testi();disegnaNumeri();if(!RD.visto){RD.visto=true;rdVia()}})}
+ rdCarica(()=>{if(strato!==17)return;rdDisegna();testi();disegnaNumeri();if(!RD.visto){RD.visto=true;RD.i=RD.idx.t.length-1;rdDisegna();rdAgg()}})}
 function disegnaNumeri(){linee()}
 function rdNascondi(){if(!RD.vis)return;RD.vis=false;RD.visto=false;rdc.style.display='none';rdFermo()}
 const disegna0=disegna;disegna=function(){disegna0();if(strato==17)rdMostra();else rdNascondi()};
