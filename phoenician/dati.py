@@ -97,7 +97,10 @@ def pezzo(a, byte):
 def scrivi(cart, chiave, corsa, lat, lon, tempi, gruppi, nome, radi=False, **extra):
     """gruppi: {"v": {"u":..,"v":..,"g":..}, "a": {...}} con (istanti, righe, colonne). Restituisce la voce dell'indice."""
     base = os.path.join(cart, chiave)
-    shutil.rmtree(base, ignore_errors=True)
+    # la corsa di prima resta fino alla prossima: per qualche minuto c'e' chi legge ancora l'indice vecchio (memoria di GitHub, pagine gia' aperte)
+    prima = sorted(d for d in os.listdir(base) if d != corsa) if os.path.isdir(base) else []
+    for d in prima[:-1] + [corsa]:
+        shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     dest = os.path.join(base, corsa)
     livelli, peso = [], 0
     for lev in ([0, 1] if radi else [0]):
