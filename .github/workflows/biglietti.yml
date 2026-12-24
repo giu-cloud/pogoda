@@ -1,0 +1,14 @@
+name: biglietti
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  quote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet rasterio numpy pillow scipy
+      - run: mkdir -p "$RUNNER_TEMP/b" && python3 biglietti/quote.py "$RUNNER_TEMP/b"
+      - run: |
+          cd "$RUNNER_TEMP/b"; git init -q -b biglietti; git config user.name pogoda; git config user.email actions@users.noreply.github.com
+          git add -A; git commit -q -m quote; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" biglietti:biglietti
