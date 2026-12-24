@@ -3,7 +3,7 @@ Scrive mappa/uscita/campi.json (senza coordinate). Gira solo quando girano le pr
 import datetime as dt, json, math, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comune.base import casa, scarica_json, pulisci, SUF
-from mappa.geo import griglia, ngrid, LATI
+from mappa.geo import griglia, ngrid, riquadro, LATI
 
 QUI = os.path.dirname(__file__)
 MODELLI = ["chmi_aladin_central_europe_2km", "icon_eu"]
@@ -27,18 +27,23 @@ def attendi(n):
             SPESI.append((ora, n))
             return
         time.sleep(5)
-ORE = 48
+ORE = 48          # ore ogni ora; poi un valore ogni 3 ore (la pagina riempie in mezzo) fino a ORE_LUNGHE
+ORE_LUNGHE = 168  # sette giorni
 PASSATE = 36
+MISCELA = 6       # ore in cui un modello sfuma nel successivo, per non vedere uno scalino
+NOMI = [("T", "temperature_2m", 10), ("Td", "dew_point_2m", 10), ("pr", "precipitation", 10), ("low", "cloud_cover_low", 1), ("nuv", "cloud_cover", 1),
+        ("ws", "wind_speed_10m", 1), ("wd", "wind_direction_10m", 1), ("wg", "wind_gusts_10m", 1), ("p", "pressure_msl", 10), ("cape", "cape", 1),
+        ("sw", "shortwave_radiation", 1), ("vis", "visibility", 0.01), ("T850", "temperature_850hPa", 10)]
 
 
-def leggi(punti, modello, var=VAR):
+def leggi(punti, modello, var=VAR, giorni=3, passati=2):
     tutti = []
     peso = math.ceil(len(var) / 10)
     for i in range(0, len(punti), 85):
         p = punti[i:i + 85]
         base = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(f"{a:.4f}" for a, _ in p)
                 + "&longitude=" + ",".join(f"{b:.4f}" for _, b in p) + "&hourly=" + ",".join(var)
-                + f"&models={modello}&past_days=2&forecast_days=3&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
+                + f"&models={modello}&past_days={passati}&forecast_days={giorni}&timezone=UTC&wind_speed_unit=kmh&cell_selection=nearest")
         d = None
         attendi(len(p) * peso)
         for extra in ("&elevation=nan", "&elevation=" + ",".join(["nan"] * len(p)), ""):
@@ -68,6 +73,118 @@ def pendenza(z, t):
         return -6.5
     g = sum((a - mz) * (b - mt) for a, b in c) / v * 1000
     return max(-9.8, min(8.0, g))
+
+
+def valori(dati, i):
+    """Tutti i campi all'indice i (non arrotondati). La precipitazione e' la media oraria delle ultime 3 ore: serve per le righe ogni 3 ore."""
+    r = {}
+    for nome, api, _ in NOMI:
+        v = []
+        for x in dati:
+            a = x["hourly"].get(api)
+            if a is None or i >= len(a):
+                v.append(None)
+            elif nome == "pr":
+                q = [b for b in a[max(0, i - 2):i + 1] if b is not None]
+                v.append(sum(q) / len(q) if q else None)
+            else:
+                v.append(a[i])
+        r[nome] = v
+    return r
+
+
+def coda(lat, lon, lato, g, modello, ora, var):
+    """Giorni lontani: pochi punti (i modelli lontani hanno celle grandi), riletti ogni 10 ore. Nel file nessuna coordinata.
+    La temperatura e' riportata al livello del mare con il gradiente standard: poi si riporta alla quota di ogni cella della carta."""
+    f = os.path.join(QUI, "uscita" + SUF, f"coda_{lato}_{modello}.json")
+    vecchia = None
+    if os.path.exists(f):
+        try:
+            vecchia = json.load(open(f))
+            if (ora - dt.datetime.fromisoformat(vecchia["letto"])).total_seconds() < 10 * 3600 and vecchia["G"] == g:
+                return vecchia
+        except Exception:
+            vecchia = None
+    s, n, o, e = riquadro(lat, lon, lato)
+    punti = [(n - r * (n - s) / (g - 1), o + c * (e - o) / (g - 1)) for r in range(g) for c in range(g)]
+    try:
+        dati = leggi(punti, modello, var, giorni=9, passati=0)
+    except Exception as ex:
+        print(f"coda {lato} km {modello}:", pulisci(f"{type(ex).__name__}: {ex}", lat, lon)[:200])
+        return vecchia
+    tempi = dati[0]["hourly"]["time"]
+    z = [x.get("elevation") or 0 for x in dati]
+    out = {"letto": ora.isoformat(), "modello": modello, "G": g, "tempi": [], "righe": []}
+    da = (ora + dt.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M")
+    for i, t in enumerate(tempi):
+        if t < da or int(t[11:13]) % 3:
+            continue
+        r = valori(dati, i)
+        if any(v is None for v in r["T"]):
+            continue
+        for k in ("T", "Td"):
+            r[k] = [None if v is None else round(v + 0.0065 * z[j], 2) for j, v in enumerate(r[k])]
+        out["tempi"].append(t)
+        out["righe"].append({k: None if all(v is None for v in r[k]) else [None if v is None else round(v, 2) for v in r[k]] for k in r})
+    if not out["tempi"]:
+        print(f"coda {lato} km {modello}: vuota")
+        return vecchia
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    json.dump(out, open(f, "w"), separators=(",", ":"))
+    print(f"coda {lato} km: {modello}, {len(punti)} punti, fino a {out['tempi'][-1]}")
+    return out
+
+
+def uv(v, d):
+    return -v * math.sin(math.radians(d)), -v * math.cos(math.radians(d))
+
+
+def da_coda(c, t, lato_coda, lato, G, z):
+    """I campi della coda all'ora t sulla griglia G x G della carta, con la temperatura alla quota z di ogni cella."""
+    if not c or t not in c["tempi"]:
+        return None
+    r, g = c["righe"][c["tempi"].index(t)], c["G"]
+    pesi = []
+    for a in range(G):
+        for b in range(G):
+            y, x = ((.5 + (q / (G - 1) - .5) * lato / lato_coda) * (g - 1) for q in (a, b))
+            y0, x0 = min(g - 2, max(0, int(y))), min(g - 2, max(0, int(x)))
+            fy, fx = y - y0, x - x0
+            pesi.append([(y0 * g + x0, (1 - fy) * (1 - fx)), (y0 * g + x0 + 1, (1 - fy) * fx), ((y0 + 1) * g + x0, fy * (1 - fx)), ((y0 + 1) * g + x0 + 1, fy * fx)])
+    def media(v):
+        f = []
+        for p in pesi:
+            q = [(v[i], w) for i, w in p if v[i] is not None and w > 1e-9]
+            tot = sum(w for _, w in q)
+            f.append(sum(a * w for a, w in q) / tot if tot else None)
+        return f
+    out = {k: None if v is None else media(v) for k, v in r.items() if k not in ("ws", "wd")}
+    if r.get("ws") and r.get("wd"):
+        c_ = [uv(a or 0, b or 0) for a, b in zip(r["ws"], r["wd"])]
+        U, V = media([a for a, _ in c_]), media([b for _, b in c_])
+        out["ws"] = media(r["ws"])
+        out["wd"] = [math.degrees(math.atan2(-a, -b)) % 360 for a, b in zip(U, V)]
+    for k in ("T", "Td"):
+        if out.get(k):
+            out[k] = [None if v is None else v - 0.0065 * (z[i] or 0) for i, v in enumerate(out[k])]
+    return out
+
+
+def mescola(a, b, w):
+    """w = quanto conta b (0..1)."""
+    out = {}
+    for k in a:
+        if a[k] is None or b.get(k) is None or all(v is None for v in a[k]):
+            out[k] = b.get(k) if w >= .5 else a[k]
+        elif k == "wd":
+            out[k] = []
+            for i in range(len(a[k])):
+                u1, v1 = uv(1, a[k][i] or 0)
+                u2, v2 = uv(1, b[k][i] or 0)
+                out[k].append(math.degrees(math.atan2(-(u1 * (1 - w) + u2 * w), -(v1 * (1 - w) + v2 * w))) % 360)
+        else:
+            out[k] = [y if x is None else (x if y is None else x * (1 - w) + y * w) for x, y in zip(a[k], b[k])]
+    return out
 
 
 def main():
@@ -128,7 +245,7 @@ def campo(lat, lon, lato, ora):
     dati, usato = None, None
     for m in (["icon_eu"] if larga else MODELLI):
         try:
-            dati = leggi(punti, m, VAR_LARGA if larga else VAR)
+            dati = leggi(punti, m, VAR_LARGA if larga else VAR, giorni=6 if larga else 3)
             # il modello deve coprire tutta la carta, non solo il centro
             if sum(1 for x in dati if x["hourly"]["temperature_2m"][0] is not None) >= 0.97 * len(dati):
                 usato = m
@@ -144,22 +261,57 @@ def campo(lat, lon, lato, ora):
     ia = tempi.index(t0) if t0 in tempi else 0
     # anche le 24 ore passate (previste dal modello), per la neve caduta di recente
     i0 = max(0, ia - PASSATE)
-    n = min(ORE + (ia - i0), len(tempi) - i0)
     z = [x.get("elevation") for x in dati]
-    col = lambda k, h, f=1: [None if k not in x["hourly"] or x["hourly"][k][i0 + h] is None else round(x["hourly"][k][i0 + h] * f) for x in dati]
-    out = {"modello": usato, "t0": tempi[i0], "ore": n, "passate": ia - i0, "G": G, "z": [None if a is None else round(a) for a in z],
-           "T": [], "Td": [], "pr": [], "low": [], "nuv": [], "ws": [], "wd": [], "wg": [], "gamma": [],
-           "p": [], "cape": [], "sw": [], "vis": [], "T850": []}
-    for h in range(n):
-        out["T"].append(col("temperature_2m", h, 10)); out["Td"].append(col("dew_point_2m", h, 10))
-        out["pr"].append(col("precipitation", h, 10)); out["low"].append(col("cloud_cover_low", h))
-        out["nuv"].append(col("cloud_cover", h)); out["ws"].append(col("wind_speed_10m", h))
-        out["wd"].append(col("wind_direction_10m", h)); out["wg"].append(col("wind_gusts_10m", h))
-        out["p"].append(col("pressure_msl", h, 10)); out["cape"].append(col("cape", h))
-        out["sw"].append(col("shortwave_radiation", h)); out["vis"].append(col("visibility", h, 0.01))
-        out["T850"].append(col("temperature_850hPa", h, 10))
-        # carta larga: su 500 km la regressione T-quota mescolerebbe i gradienti orizzontali con quello verticale; uso quello standard
-        out["gamma"].append(-6.0 if larga else round(pendenza(z, [x["hourly"]["temperature_2m"][i0 + h] for x in dati]), 2))
+    out = {"modello": usato, "t0": tempi[i0], "passate": ia - i0, "G": G, "z": [None if a is None else round(a) for a in z], "hh": [], "seg": [[0, usato]], "gamma": []}
+    for nome, _, _ in NOMI:
+        out[nome] = []
+
+    def riga(h, r, gamma):
+        out["hh"].append(h)
+        out["gamma"].append(gamma)
+        for nome, _, f in NOMI:
+            v = r.get(nome)
+            out[nome].append(None if v is None or all(a is None for a in v) else [None if a is None else round(a * f) for a in v])
+    pieno = lambda i: i < len(tempi) and all(x["hourly"]["temperature_2m"][i] is not None for x in dati)
+    grad = lambda t: -6.0 if larga else round(pendenza(z, t), 2)
+    # ogni ora fino a 48 ore da adesso
+    h = 0
+    while h < ORE + (ia - i0) and pieno(i0 + h):
+        r = valori(dati, i0 + h)
+        r["pr"] = [x["hourly"]["precipitation"][i0 + h] for x in dati]
+        riga(h, r, grad(r["T"]))
+        h += 1
+    # poi ogni 3 ore: lo stesso modello finche' c'e', poi ICON-EU (carte strette) e infine ECMWF
+    fine = i0 + h - 1
+    while pieno(fine + 1):
+        fine += 1
+    lc = lato if larga else 150
+    code = ([] if larga else [coda(lat, lon, lc, 5, "icon_eu", ora, VAR)]) + [coda(lat, lon, lc, (7 if lato > 700 else 5) if larga else 3, "ecmwf_ifs025", ora, VAR_LARGA if larga else VAR)]
+    code = [c for c in code if c]
+    base = dt.datetime.fromisoformat(tempi[i0])
+    ultima = lambda c: int((dt.datetime.fromisoformat(c["tempi"][-1]) - base).total_seconds() // 3600)
+    fonti = [(usato, fine - i0, lambda k: valori(dati, i0 + k) if i0 + k <= fine else None)]
+    fonti += [(c["modello"], ultima(c), lambda k, c=c: da_coda(c, (base + dt.timedelta(hours=k)).strftime("%Y-%m-%dT%H:%M"), lc, lato, G, z)) for c in code]
+    for k in range(h, ia - i0 + ORE_LUNGHE + 3):
+        if (base + dt.timedelta(hours=k)).hour % 3:
+            continue
+        r = None
+        for q, (nome, fin, f) in enumerate(fonti):
+            r = f(k) if k <= fin else None
+            if not r:
+                continue
+            w = (k - (fin - MISCELA)) / (MISCELA + 3)
+            b = fonti[q + 1][2](k) if w > 0 and q + 1 < len(fonti) else None
+            if b:
+                r = mescola(r, b, w)
+            if out["seg"][-1][1] != nome:
+                out["seg"].append([k, nome])
+            break
+        if not r:
+            break
+        riga(k, r, grad(r["T"]))
+    n = out["hh"][-1] + 1
+    out["ore"] = n
     os.makedirs(os.path.join(QUI, "uscita" + SUF), exist_ok=True)
     json.dump(out, open(os.path.join(QUI, "uscita" + SUF, f"campi_{lato}.json"), "w"), separators=(",", ":"))
     print(f"campi {lato} km: {usato}, {n} ore, quote celle {min(a for a in z if a is not None):.0f}-{max(a for a in z if a is not None):.0f} m, gradienti {min(out['gamma'])}..{max(out['gamma'])}")

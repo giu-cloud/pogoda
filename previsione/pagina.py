@@ -466,9 +466,10 @@ def g14(lungo, ore):
     hi = max(g["tx"][2] for g in gs if g.get("tx") and g["tx"][2] is not None)
     a, b, p = scala(lo, hi, 8)
     t_ = pannello(170, a, b, p, "°C", lambda y: banda(y, "tx", "--c2", "l2") + banda(y, "tn", "--c1", "l1"), zero=True)
-    topv = max([g["v"][2] for g in gs if g.get("v") and g["v"][2] is not None] + [30])
+    topv = max([g["v"][2] for g in gs if g.get("v") and g["v"][2] is not None] + [g["g"][0] for g in gs if g.get("g") and g["g"][0] is not None] + [30])
+    raff = lambda y: '<polyline class="l2" style="stroke:var(--warn)" points="' + " ".join(f'{xc(i):.1f},{y(g["g"][0]):.1f}' for i, g in enumerate(gs) if g.get("g") and g["g"][0] is not None) + '"/>'
     a2, b2, p2 = scala(0, topv, 20)
-    v_ = pannello(140, a2, b2, p2, "km/h", lambda y: banda(y, "v", "--c1", "l1"))
+    v_ = pannello(140, a2, b2, p2, "km/h", lambda y: banda(y, "v", "--c1", "l1") + raff(y))
 
     def corpo_p(y):
         r = []
@@ -488,11 +489,15 @@ def g14(lungo, ore):
     a3, b3, p3 = scala(0, topp, 4)
     p_ = pannello(150, a3, b3, p3, "mm", corpo_p, ytop=18)
     pun = "".join(f'<text x="{xc(i):.1f}" y="12" text-anchor="middle" class="m" style="fill:var(--{["bad", "warn", "ok"][g["liv"]]})">{"●" * (g["liv"] + 1)}</text>' for i, g in enumerate(gs) if g.get("liv") is not None)
+    ic = "".join(f'<text x="{xc(i):.1f}" y="20" text-anchor="middle" style="font-size:20px">{icona_ins(g, None)}</text>' for i, g in enumerate(gs))
+    nubi = "".join(f'<rect x="{SXg + i * W + 1}" y="0" width="{W - 2}" height="14" style="fill:var(--fog);fill-opacity:{.06 + .8 * g["nu"] / 100:.2f}"/>' for i, g in enumerate(gs) if g.get("nu") is not None)
+    icone_ = f'<svg width="{larg}" height="26" viewBox="0 0 {larg} 26" role="img">{ic}</svg>'
+    nubi_ = f'<svg width="{larg}" height="16" viewBox="0 0 {larg} 16" role="img">{nubi}</svg>'
     cima = f'<svg width="{larg}" height="16" viewBox="0 0 {larg} 16" role="img">{pun}</svg>'
     return (f'<div class="card sett g14"><h2>{tr("g14")}{grande()}</h2><p class="note" style="margin:-4px 0 6px">{tr("g14_n")}</p><p class="note lato">↔ {tr("scorri_")}</p><div class="scorri">'
-            f'{cima}<span class="gt">{tr("g14_t")}</span>{t_}<div class="leg"><i style="background:var(--c2)"></i>{tr("g14_max")}<i style="background:var(--c1)"></i>{tr("g14_min")}</div>'
-            f'<span class="gt">{tr("g14_v")}</span>{v_}<span class="gt">{tr("g14_p")}</span>{p_}'
-            f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div></div></div>')
+            f'{cima}{icone_}<span class="gt">{tr("g14_t")}</span>{t_}<div class="leg"><i style="background:var(--c2)"></i>{tr("g14_max")}<i style="background:var(--c1)"></i>{tr("g14_min")}</div>'
+            f'<span class="gt">{tr("g14_v")}</span>{v_}<div class="leg"><i style="background:var(--c1)"></i>{tr("l_vento")}<i style="background:var(--warn)"></i>{tr("l_raff")}</div><span class="gt">{tr("g14_p")}</span>{p_}'
+            f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div><span class="gt">{tr("g14_c")}</span>{nubi_}</div></div>')
 
 
 def tabella(teste, righe):
@@ -772,7 +777,8 @@ def corpo(ris, l, mappa):
              + (f'<span class="gt" style="display:block">{tr("neve_7")}</span>{con_passo(2.2, 30, 6, g_neve_cum, ore[:144])}' if len(ore) >= 48 else "") + "</div>")
     lungo = ris.get("lungo")
     settimana_ = f'<div class="card"><h2>{tr("sett2" if lungo else "sett")}</h2><p class="note" style="margin:-4px 0 10px">{tr("sett2_n" if lungo else "sett_n")}</p>{settimana(ore, lungo)}</div>' if len(ore) >= 24 else ""
-    settimana_ += tendenza(lungo) + g14(lungo, ore) if len(ore) >= 24 else ""
+    settimana_ += tendenza(lungo) if len(ore) >= 24 else ""
+    met += g14(lungo, ore) if len(ore) >= 24 else ""
     mm = NOMI_MODELLI.get(mappa[min(mappa, key=int)]["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
     segna = ""
@@ -856,7 +862,7 @@ def blocco_mappa(ris, mappe):
     chiavi = sorted(mappe, key=lambda k: -int(k))
     primo = mappe[chiavi[0]]["campi"]
     suolo = next((o.get("suolo_cm") for o in ris["ore"][:3] if o.get("suolo_cm") is not None), None)
-    dati = {"casa": CFG["casa"], "q": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi,
+    dati = {"casa": CFG["casa"], "q": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi, "nomi": NOMI_MODELLI,
             "rd": {"u": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "s": SITO} if any(int(k) >= 500 for k in chiavi) else None,
             "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto"),
                 "nm": NOMI_MODELLI.get(m["campi"].get("modello"), m["campi"].get("modello"))} for k, m in mappe.items()}}
