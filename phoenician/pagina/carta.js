@@ -84,7 +84,7 @@ function terre(v) {   // i tracciati della terra da usare in questa vista
   }
   return manca && costaL ? [costaL] : t;
 }
-const S = {rilievo: true, carta: false, fondali: true, fari: true, rotte: true, zone: true, stile: "particelle", isobare: false, campo: "vento"};
+const S = {rilievo: false, carta: true, fondali: true, fari: true, rotte: true, zone: true, stile: "particelle", isobare: false, campo: "vento"};
 const tela = {};
 tela.terra = new Tela("terra", v => {
   v.mondo(); v.x.fillStyle = "#f3f0e8";

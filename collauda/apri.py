@@ -18,7 +18,7 @@ def phoenician(b, url):
         pg.goto(url, wait_until="load", timeout=90000)
         pg.wait_for_timeout(7000)
         if vista == "vert":
-            pg.click("#b-carta"); pg.click("#b-graf"); pg.wait_for_timeout(6000)
+            pg.click("#b-graf"); pg.wait_for_timeout(6000)
         print("phoenician", vista, pg.evaluate("""({ora: document.getElementById('ora').innerText, sotto: document.getElementById('sotto').innerText, righe: document.querySelectorAll('.riga u').length,
             bolla: (document.querySelector('.bolla')||{}).innerText, grafico: document.querySelectorAll('#svg rect').length, tessere: [...document.querySelectorAll('.leaflet-tile')].filter(i=>i.naturalWidth>1).length,
             modelli: Object.fromEntries(Object.entries(IDX.modelli).map(([k,m])=>[k,m.corsa])), largo: document.documentElement.scrollWidth-innerWidth})"""), "richieste", nb[0], "errori", er[:5], ko[:5], flush=True)
