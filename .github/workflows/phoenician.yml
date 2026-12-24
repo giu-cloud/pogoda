@@ -1,10 +1,12 @@
 name: phoenician
-# La pagina di Phoenician Forecast (con Pistrice Sailing): dati dei modelli e pubblicazione. Deposito pubblico: minuti gratuiti.
+# La pagina di Phoenician Forecast (con Pistrice Sailing): legge i modelli quando hanno una corsa nuova e pubblica.
+# I dati vanno nel ramo "phoenician" (senza storia). Se nei segreti ci sono CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN,
+# il sito intero va su Cloudflare Pages. Deposito pubblico: minuti gratuiti.
 on:
   workflow_dispatch:
     inputs:
       cosa:
-        description: "dati = giro normale; sonda = guarda soltanto le fonti"
+        description: "dati = giro normale; pagina = solo la pagina; rifai = rilegge tutti i modelli; sonda = guarda le fonti"
         default: "dati"
 permissions:
   contents: write
@@ -18,3 +20,32 @@ jobs:
       - uses: actions/checkout@v4
         with: {ref: main}
       - run: python3 phoenician/sonda.py
+  giro:
+    if: github.event.inputs.cosa != 'sonda'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy eccodes
+      - name: dati dei modelli
+        id: dati
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RIFAI: ${{ github.event.inputs.cosa == 'rifai' && '1' || '0' }}
+        run: |
+          D="$RUNNER_TEMP/dati"
+          git clone -q --depth 1 -b phoenician "https://github.com/${{ github.repository }}.git" "$D" 2>/dev/null || mkdir -p "$D"
+          rm -rf "$D/.git"
+          if [ "${{ github.event.inputs.cosa }}" = pagina ]; then echo "nuovo=0" >> $GITHUB_OUTPUT; else python3 phoenician/dati.py "$D"; fi
+          du -sh "$D"/* | tail -8
+      - name: nel ramo dei dati
+        if: steps.dati.outputs.nuovo == '1'
+        run: |
+          cd "$RUNNER_TEMP/dati"
+          git init -q -b phoenician && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Dati $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" phoenician:phoenician
+          rm -rf .git

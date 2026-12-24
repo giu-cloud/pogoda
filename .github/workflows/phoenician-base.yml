@@ -1,0 +1,32 @@
+name: phoenician-base
+# La base della carta di Phoenician Forecast (costa, rilievo, fondali, segnalamenti, nomi), a comando. Va nel ramo
+# "phoenician-base", senza storia. cosa: terra carta nomi (quelle non chieste restano com'erano).
+on:
+  workflow_dispatch:
+    inputs:
+      cosa:
+        description: "terra carta nomi"
+        default: "terra carta nomi"
+permissions:
+  contents: write
+concurrency: phoenician-base
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy rasterio pillow scikit-image
+      - run: |
+          B="$RUNNER_TEMP/base"
+          git clone -q --depth 1 -b phoenician-base "https://github.com/${{ github.repository }}.git" "$B" 2>/dev/null || mkdir -p "$B"
+          rm -rf "$B/.git"
+          for c in ${{ github.event.inputs.cosa }}; do case $c in terra) rm -rf "$B/r" "$B/costa";; carta) rm -rf "$B/f" "$B/carta";; esac; done
+          python3 phoenician/base.py "$B" ${{ github.event.inputs.cosa }}
+          cd "$B" && du -sh * && find . -type f | wc -l
+          git init -q -b phoenician-base && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Base della carta"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" phoenician-base:phoenician-base
