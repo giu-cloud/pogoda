@@ -11,8 +11,9 @@ const Q=id=>document.getElementById(id);
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
-// piu' valori insieme: ATT e' l'elenco dei valori accesi, in ordine di accensione. L'ultimo acceso colora la carta (strato),
-// gli altri si leggono come numeri, scie (vento), linee (pressione) o velo bianco (nubi). Il radar vale solo per l'ora di adesso.
+// piu' valori insieme: ATT e' l'elenco dei valori accesi, in ordine di accensione. L'ultimo toccato colora la carta (strato),
+// gli altri si leggono come numeri, scie o frecce (vento), linee (pressione) o velo bianco (nubi). Il radar vale solo per l'ora di adesso
+// e sta sopra il colore scelto: accenderlo non nasconde gli altri valori, e accendere un altro valore non nasconde il radar.
 const VOCI=[17,5,2,3,16,4,6,8,7,11,1,13,9,10,12,14,15];
 const ICO={17:'📡',5:'🌬️',2:'🌧️',3:'🌨️',16:'⛄',4:'➕',6:'🌡️',8:'🥶',7:'💨',11:'☁️',1:'🌫️',13:'◎',9:'💧',10:'👁️',12:'☀️',14:'⛈️',15:'⛰️'};
 let ATT=[5,17];const VELI=[11,1],TINTA={17:'#1450d7',2:'#1f6fe0',5:'#1c8a75',6:'#d2571c',11:'#7b8799',13:'#6a4fa3',16:'#5f41b9'};
@@ -20,9 +21,12 @@ function acceso(i){return ATT.includes(i)}
 function presente(i){return !(manca(i)||(i==16&&!MD)||(i==17&&!MM.rd))}
 function adessoH(){const h=Math.floor((Date.now()-Date.parse(C.t0+':00Z'))/3600e3);return Math.max(0,Math.min(H-1,h))}
 function radarOra(){return acceso(17)&&!!MM.rd&&ora===adessoH()}
-function visti(){const a=ATT.filter(i=>i!==17&&presente(i));if(acceso(17)&&!radarOra()&&!a.includes(2))a.push(2);return a}
-function risolvi(){const a=visti();if(radarOra()){strato=17;return}
- const f=a.filter(i=>i!==13&&!VELI.includes(i));strato=f.length?f[f.length-1]:(a.length?a[a.length-1]:0)}
+// lontano da adesso il radar non c'e': al suo posto, nello stesso punto dell'elenco, la precipitazione prevista
+function visti(){const rr=radarOra(),a=[];for(const i of ATT){const v=i===17?(rr||!MM.rd?0:2):i;if(v&&presente(v)&&!a.includes(v))a.push(v)}return a}
+// segue: il cursore sta su "adesso" e ci resta quando scocca l'ora, anche se la pagina e' rimasta aperta in tasca
+let segue=true;
+function risolvi(){if(segue&&ora!==adessoH()){ora=adessoH();Q('cur').value=ora}
+ const a=visti(),rr=radarOra(),f=a.filter(i=>i!==13&&!VELI.includes(i)&&!(rr&&i===5));strato=f.length?f[f.length-1]:rr?17:(a.length?a[a.length-1]:0)}
 let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=17,sel=null,giro=null,ACC=null,altri=false;
 const fkc=Q('fk'),fkx=fkc.getContext('2d');let FK=null;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
@@ -47,7 +51,7 @@ function scegli(){const l=+scalaK,i=LATI.indexOf(l);
  if(i>0&&z<0.98){cambia(String(LATI[i-1]));return true}
  return false}
 function zoomA(f,x,y){const z2=Math.max(zmin(),Math.min(+scalaK===LATI[LATI.length-1]?4:5,z*f));tx=x-(x-tx)*z2/z;ty=y-(y-ty)*z2/z;z=z2;scegli();applica();mosso()}
-function mosso(){px.clearRect(0,0,pc.width,pc.height);linee();fiocchi();if(sel!=null)info()}
+function mosso(){px.clearRect(0,0,pc.width,pc.height);if(modoV==='f'&&flussoAttivo())frecce();linee();fiocchi();if(sel!=null)info()}
 // gesti: un dito sposta, due dita ingrandiscono, un tocco senza movimento sceglie il punto
 const dita=new Map();let tocco=null,pizzico=false;
 mw.addEventListener('pointerdown',e=>{mw.setPointerCapture(e.pointerId);dita.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -57,7 +61,7 @@ mw.addEventListener('pointermove',e=>{const p=dita.get(e.pointerId);if(!p)return
  const [a,b]=[...dita.values()],d0=Math.hypot(a.x-b.x,a.y-b.y),m0=[(a.x+b.x)/2,(a.y+b.y)/2];p.x=e.clientX;p.y=e.clientY;
  const d1=Math.hypot(a.x-b.x,a.y-b.y),m1=[(a.x+b.x)/2,(a.y+b.y)/2];tx+=m1[0]-m0[0];ty+=m1[1]-m0[1];if(d0>0)zoomA(d1/d0,m1[0]-r.left,m1[1]-r.top)});
 function fine(e){if(!dita.has(e.pointerId))return;dita.delete(e.pointerId);if(dita.size)return;mw.classList.remove('tira');
- if(tocco&&!pizzico&&Math.hypot(e.clientX-tocco.x,e.clientY-tocco.y)<8&&Date.now()-tocco.t<500)tap(e);tocco=null;aggiornaFlusso()}
+ if(tocco&&!pizzico&&Math.hypot(e.clientX-tocco.x,e.clientY-tocco.y)<8&&Date.now()-tocco.t<500)tap(e);tocco=null;if(RD.vis&&strato!==17)rdDisegna();aggiornaFlusso()}
 mw.addEventListener('pointerup',fine);mw.addEventListener('pointercancel',fine);
 mw.addEventListener('wheel',e=>{e.preventDefault();const r=mw.getBoundingClientRect();zoomA(Math.exp(-e.deltaY*0.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 mw.addEventListener('dblclick',e=>{const r=mw.getBoundingClientRect();zoomA(2,e.clientX-r.left,e.clientY-r.top)});
@@ -280,26 +284,53 @@ function fiocchi(){const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(fkc.width
   fkx.globalAlpha=forte?1:0.78;traccia(L);fkx.strokeStyle='rgba(28,45,110,.9)';fkx.lineWidth=(forte?2.9:2.2)*r;fkx.stroke();
   traccia(L);fkx.strokeStyle='#fff';fkx.lineWidth=(forte?1.3:1.0)*r;fkx.stroke()}
  fkx.globalAlpha=1}
-// ---- flusso del vento: particelle che seguono il vento sul rilievo
-let part=[],anim=null,fuoriVista=false;
+// ---- vento: scie che seguono il flusso (di base) oppure frecce ferme, a scelta. La scelta resta sul dispositivo.
+// L'inchiostro si decide sul colore vero che c'e' sotto (carta + strato + radar): scuro sul chiaro, chiaro sullo scuro.
+let part=[],anim=null,fuoriVista=false,modoV='s';try{if(localStorage.getItem('pogoda_vento')==='f')modoV='f'}catch(e){}
+const SCURO='#0f1a33',CHIARO='#ffffff',FONDO={};let LUM=null;
+function fondo(){if(FONDO[scalaK])return FONDO[scalaK];const img=st.querySelector('img[data-k="'+scalaK+'"]');if(!img)return null;
+ if(!img.complete||!img.naturalWidth){if(!img._l){img._l=1;img.addEventListener('load',()=>{if(flussoAttivo())aggiornaFlusso()},{once:true})}return null}
+ const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').drawImage(img,0,0,N,N);return FONDO[scalaK]=c}
+const lumC=document.createElement('canvas');
+function luce(){try{lumC.width=lumC.height=N;const x=lumC.getContext('2d',{willReadFrequently:true}),f=fondo();x.fillStyle='#d8dccf';x.fillRect(0,0,N,N);if(f)x.drawImage(f,0,0);
+  x.drawImage(cv,0,0,N,N);if(rdc.style.display!=='none'&&rdc.width>10)x.drawImage(rdc,0,0,N,N);
+  const d=x.getImageData(0,0,N,N).data;LUM=new Uint8Array(N*N);for(let k=0;k<N*N;k++)LUM[k]=.3*d[4*k]+.59*d[4*k+1]+.11*d[4*k+2]>112?1:0}catch(e){LUM=null}}
 function flussoAttivo(){return !analisi()&&!fuoriVista&&(acceso(5)||acceso(7))}
-function aggiornaFlusso(){const on=flussoAttivo();
- if(!on){if(anim){cancelAnimationFrame(anim);anim=null}px.clearRect(0,0,pc.width,pc.height);return}
+function aggiornaFlusso(){const on=flussoAttivo(),f=modoV==='f';
+ if((!on||f)&&anim){cancelAnimationFrame(anim);anim=null}
+ if(!on){px.clearRect(0,0,pc.width,pc.height);return}
  const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(pc.width!==w||pc.height!==h){pc.width=w;pc.height=h;part=[]}
+ luce();if(f){frecce();return}
  if(!part.length){const n=Math.round(Math.min(1400,w*h/(r*r)/90));for(let i=0;i<n;i++)part.push(nuova(w,h,true))}
  if(!anim)anim=requestAnimationFrame(passo)}
 function nuova(w,h,a){return{x:Math.random()*w,y:Math.random()*h,e:a?Math.floor(Math.random()*90):0}}
 function passo(){const r=window.devicePixelRatio||1,w=pc.width,h=pc.height,W=vento(ora);
- px.globalCompositeOperation='destination-in';px.fillStyle='rgba(0,0,0,0.92)';px.fillRect(0,0,w,h);px.globalCompositeOperation='source-over';
- px.lineWidth=1.25*r;px.strokeStyle=strato==5||strato==7?'rgba(255,255,255,.88)':'rgba(25,30,45,.75)';px.beginPath();
+ px.globalCompositeOperation='destination-in';px.fillStyle='rgba(0,0,0,0.93)';px.fillRect(0,0,w,h);px.globalCompositeOperation='source-over';
+ const chiare=[];px.lineCap='round';px.beginPath();
  const k_=0.03*S*r/370*Math.sqrt(z),q_=S*z*r;
  for(const p of part){const fx=(p.x-tx*r)/q_,fy=(p.y-ty*r)/q_;if(fx<0||fy<0||fx>=1||fy>=1){Object.assign(p,nuova(w,h,false));continue}
   const k=Math.floor(fy*N)*N+Math.floor(fx*N);
   const dx=W.u[k]*k_,dy=-W.v[k]*k_,x2=p.x+dx,y2=p.y+dy;
-  if(Math.abs(dx)+Math.abs(dy)>0.02){px.moveTo(p.x,p.y);px.lineTo(x2,y2)}
+  if(Math.abs(dx)+Math.abs(dy)>0.02){if(!LUM||LUM[k]){px.moveTo(p.x,p.y);px.lineTo(x2,y2)}else chiare.push(p.x,p.y,x2,y2)}
   p.x=x2;p.y=y2;p.e++;
   if(p.e>90||p.x<0||p.y<0||p.x>w||p.y>h||W.s[k]<0.7)Object.assign(p,nuova(w,h,false))}
- px.stroke();anim=requestAnimationFrame(passo)}
+ px.lineWidth=1.35*r;px.globalAlpha=.74;px.strokeStyle=SCURO;px.stroke();
+ if(chiare.length){px.beginPath();for(let i=0;i<chiare.length;i+=4){px.moveTo(chiare[i],chiare[i+1]);px.lineTo(chiare[i+2],chiare[i+3])}px.lineWidth=1.6*r;px.globalAlpha=.95;px.strokeStyle=CHIARO;px.stroke()}
+ px.globalAlpha=1;anim=requestAnimationFrame(passo)}
+// frecce: una ogni 46 pixel circa, ferme sulla carta; piu' lunghe e spesse dove il vento e' piu' forte, un punto dove e' calmo. Lasciano liberi i nomi.
+function frecce(){const r=window.devicePixelRatio||1,W=vento(ora),q=S*z,n=Math.max(4,Math.round(q/(largo.matches?54:46))),nn=nomi();
+ px.setTransform(1,0,0,1,0,0);px.clearRect(0,0,pc.width,pc.height);if(!LUM)luce();const G=[[],[]];
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const fx=(i+.5)/n,fy=(j+.5)/n,X=tx+fx*q,Y=ty+fy*q;if(X<-20||Y<-20||X>VW+20||Y>VH+20)continue;
+  if(Math.hypot(X-tx-q/2,Y-ty-q/2)<18||nn.some(c=>X-tx>c[0]-5&&X-tx<c[2]+5&&Y-ty>c[1]-3&&Y-ty<c[3]+3))continue;
+  const k=Math.floor(fy*N)*N+Math.floor(fx*N);G[!LUM||LUM[k]?0:1].push([X,Y,W.u[k],W.v[k],W.s[k]])}
+ px.lineCap='round';px.lineJoin='round';
+ G.forEach((L,g)=>{for(const fase of [0,1]){px.strokeStyle=px.fillStyle=fase?(g?CHIARO:SCURO):(g?'rgba(15,26,51,.55)':'rgba(255,255,255,.75)');
+  for(const [X,Y,u,v,s] of L){if(s<2){px.beginPath();px.arc(X*r,Y*r,(fase?1.7:2.9)*r,0,7);px.fill();continue}
+   const l=Math.min(38,16+s*.42),sp=1.5+Math.min(1.6,s/40),t=5.6+Math.min(4,s/18);
+   px.save();px.translate(X*r,Y*r);px.rotate(Math.atan2(-v,u));px.scale(r,r);
+   px.beginPath();px.moveTo(-l/2,0);px.lineTo(l/2-t*.7,0);px.lineWidth=fase?sp:sp+2.4;px.stroke();
+   px.beginPath();px.moveTo(l/2,0);px.lineTo(l/2-t*1.5,-t*.68);px.lineTo(l/2-t*1.1,0);px.lineTo(l/2-t*1.5,t*.68);px.closePath();px.fill();if(!fase){px.lineWidth=2.2;px.stroke()}
+   px.restore()}}})}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&anim){cancelAnimationFrame(anim);anim=null}else if(!document.hidden)aggiornaFlusso()});
 // ---- scala grafica e giorni sotto il cursore del tempo
 function scalaGrafica(){const ppk=S*z/(+scalaK),pas=[0.1,0.2,0.5,1,2,5,10,20,25,50,100,200,500];let km=pas[0];for(const v of pas)if(v*ppk<=110)km=v;
@@ -334,32 +365,40 @@ function legenda(i,T){
  if(i==9)return scalaHtml(SU,30,100,['30','50','70','85','100'],'%');if(i==10)return scalaHtml(SV,0.1,10,['0,1','1','3','10'],'km');
  if(i==12)return scalaHtml(SS,0,600,['0','100','300','600'],'W/m²');if(i==13)return scalaHtml(SP,985,1040,['985','1000','1013','1025','1040'],'hPa');
  if(i==14)return scalaHtml(SC,50,2500,['50','300','1000','2500'],'J/kg');return ''}
+// vento: scie o frecce, un solo tocco
+function modi(T){return '<div class="modo" role="group"><span>'+T.vento_come+'</span>'+[['s',T.fo_scie],['f',T.fo_frecce]].map(m=>'<button type="button" data-w="'+m[0]+'" aria-pressed="'+(modoV===m[0])+'">'+m[1]+'</button>').join('')+'</div>'}
+// un valore acceso che su questa carta o a quest'ora non c'e' si dice, non si lascia la mappa muta
+function mancanti(T){const m=ATT.filter(i=>i!==17&&!presente(i));return m.length?'<div class="rdw">'+m.map(i=>T.corti[i]||T.strati[i]).join(', ')+': '+T.nonqui+'</div>':''}
 function testi(){const T=TXT[lang];risolvi();const a=visti();
  const nome=i=>T.corti[i]||T.strati[i],col=i=>' style="--t:'+(TINTA[i]||'#5a3d1e')+'"',V=VOCI.filter(i=>i!==17||MM.rd);
  const sc=Q('piul')?Q('piul').scrollTop:0;
- Q('piu').innerHTML='<button type="button" id="piub" aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>'+(altri?'':V.filter(acceso).map(i=>'<button type="button" class="att" data-s="'+i+'"'+col(i)+' aria-label="'+nome(i)+' ×">'+nome(i)+' <b>×</b></button>').join(''))+
-  '<div id="piul"'+(altri?'':' hidden')+'><p>'+T.scegli+'</p>'+V.map(i=>'<button type="button" class="voce" data-s="'+i+'" aria-pressed="'+acceso(i)+'"'+(presente(i)?'':' disabled')+col(i)+'><i aria-hidden="true">'+ICO[i]+'</i><span>'+nome(i)+'</span><u aria-hidden="true">'+(acceso(i)?'✓':'')+'</u></button>').join('')+'<button type="button" id="soloB">'+T.base+'</button></div>';
+ Q('piu').innerHTML='<button type="button" id="piub" aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>'+(altri?'':V.filter(acceso).map(i=>'<button type="button" class="att" data-s="'+i+'"'+col(i)+' aria-label="'+nome(i)+' ×">'+nome(i)+(i==17?'<span id="rdk">'+rdSegno()+'</span>':'')+' <b>×</b></button>').join(''))+
+  '<div id="piul"'+(altri?'':' hidden')+'><p>'+T.scegli+'</p>'+V.map(i=>'<button type="button" class="voce" data-s="'+i+'" aria-pressed="'+acceso(i)+'"'+(presente(i)?'':' disabled')+col(i)+'><i aria-hidden="true">'+ICO[i]+'</i><span>'+nome(i)+(presente(i)||i==17?'':'<small>'+T.davicino+'</small>')+'</span><u aria-hidden="true">'+(acceso(i)?'✓':'')+'</u></button>'+(i==5&&(acceso(5)||acceso(7))?modi(T):'')).join('')+'<button type="button" id="soloB">'+T.base+'</button></div>';
  if(altri)Q('piul').scrollTop=sc;
  document.querySelectorAll('#mw .casa-t').forEach(e=>{e.textContent=MM.casa[lang]+' '+MM.quota+' m'});
  let lg=T.leg[strato];if(strato==16)lg+=T.mantoF;if(strato==16&&MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.';
- const ven=AT&&(a.includes(5)||a.includes(7)||a.includes(8));let st='';if(ven){const fr=Math.sqrt(froude(ora));st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
+ const rr=radarOra(),soffia=a.includes(5)||a.includes(7),ven=AT&&(soffia||a.includes(8));let st='';if(ven){const fr=Math.sqrt(froude(ora));st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
  // che cosa si sta guardando: il colore e, accanto, gli altri valori accesi con la loro forma
- const forma=i=>i==13?T.fo_linee:VELI.includes(i)?T.fo_velo:i==5?T.fo_scie:T.fo_numeri;
+ const forma=i=>i==13?T.fo_linee:VELI.includes(i)?T.fo_velo:i==5?(modoV==='f'?T.fo_frecce:T.fo_scie):T.fo_numeri;
  const altriV=a.filter(i=>i!==strato).map(i=>'<span style="--t:'+(TINTA[i]||'#5a3d1e')+'">'+T.strati[i]+' <em>'+forma(i)+'</em></span>').join('');
- Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+(strato==17?' <em class="mis">'+T.misurato+'</em>':strato?' <em>'+T.previsto+'</em>':'')+'</div>'+legenda(strato,T)+(altriV?'<div class="anche">'+altriV+'</div>':'')+
-  (acceso(17)&&strato!=17?'<div class="rdw">'+T.rd_adesso+' <button type="button" id="torna">'+T.torna+'</button></div>':'')+
+ Q('leg').innerHTML='<div class="lt">'+T.strati[strato]+(strato==17?' <em class="mis">'+T.misurato+'</em>':strato?' <em>'+T.previsto+'</em>':'')+'</div>'+legenda(strato,T)+
+  (rr&&strato!==17?'<div class="lt due">'+T.strati[17]+' <em class="mis">'+T.misurato+'</em></div>'+rdHtml(T):'')+(altriV?'<div class="anche">'+altriV+'</div>':'')+
+  (soffia?modi(T):'')+mancanti(T)+
+  (acceso(17)&&!rr?'<div class="rdw">'+T.rd_adesso+' <button type="button" id="torna">'+T.torna+'</button></div>':'')+
   '<p>'+lg+st+'</p><p class="src">'+T.modello+': '+modelloOra()+(ven?' · '+T.lens:'')+'</p>';
  const vb=document.querySelectorAll('#vsw button');if(vb.length){vb[0].textContent=T.vm;vb[1].textContent=T.va}
  giorni();tempo();info()}
 document.addEventListener('click',e=>{
+ {const w=e.target.closest('[data-w]');if(w){modoV=w.dataset.w;try{localStorage.setItem('pogoda_vento',modoV)}catch(x){}part=[];testi();aggiornaFlusso();return}}
  if(e.target.closest('#piub')){altri=!altri;testi();return}
  if(e.target.closest('#torna')){vaiOra(adessoH());return}
  const m=e.target.closest('[data-mostra]');if(m){const i=+m.dataset.mostra;ATT=ATT.filter(x=>x!==i&&x!==17).concat(i);vista('m');testi();disegna();return}
  if(e.target.closest('#soloB')){ATT=[5,17];altri=false;vaiOra(adessoH());testi();return}
  const b=e.target.closest('#piu .att,#piul .voce');if(!b){if(altri&&!e.target.closest('#piu')){altri=false;testi()}return}
- const i=+b.dataset.s;ATT=acceso(i)?ATT.filter(x=>x!==i):ATT.concat(i);
- if(i==17&&acceso(17)&&ora!==adessoH())ora=adessoH();Q('cur').value=ora;testi();disegna()});
-function vaiOra(h){const s0=strato,m0=modelloOra();ora=h;Q('cur').value=h;disegna();if(strato!==s0||m0!==modelloOra()||strato==5||strato==7||strato==8)testi()}
+ // radar (misurato) e precipitazione prevista dicono la stessa cosa con gli stessi colori: uno esclude l'altro
+ const i=+b.dataset.s;ATT=acceso(i)?ATT.filter(x=>x!==i):ATT.filter(x=>!(i==2&&x==17||i==17&&x==2)).concat(i);
+ if(i==17&&acceso(17)){segue=true;ora=adessoH();rdSubito()}Q('cur').value=ora;testi();disegna()});
+function vaiOra(h){segue=h===adessoH();const s0=strato,m0=modelloOra();ora=h;Q('cur').value=h;disegna();if(strato!==s0||m0!==modelloOra()||strato==5||strato==7||strato==8)testi()}
 Q('scale').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;carica(b.dataset.k);centra();part=[];testi();disegna();applica();mosso()});
 Q('cur').addEventListener('input',e=>vaiOra(+e.target.value));
 function avanti(d){vaiOra(Math.max(0,Math.min(H-1,ora+d)))}
@@ -396,35 +435,68 @@ document.addEventListener('click',e=>{const b=e.target.closest('.grande');if(!b)
 window.addEventListener('resize',()=>{if(largo.matches&&cas.offsetWidth>innerWidth-280)lat(innerWidth-280)});
 window.addEventListener('resize',rifai);largo.addEventListener('change',()=>{fuoriVista=false;rifai()});
 
-// ---- radar IMGW: immagini gia' riproiettate sulla carta (1200 e 500 km), ogni 10 minuti, ultime 2 ore
+// ---- radar IMGW: immagini gia' riproiettate sulla carta (1200 e 500 km), ogni 10 minuti, ultime 2 ore.
+// All'apertura si scarica solo l'ultima immagine; le altre undici arrivano (in un pacco solo) quando si preme play o si muove il cursore del radar.
+// Ogni richiesta ha un tempo massimo, una seconda strada (la copia dentro il sito) e si ritenta da sola: un'immagine persa non lascia la mappa muta.
 const SR=[[5,[150,205,255]],[12,[105,170,250]],[20,[60,125,240]],[27,[25,80,215]],[33,[20,60,185]],[38,[30,165,130]],[43,[150,205,60]],[48,[250,215,40]],[53,[245,135,30]],[58,[225,45,45]],[65,[205,40,165]]];
-const RD={ls:{},idx:null,b:-1,i:0,t:null,h:0,fetch:false,err:false,vis:false};
+const RD={f:{},p:{},idx:null,u:'',b:-1,i:0,t:null,h:0,corso:null,tutte:{},err:0,pross:0,vis:false},RDU=MM.rd?[MM.rd.u,'../radar/']:[];
 const rdc=Q('rd');
 function rdLato(){return +scalaK>600?1200:500}
 function rdMin(){return RD.idx?(Date.now()-Date.parse(RD.idx.t[RD.idx.t.length-1]))/60000:0}
-function rdEtichetta(T){if(!RD.idx)return T.rd_carica;const n=RD.idx.t.length,d=new Date(RD.idx.t[RD.i]),m=Math.round((Date.now()-d.getTime())/60000);
+function rdImg(L,i){return RD.idx?RD.f[L+'_'+RD.idx.sigle[i]]:null}
+function rdChiedi(url,tipo,ms){const a=new AbortController(),t=setTimeout(()=>a.abort(),ms);return fetch(url,{signal:a.signal}).then(r=>{if(!r.ok)throw new Error(r.status);return r[tipo]()}).finally(()=>clearTimeout(t))}
+function rdImmagine(b){return new Promise((si,no)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{si(im);setTimeout(()=>URL.revokeObjectURL(u),0)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('immagine'))};im.src=u})}
+function rdPrendi(L,sigla,u){const k=L+'_'+sigla;if(RD.f[k])return Promise.resolve();const c=(u||RD.u)+k;return RD.p[c]||(RD.p[c]=rdChiedi((u||RD.u)+MM.rd.s+'_'+k+'.png','blob',9000).then(rdImmagine).then(im=>{RD.f[k]=im}).finally(()=>{delete RD.p[c]}))}
+function rdEtichetta(T){if(!RD.idx)return RD.err?T.rd_no:T.rd_carica;const d=new Date(RD.idx.t[RD.i]),m=Math.round((Date.now()-d.getTime())/60000);
+ if(!rdImg(rdLato(),RD.i))return RD.err?T.rd_no:T.rd_carica;
  let o;try{o=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}).format(d)}catch(e){o=d.toISOString().slice(11,16)}
  return o+' · '+Math.max(0,m)+' '+T.rd_fa}
+function rdRotto(){return RD.err>0&&!rdImg(rdLato(),RD.i)}
 function rdHtml(T){const n=RD.idx?RD.idx.t.length:1;
- let h='<div class="rdc"><button type="button" id="rdp" aria-label="play">'+(RD.t?'❚❚':'▶')+'</button><input type="range" id="rds" min="0" max="'+(n-1)+'" value="'+RD.i+'" aria-label="radar"><span id="rdt">'+(RD.err?T.rd_no:rdEtichetta(T))+'</span></div>';
+ let h='<div class="rdc"><button type="button" id="rdp" aria-label="play">'+(RD.t?'❚❚':'▶')+'</button><input type="range" id="rds" min="0" max="'+(n-1)+'" value="'+RD.i+'" aria-label="radar"><span id="rdt">'+rdEtichetta(T)+'</span><button type="button" id="rdr"'+(rdRotto()?'':' hidden')+'>'+T.riprova+'</button></div>';
  if(RD.idx&&rdMin()>25)h+='<div class="rdw">'+T.rd_vecchio.replace('{m}',Math.round(rdMin()))+'</div>';
  return h+scalaHtml(SR,5,65,['5','20','35','50','65'],'dBZ')+'<div class="rda">'+T.rd_attr+'</div>'}
-function rdAgg(){const T=TXT[lang],t=Q('rdt'),s=Q('rds');if(t)t.textContent=RD.err?T.rd_no:rdEtichetta(T);if(s){s.max=RD.idx?RD.idx.t.length-1:0;s.value=RD.i}}
-function rdDisegna(){const a=RD.ls[rdLato()];if(!a)return;const im=a[RD.i],x=rdc.getContext('2d');
- if(rdc.width!==1000){rdc.width=rdc.height=1000}x.clearRect(0,0,1000,1000);if(!im||!im.naturalWidth)return;
- const w=im.naturalWidth,f=rdLato()===1200?1:Math.min(1,+scalaK/500),o=(1-f)/2*w;x.imageSmoothingEnabled=true;x.globalAlpha=.93;x.drawImage(im,o,o,w*f,w*f,0,0,1000,1000)}
+// accanto al nome acceso sulla mappa: … mentre arriva, ⚠ se non si riesce a leggerlo
+function rdSegno(){return !radarOra()||rdImg(rdLato(),RD.i)?'':RD.err?' ⚠':' …'}
+function rdAgg(){const T=TXT[lang],k=Q('rdk'),t=Q('rdt'),s=Q('rds'),b=Q('rdr');if(k)k.textContent=rdSegno();if(t)t.textContent=rdEtichetta(T);if(b)b.hidden=!rdRotto();if(s){s.max=RD.idx?RD.idx.t.length-1:0;s.value=RD.i}}
+// se l'immagine di questa carta non e' ancora arrivata si usa, ritagliata o rimpicciolita, quella dell'altra: stesso centro, un po' meno fine
+const rdo=document.createElement('canvas');
+function rdDisegna(){const L=rdLato(),x=rdc.getContext('2d');let im=rdImg(L,RD.i),lato=L;if(!im){lato=L===1200?500:1200;im=rdImg(lato,RD.i)}
+ if(rdc.width!==1000)rdc.width=rdc.height=1000;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,1000,1000);if(!im)return;
+ const w=im.naturalWidth,km=+scalaK,f=km/lato,posa=c=>{c.imageSmoothingEnabled=true;const d=1000/f;c.drawImage(im,0,0,w,w,500-d/2,500-d/2,d,d)};
+ if(strato!==17){ // sopra un altro colore: un bordo scuro stacca gli echi dal fondo
+  if(rdo.width!==1000)rdo.width=rdo.height=1000;const o=rdo.getContext('2d');o.globalCompositeOperation='source-over';o.clearRect(0,0,1000,1000);posa(o);o.globalCompositeOperation='source-in';o.fillStyle='#101a3a';o.fillRect(0,0,1000,1000);
+  const e=1.3*1000/(S*z);x.globalAlpha=.6;for(let a=0;a<8;a++)x.drawImage(rdo,e*Math.cos(a*Math.PI/4),e*Math.sin(a*Math.PI/4));
+  x.globalAlpha=1;x.globalCompositeOperation='destination-out';x.drawImage(rdo,0,0);x.drawImage(rdo,0,0);x.globalCompositeOperation='source-over'}
+ x.globalAlpha=.93;posa(x);x.globalAlpha=1;if(flussoAttivo())luce()}
 function rdFermo(){if(RD.t){clearInterval(RD.t);RD.t=null}const b=Q('rdp');if(b)b.textContent='▶'}
-function rdVia(){rdFermo();RD.h=0;RD.t=setInterval(()=>{const n=RD.idx.t.length;if(RD.i>=n-1&&RD.h<3){RD.h++;return}RD.h=0;RD.i=(RD.i+1)%n;rdDisegna();rdAgg()},550);const b=Q('rdp');if(b)b.textContent='❚❚'}
-function rdFrames(fine){const L=rdLato();if(RD.ls[L]){fine();return}const a=RD.idx.sigle.map(s=>{const im=new Image();im.src=MM.rd.u+MM.rd.s+'_'+L+'_'+s+'.png';return im});RD.ls[L]=a;let n=0;
- a.forEach(im=>{im.onload=im.onerror=()=>{if(++n===a.length)fine()}})}
-function rdCarica(fine){if(RD.fetch)return;const b=Math.floor(Date.now()/300000);if(RD.idx&&RD.b===b){rdFrames(fine);return}RD.fetch=true;
- fetch(MM.rd.u+'index.json?b='+b).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const nuovo=!RD.idx||j.sigle[j.sigle.length-1]!==RD.idx.sigle[RD.idx.sigle.length-1];RD.fetch=false;RD.err=false;RD.b=b;if(nuovo){RD.idx=j;RD.ls={};RD.i=j.sigle.length-1}rdFrames(fine)})
-  .catch(()=>{RD.fetch=false;RD.err=true;rdAgg()})}
-function rdMostra(){if(!MM.rd)return;rdc.style.display='';RD.vis=true;
- rdCarica(()=>{if(strato!==17)return;rdDisegna();testi();disegnaNumeri();if(!RD.visto){RD.visto=true;RD.i=RD.idx.t.length-1;rdDisegna();rdAgg()}})}
+// tutte le ore del radar per la carta in uso: un pacco solo se c'e', altrimenti una per volta, poche insieme
+function rdTutte(){const L=rdLato(),x=RD.idx;if(!x)return Promise.resolve();const ult=x.sigle[x.sigle.length-1],ch=L+'_'+ult;if(RD.tutte[ch])return RD.tutte[ch];
+ const manc=()=>x.sigle.map((s,i)=>i).filter(i=>!RD.f[L+'_'+x.sigle[i]]).reverse();if(!manc().length)return Promise.resolve();
+ const pesi=x.pacchi&&x.pacchi[MM.rd.s+'_'+L];
+ const pacco=pesi?rdChiedi(RD.u+MM.rd.s+'_'+L+'_'+ult+'.bin','arrayBuffer',25000).then(b=>{let o=0;return Promise.all(pesi.map((n,i)=>{const p=new Blob([b.slice(o,o+n)],{type:'image/png'});o+=n;return rdImmagine(p).then(im=>{RD.f[L+'_'+x.sigle[i]]=im})}))}):Promise.reject(new Error('senza pacco'));
+ const p=pacco.catch(()=>{const l=manc(),uno=()=>{if(RD.idx!==x||!l.length)return;const i=l.shift();return rdPrendi(L,x.sigle[i]).catch(()=>{}).then(uno)};return Promise.all([uno(),uno(),uno()])}).then(()=>{delete RD.tutte[ch];rdDisegna();rdAgg()});
+ return RD.tutte[ch]=p}
+function rdVia(){rdFermo();RD.h=0;rdTutte();RD.t=setInterval(()=>{const n=RD.idx.t.length,L=rdLato();if(RD.i>=n-1&&RD.h<3){RD.h++;return}RD.h=0;for(let k=1;k<=n;k++){const j=(RD.i+k)%n;if(rdImg(L,j)){RD.i=j;break}}rdDisegna();rdAgg()},550);const b=Q('rdp');if(b)b.textContent='❚❚'}
+// indice e ultima immagine: prima il ramo del radar, poi la copia nel sito. Se vanno male tutte e due si riprova dopo 5, 15, 30, 60 secondi.
+function rdLeggi(u){return rdChiedi(u+'index.json?b='+Math.floor(Date.now()/300000),'json',8000).then(j=>{if(!j.sigle||!j.sigle.length)throw new Error('vuoto');
+  const v=RD.idx,n=j.sigle.length-1;if(v&&j.sigle[n]<v.sigle[v.sigle.length-1])throw new Error('piu vecchio');
+  let q=v&&RD.i<v.sigle.length-1?j.sigle.indexOf(v.sigle[RD.i]):n;if(q<0)q=n;
+  // l'elenco nuovo entra in uso solo quando la sua immagine e' arrivata: intanto resta quella di prima
+  return rdPrendi(rdLato(),j.sigle[q],u).then(()=>{RD.idx=j;RD.u=u;RD.i=q;for(const k in RD.f)if(!j.sigle.includes(k.split('_')[1]))delete RD.f[k]})})}
+function rdAggiorna(){if(RD.corso)return RD.corso;const b=Math.floor(Date.now()/300000);
+ return RD.corso=rdLeggi(RDU[0]).catch(()=>rdLeggi(RDU[1])).then(()=>{RD.err=0;RD.b=b},()=>{RD.err++;RD.pross=Date.now()+[5,15,30,60][Math.min(3,RD.err-1)]*1000})
+  .then(()=>{RD.corso=null;if(!RD.vis)return;rdDisegna();testi();disegnaNumeri();if(RD.t)rdTutte();if(RD.err)setTimeout(rdControlla,Math.max(500,RD.pross-Date.now()+50));else rdControlla()})}
+function rdSubito(){RD.pross=0}
+// mette in ordine cio' che manca: chiamata a ogni disegno, ogni 30 secondi, al ritorno sulla pagina e quando torna la rete
+function rdControlla(){if(document.hidden||!radarOra())return;const L=rdLato(),b=Math.floor(Date.now()/300000);
+ if((!RD.idx||RD.b!==b||RD.err)&&Date.now()>=RD.pross){rdAggiorna();return}
+ if(RD.idx&&!rdImg(L,RD.i)&&!RD.corso){rdPrendi(L,RD.idx.sigle[RD.i]).then(()=>{if(RD.vis){rdDisegna();rdAgg()}},()=>{RD.err++;RD.pross=Date.now()+4000;rdAgg();setTimeout(rdControlla,4100)});return}
+ rdAgg()}
+function rdMostra(){if(!MM.rd)return;rdc.style.display='';RD.vis=true;rdDisegna();rdControlla()}
 function disegnaNumeri(){linee()}
-function rdNascondi(){if(!RD.vis)return;RD.vis=false;RD.visto=false;rdc.style.display='none';rdFermo()}
-const disegna0=disegna;disegna=function(){disegna0();if(strato==17)rdMostra();else rdNascondi()};
+function rdNascondi(){if(!RD.vis)return;RD.vis=false;rdc.style.display='none';rdFermo();if(flussoAttivo())luce()}
+const disegna0=disegna;disegna=function(){disegna0();if(radarOra())rdMostra();else rdNascondi()};
 
 // ---- sintesi sulla carta: neve attesa nelle prossime 24 h (somma oraria del modello, lisciata), "fino a" = 95o percentile, e alla casa (centro)
 const CMH={};let sintGen=0;
@@ -442,9 +514,11 @@ function sintesi(){const el=Q('sint'),g=++sintGen;if(!neveOn()){el.style.display
  setTimeout(passo,40)}
 const lingua0=lingua;lingua=function(l){lingua0(l);if(neveOn())sintesi()};
 const disegna1=disegna;disegna=function(){disegna1();sintesi()};
-setInterval(()=>{if(acceso(17)&&strato!==17)return;if(strato==17&&ora!==adessoH()){vaiOra(adessoH());return}if(strato==17&&document.visibilityState==='visible'){const b=Math.floor(Date.now()/300000);if(b!==RD.b){RD.visto=true;rdCarica(()=>{rdDisegna();rdAgg()})}else rdAgg()}},60000);
-document.addEventListener('click',e=>{if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});
-document.addEventListener('input',e=>{if(e.target.id==='rds'){rdFermo();RD.i=+e.target.value;rdDisegna();rdAgg()}});
+// l'ora che scocca, il telefono che si riapre, la rete che torna: "adesso" resta adesso e il radar si rimette in pari
+function risveglio(){if(document.hidden)return;if(segue&&ora!==adessoH())vaiOra(adessoH());else rdControlla()}
+setInterval(risveglio,30000);document.addEventListener('visibilitychange',risveglio);addEventListener('pageshow',risveglio);addEventListener('online',()=>{rdSubito();risveglio()});
+document.addEventListener('click',e=>{if(e.target.closest('#rdr')){rdSubito();rdControlla();return}if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});
+document.addEventListener('input',e=>{if(e.target.id==='rds'){rdFermo();RD.i=+e.target.value;rdDisegna();rdAgg();rdTutte()}});
 carica(MM.k[0]);testi();posa();misura();centra();lingua(lang);disegna();applica();mosso();posa();rifai();
 if(location.hash==='#analisi')setTimeout(()=>vista('a',true),50);
 

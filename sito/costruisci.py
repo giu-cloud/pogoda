@@ -61,6 +61,25 @@ def main():
         import subprocess, sys
         grezzo = "https://raw.githubusercontent.com/giu-cloud/pogoda/"
         subprocess.run([sys.executable, pf, os.path.join(SITO, "phoenician"), grezzo + "phoenician-base/", grezzo + "phoenician/"], check=False)
+    # copia dell'ultimo radar dentro il sito: le pagine la usano solo se il ramo "radar" non risponde
+    try:
+        import urllib.request
+        radice = "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/"
+        prendi = lambda n: urllib.request.urlopen(urllib.request.Request(radice + n, headers={"User-Agent": "pogoda"}), timeout=30).read()
+        ind = json.loads(prendi("index.json"))
+        file = {f"{k}_{lato}_{s}.png": None for k in "ab" for lato in (1200, 500) for s in ind["sigle"][-3:]}
+        for n in file:
+            file[n] = prendi(n)
+        rd = os.path.join(SITO, "radar")
+        os.makedirs(rd)
+        for n, d in file.items():
+            open(os.path.join(rd, n), "wb").write(d)
+        ind = {**ind, "t": ind["t"][-3:], "sigle": ind["sigle"][-3:]}
+        ind.pop("pacchi", None)
+        json.dump(ind, open(os.path.join(rd, "index.json"), "w"), separators=(",", ":"))
+        print("copia del radar:", ind["t"][-1])
+    except Exception as e:
+        print("copia del radar non riuscita:", type(e).__name__, e)
     for cartella, suf, nome, colore in CASE:
         usc = os.path.join(RADICE, "previsione", "uscita" + suf)
         pag = os.path.join(usc, "pagina.html")

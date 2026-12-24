@@ -6,6 +6,30 @@ from playwright.sync_api import sync_playwright
 BASE = "https://giu-cloud.github.io/pogoda/"
 USCITA = sys.argv[1]
 os.makedirs(USCITA, exist_ok=True)
+def valori(pg, nome, vista):
+    """Accende e spegne i valori come farebbe un dito: per ognuno quanti pixel colora la mappa e quanti ne ha il radar; poi le frecce."""
+    pieni = """(id)=>{const c=document.getElementById(id);if(getComputedStyle(c).display==='none')return -1;try{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>20)n++;return n}catch(e){return 'illeggibile'}}"""
+    def tocca(*ii):
+        pg.click("#piub")
+        for i in ii:
+            pg.click(f'#piul .voce[data-s="{i}"]')
+        pg.click("#piub")
+        pg.wait_for_timeout(700)
+    def stato():
+        return f"colore {pg.evaluate(pieni, 'ov')} radar {pg.evaluate(pieni, 'rd')} [{pg.evaluate("document.querySelector('#leg .lt').innerText.replace(/\\s+/g,' ')")}]"
+    print(nome, vista, "apertura:", stato(), flush=True)
+    tocca(17); print("   radar spento:", stato(), flush=True)
+    tocca(17); print("   radar riacceso:", stato(), flush=True)
+    for i in (6, 16, 11, 7):
+        tocca(i); print(f"   valore {i}:", stato(), flush=True)
+        if i == 6: pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}_temp.png"))
+        tocca(i)
+    pg.click("#rdp"); pg.wait_for_timeout(2500); print("   animazione radar:", pg.evaluate("document.getElementById('rdt').innerText"), flush=True); pg.click("#rdp")
+    pg.click("#piub"); pg.click('#piul [data-w="f"]'); pg.click("#piub"); pg.wait_for_timeout(400)
+    pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}_frecce.png"))
+    pg.click("#piub"); pg.click('#piul [data-w="s"]'); pg.click("#piub"); pg.click("#piub"); pg.click("#soloB")
+
+
 def phoenician(b, url):
     """Phoenician Forecast: telefono in verticale e in orizzontale, tablet; valori letti e tessere caricate."""
     for vista, w, h, mob in (("vert", 390, 844, True), ("oriz", 844, 390, True), ("tab", 1180, 820, False)):
@@ -52,6 +76,8 @@ with sync_playwright() as p:
                 dati = pg.evaluate("({scale: document.querySelectorAll('#scale button').length, corpo: document.body.innerText.length, accesi: [...document.querySelectorAll('#piu .att')].map(x=>x.innerText.trim()).join('+'), strato: (document.querySelector('.leg .lt')||{}).innerText, radar: (document.getElementById('rdt')||{}).innerText, largo: document.documentElement.scrollWidth - innerWidth})")
                 print(nome, vista, "titolo:", titolo, dati, flush=True)
                 pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}.png"))
+                if nome != "feodor":
+                    valori(pg, nome, vista)
                 if vista == "tel" and nome != "feodor":
                     pg.goto(url + "#analisi", wait_until="load", timeout=90000)
                     pg.reload(wait_until="load")

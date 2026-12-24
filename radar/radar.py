@@ -159,7 +159,13 @@ def main(uscita, locale=None):
     if not istanti:
         raise SystemExit("nessun fotogramma radar valido")
     t = [dt.datetime.strptime(s, "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc).isoformat().replace("+00:00", "Z") for s in istanti]
-    json.dump({"generato": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"), "t": t, "sigle": istanti,
+    # un pacco solo per carta con tutte le ore in fila: la pagina lo scarica quando si preme play (una richiesta invece di dodici)
+    pacchi = {}
+    for (k, lato) in per_sito:
+        parti = [open(os.path.join(uscita, f"{k}_{lato}_{s}.png"), "rb").read() for s in istanti]
+        open(os.path.join(uscita, f"{k}_{lato}_{istanti[-1]}.bin"), "wb").write(b"".join(parti))
+        pacchi[f"{k}_{lato}"] = [len(x) for x in parti]
+    json.dump({"generato": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"), "t": t, "sigle": istanti, "pacchi": pacchi,
                "passo_min": 10 if not locale else 5, "fonte": "IMGW-PIB",
                "nota": "Dati IMGW-PIB (Instytut Meteorologii i Gospodarki Wodnej), riproiettati e colorati"},
               open(os.path.join(uscita, "index.json"), "w"), separators=(",", ":"))
