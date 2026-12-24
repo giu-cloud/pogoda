@@ -399,7 +399,7 @@ async function carica(prima) {
   if (!prima && d.fatto === IDX.fatto) return; IDX = d;
   for (const k in d.modelli) { const T = d.modelli[k].t, q = T.slice(1).map((x, i) => x - T[i]).sort((a, b) => a - b); d.modelli[k].passo = q[q.length >> 1] || 60; }
   const ora = Date.now() / MIN; T0 = Math.floor(ora / 60 - 3) * 60; const F = d.modelli.ecmwf || Object.values(d.modelli)[0]; T1 = Math.min(T0 + 7 * 1440 + 180, F.t[F.t.length - 1]); cur.max = Math.floor((T1 - T0) / 15);
-  if (prima) { mod = ORDINE.find(k => istanti(k, ora)) || "ecmwf"; t = ora; } else { pez.clear(); SB.k = ""; if (!IDX.modelli[mod]) mod = "ecmwf"; }
+  if (prima) { mod = ORDINE.find(k => istanti(k, ora)) || "ecmwf"; t = ora; const x = d.modelli.kot?.box || [37.93, 38.32, 13.03, 13.62]; map.fitBounds([[x[0], x[2]], [x[1], x[3]]], {animate: false, padding: innerWidth > innerHeight && innerHeight > 500 ? [70, 50] : [8, 8]}); } else { pez.clear(); SB.k = ""; if (!IDX.modelli[mod]) mod = "ecmwf"; }
   righe(); scala(); vai(t); ridisegna(true); avvisa(); grafico();
 }
 try { const s = JSON.parse(localStorage.pf || "{}"); for (const k in s) if (k === "extra") extra = new Set(s.extra); else if (k in S) S[k] = s[k]; } catch (e) {}
