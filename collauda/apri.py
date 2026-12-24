@@ -37,6 +37,10 @@ with sync_playwright() as p:
                     pg.wait_for_timeout(4000)
                     n = pg.evaluate("({schede: document.querySelectorAll('.lng[data-l=pl] .gg7').length, meteogrammi: document.querySelectorAll('.lng[data-l=pl] .mg svg').length, tend: !!document.querySelector('.lng[data-l=pl] .tend'), quadro: [...document.querySelectorAll('.lng[data-l=pl] [data-q]')].map(e=>e.dataset.q+': '+e.innerText.slice(0,70)).join(' | ')})")
                     print(nome, "colonna:", n, flush=True)
+                    pg.evaluate("window.scrollTo(0,0);const c=document.getElementById('cur');c.value=c.max;c.dispatchEvent(new Event('input',{bubbles:true}))")
+                    pg.wait_for_timeout(1500)
+                    print(nome, "cursore:", pg.evaluate("document.getElementById('cur').max+' | '+document.getElementById('tl').innerText+' | '+[...document.querySelectorAll('#gg em')].map(e=>e.textContent).join(' ')"), flush=True)
+                    pg.screenshot(path=os.path.join(USCITA, f"{nome}_7giorni.png"))
                     for q in pg.query_selector_all(".lng[data-l=pl] .q img"):
                         q.scroll_into_view_if_needed()
                         pg.wait_for_timeout(1200)
