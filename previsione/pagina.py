@@ -432,7 +432,7 @@ def g14(lungo, ore):
     gs = [g for g in lungo["giorni"] if d0 <= dt.date.fromisoformat(g["d"]) < d0 + dt.timedelta(days=14)]
     if len(gs) < 8:
         return ""
-    W, SXg, DXg = 44, 34, 8
+    W, SXg, DXg = 50, 34, 8
     larg = SXg + W * len(gs) + DXg
     xc = lambda i: SXg + i * W + W / 2
 
@@ -486,10 +486,10 @@ def g14(lungo, ore):
         return "".join(r)
     topp = max([(g.get("pr") or [0, 0])[1] or 0 for g in gs] + [4])
     a3, b3, p3 = scala(0, topp, 4)
-    p_ = pannello(150, a3, b3, p3, "mm/dzień", corpo_p, ytop=18)
+    p_ = pannello(150, a3, b3, p3, "mm", corpo_p, ytop=18)
     pun = "".join(f'<text x="{xc(i):.1f}" y="12" text-anchor="middle" class="m" style="fill:var(--{["bad", "warn", "ok"][g["liv"]]})">{"●" * (g["liv"] + 1)}</text>' for i, g in enumerate(gs) if g.get("liv") is not None)
     cima = f'<svg width="{larg}" height="16" viewBox="0 0 {larg} 16" role="img">{pun}</svg>'
-    return (f'<div class="card sett g14"><h2>{tr("g14")}</h2><p class="note" style="margin:-4px 0 6px">{tr("g14_n")}</p><div class="scorri">'
+    return (f'<div class="card sett g14"><h2>{tr("g14")}{grande()}</h2><p class="note" style="margin:-4px 0 6px">{tr("g14_n")}</p><p class="note lato">↔ {tr("scorri_")}</p><div class="scorri">'
             f'{cima}<span class="gt">{tr("g14_t")}</span>{t_}<div class="leg"><i style="background:var(--c2)"></i>{tr("g14_max")}<i style="background:var(--c1)"></i>{tr("g14_min")}</div>'
             f'<span class="gt">{tr("g14_v")}</span>{v_}<span class="gt">{tr("g14_p")}</span>{p_}'
             f'<div class="leg"><i style="background:var(--c1)"></i>{tr("l_pioggia")}<i style="background:var(--c5)"></i>{tr("l_neve")}</div></div></div>')
@@ -557,20 +557,32 @@ def freccia(d, extra=""):
 
 
 def tessere(ore):
-    """Sei momenti: adesso, poi le 7, le 13 e le 19 locali. Giorno e ora scritti per esteso, ogni numero con il suo nome."""
-    out = []
+    """Sei momenti in ordine, uno sotto l'altro: adesso, poi le 7, le 13 e le 19 locali. Le unita' stanno nell'intestazione."""
     scelte = [0] + [k for k in range(2, len(ore)) if loc(ore[k]["t"]).hour in (7, 13, 19)][:5]
     d0 = loc(ore[0]["t"]).date()
+    out, prima = [], None
     for k in scelte:
         o = ore[k]
         l = loc(o["t"])
         dist = (l.date() - d0).days
         giorno = tr("oggi") if dist == 0 else (tr("domani") if dist == 1 else f"{GIORNI[l.weekday()]} {l.day}.{l.month:02d}")
         ora_ = tr("ora") if k == 0 else tr("alle", h=f"{l.hour}:00")
-        gelo = ' style="color:var(--c1)"' if o["T"] is not None and o["T"] <= 0 else ""
-        out.append(f'<div class="tes"><div class="tq"><b>{giorno}</b> {ora_}</div><div class="ti">{icona(o)} <span class="tt"{gelo}>{f(o["T"])}°</span></div>'
-                   f'<div class="tv">{tr("vento_k")} <b>{f(o["vento"])} km/h</b> {freccia(o["dir"])}</div><div class="tv">{tr("raf_k")} <b>{f(o["raffica"])} km/h</b></div></div>')
-    return '<div class="tessere">' + "".join(out) + f'</div><p class="note" style="margin:-4px 2px 12px">{tr("tes_nota")}</p>'
+        gelo = ' class="gelo"' if o["T"] is not None and o["T"] <= 0 else ""
+        out.append(f'<tr{" class=nuovo" if prima is not None and giorno != prima else ""}><th scope="row"><b>{giorno}</b> {ora_}</th><td class="ti">{icona(o)}</td><td class="tt"><span{gelo}>{f(o["T"])}°</span></td>'
+                   f'<td><b>{f(o["vento"])}</b> {freccia(o["dir"])}</td><td><b>{f(o["raffica"])}</b></td></tr>')
+        prima = giorno
+    return (f'<div class="card tes"><table><thead><tr><th></th><th></th><th>°C</th><th>{tr("vento_k")}<br>km/h</th><th>{tr("raf_k")}<br>km/h</th></tr></thead><tbody>{"".join(out)}</tbody></table>'
+            f'<p class="note">{tr("tes_nota")}</p></div>')
+
+
+def grande():
+    """Pulsante che allarga la banda laterale (solo tablet in orizzontale)."""
+    return f'<button type="button" class="grande" data-a="{tr("allarga")}" data-b="{tr("stringi")}">{tr("allarga")}</button>'
+
+
+def met_due(ore, passo):
+    """Lo stesso meteogramma disegnato per la colonna stretta e per quella larga: cosi' le scritte restano della stessa misura."""
+    return f'<div class="mgs">{meteogramma(ore, passo)}</div><div class="mgl">{meteogramma(ore, passo, 780)}</div>'
 
 
 def blocco_adesso(ris):
@@ -655,7 +667,7 @@ def meteogramma(ore, passo, larg=360):
             s.append(f'<line class="dy" x1="{x:.1f}" x2="{x:.1f}" y1="4" y2="{FINE}"/>')
         if (h < passo or i == 0) and (n - i) * p > 40 and not (i == 0 and any(z["l"].hour < passo for z in g[1:int(46 / p) + 1])):
             s.append(t_(x + 3, 12, f"{GIORNI[q['l'].weekday()]} {q['l'].day}", "gm", "start"))
-        if passo == 1 and h % 6 == 0:
+        if passo == 1 and h % (3 if larg > 500 else 6) == 0:
             s.append(t_(x, FINE + 12, f"{h:02d}"))
         if passo > 1 and 12 <= h < 12 + passo:
             s.append(t_(xc(i), FINE + 12, f"{GIORNI[q['l'].weekday()]}"))
@@ -682,7 +694,7 @@ def meteogramma(ore, passo, larg=360):
     su = " ".join(f"{xc(i):.1f},{y(q['b']):.1f}" for i, q in enumerate(g) if q["b"] is not None)
     giu = " ".join(f"{xc(i):.1f},{y(q['a']):.1f}" for i, q in reversed(list(enumerate(g))) if q["a"] is not None)
     s.append(f'<polygon points="{su} {giu}" class="bt"/>')
-    uid = f"{L}{passo}"
+    uid = f"{L}{passo}_{larg}"
     s.append(f'<defs><clipPath id="c{uid}"><rect x="0" y="0" width="{larg}" height="{y(0):.1f}"/></clipPath><clipPath id="f{uid}"><rect x="0" y="{y(0):.1f}" width="{larg}" height="600"/></clipPath></defs>')
     s.append(f'<g clip-path="url(#c{uid})">{linea_("T", y, "l2")}</g><g clip-path="url(#f{uid})">{linea_("T", y, "l1")}</g>')
     # precipitazione
@@ -745,9 +757,9 @@ def corpo(ris, l, mappa):
     nm = len(ris["modelli"])
     met = ""
     if len(ore) >= 48:
-        met = f'<div class="card"><h2>{tr("m48")}</h2><p class="note qs">{tr("m_n", n=nm)}</p>{meteogramma(ore[:48], 1)}</div>'
+        met = f'<div class="card"><h2>{tr("m48")}{grande()}</h2><p class="note qs">{tr("m_n", n=nm)}</p>{met_due(ore[:48], 1)}</div>'
     if len(ore) >= 144:
-        met += f'<div class="card"><h2>{tr("m6")}</h2>{meteogramma(ore[:144], 3)}</div>'
+        met += f'<div class="card"><h2>{tr("m6")}{grande()}</h2>{met_due(ore[:144], 3)}</div>'
     contee = {"a": "1205", "b": "1821,1801"}.get(SITO, "")
     anno = gen.year
     est = lambda k, tit, nota: f'<div class="card q"><h2>{tr(tit)}</h2><div data-q="{k}">…</div><p class="note">{tr(nota, a=anno) if "{a}" in TR[L][nota] else tr(nota)}</p></div>'
@@ -902,5 +914,5 @@ def pagina(ris, mappa=None):
 <div id="testa"><div class="tt" id="tt"></div>{vsw}{lsw}</div>
 {mh['barre']}
 <div id="info" class="info"></div>
-<div id="cas"><div id="sotto"><div id="val" role="group"></div><div id="base">{mh['base']}</div></div><div class="altro" id="altro"><main>{corpi}</main></div></div>
+<div id="tira" role="separator" aria-orientation="vertical" tabindex="0" aria-label="szerokość / larghezza"><i>⟷</i></div><div id="cas"><div id="sotto"><div id="base">{mh['base']}</div></div><div class="altro" id="altro"><main>{corpi}</main></div></div>
 <script>{js}</script></body></html>"""

@@ -13,8 +13,8 @@ const pul=a=>a.map(x=>x==null?0:x);
 // 7 raffiche, 8 percepita, 9 umidita', 10 visibilita', 11 nuvolosita', 12 sole, 13 pressione, 14 temporali, 15 1500 m
 // piu' valori insieme: ATT e' l'elenco dei valori accesi, in ordine di accensione. L'ultimo acceso colora la carta (strato),
 // gli altri si leggono come numeri, scie (vento), linee (pressione) o velo bianco (nubi). Il radar vale solo per l'ora di adesso.
-const VAL=[17,2,5,6,11,13,16],ALTRI=[3,4,7,8,9,10,1,12,14,15];
-const ICO={17:'◎',2:'☂',5:'≋',6:'°C',11:'☁',13:'hPa',16:'❄',3:'❄',4:'❄',7:'≋',8:'°C',9:'%',10:'◉',1:'▒',12:'☀',14:'ϟ',15:'°C'};
+const VOCI=[17,5,2,3,16,4,6,8,7,11,1,13,9,10,12,14,15];
+const ICO={17:'📡',5:'🌬️',2:'🌧️',3:'🌨️',16:'⛄',4:'➕',6:'🌡️',8:'🥶',7:'💨',11:'☁️',1:'🌫️',13:'◎',9:'💧',10:'👁️',12:'☀️',14:'⛈️',15:'⛰️'};
 let ATT=[5,17];const VELI=[11,1],TINTA={17:'#1450d7',2:'#1f6fe0',5:'#1c8a75',6:'#d2571c',11:'#7b8799',13:'#6a4fa3',16:'#5f41b9'};
 function acceso(i){return ATT.includes(i)}
 function presente(i){return !((MANCA[i]&&!C[MANCA[i]])||(i==16&&!MD)||(i==17&&!MM.rd))}
@@ -65,7 +65,7 @@ function tap(e){const r=st.getBoundingClientRect();if(sel!=null){sel=null;info()
  const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(fx<0||fy<0||fx>1||fy>1)return;
  sel=Math.min(N-1,Math.floor(fy*N))*N+Math.min(N-1,Math.floor(fx*N));info()}
 // la prima carta (la piu' larga) si apre con circa 900 km di larghezza in vista: tutta la Polonia e i vicini, anche su un telefono in verticale
-function centra(){z=+scalaK===LATI[0]&&LATI[0]>=1000?Math.min(1,Math.max(zmin(),1.33*VW/S)):1;tx=(VW-S*z)/2;ty=margine()||(VH-S*z)/2}
+function centra(){z=+scalaK===LATI[0]&&LATI[0]>=1000?Math.min(1,Math.max(zmin(),1.33*VW/S,(VH-margine())/S)):1;tx=(VW-S*z)/2;ty=margine()||(VH-S*z)/2}
 // carte nitide (3000 pixel) caricate dopo la pagina, se ci sono
 function nitida(k){const img=st.querySelector('img[data-k="'+k+'"]');if(!img||img._hd)return;img._hd=1;const i=new Image();i.onload=()=>{img.src=i.src};i.src='carta_'+k+'.jpg'}
 function carica(k){const m=MM.m[k];scalaK=k;
@@ -163,7 +163,8 @@ function campiPrec(){const n=N*N,pr=new Float32Array(n),cm=new Float32Array(n),f
 function campoUnico(f){const a=new Float32Array(N*N);for(let k=0;k<N*N;k++)a[k]=f(k);return sfoca(a,raggio())}
 function disegna(){risolvi();const d=im.data;if(visti().includes(4))accumula();const velo=visti().filter(i=>VELI.includes(i)&&i!==strato);const vuoto=(MANCA[strato]&&!C[MANCA[strato]])||(strato==16&&!MD);
  const CP=(strato==2||strato==3)&&!vuoto?campiPrec():null,CA=strato==4&&!vuoto?campoUnico(k=>ACC[ora*N*N+k]):null,CM=strato==16&&!vuoto?campoUnico(k=>manto(k)):null;
- const W=(strato==5||strato==7||strato==8)?vento(ora):null,fk=CP?new Float32Array(N*N):null;
+ const W=(strato==5||strato==7||strato==8)?vento(ora):null,nevica=visti().includes(2)||visti().includes(3);let fk=CP?new Float32Array(N*N):null;
+ if(!fk&&nevica){const q=campiPrec();fk=new Float32Array(N*N);for(let k=0;k<N*N;k++)if(q.cm[k]>=0.02&&q.fr(k)>0.05)fk[k]=Math.max(0.03,q.cm[k])}
  for(let k=0;k<N*N;k++){let c=null,a=0;
   if(strato&&!vuoto){const p=(strato==2||strato==3||strato==4||strato==16)?null:punto(k,ora);
    switch(strato){
@@ -198,8 +199,8 @@ function linee(){const r=window.devicePixelRatio||1,w=VW*r,h=VH*r;if(lc.width!==
  lx.clearRect(0,0,w,h);const a=visti();for(const i of [13,6,8,15])if(a.includes(i)&&(i==13||i==6||i===strato))linea(campoLinea(i),r);numeri(r)}
 // ---- numeri sulla carta per i valori accesi che non danno il colore: una targhetta per punto, una riga per valore
 function valore(i,p,k,W){switch(i){
- case 2:return p.pr>=0.1?[num(p.pr,1)+' mm',p.tw<=1.5?'#5f41b9':'#1450c0']:null;
- case 3:return p.cm>=0.1?[num(p.cm,1)+' cm/h','#5f41b9']:null;
+ case 2:return p.pr>=0.1?[(p.tw<=1.5?'🌨️ ':'🌧️ ')+num(p.pr,1)+' mm',p.tw<=1.5?'#5f41b9':'#1450c0']:null;
+ case 3:return p.cm>=0.1?['🌨️ '+num(p.cm,1)+' cm/h','#5f41b9']:null;
  case 4:{const v=ACC?ACC[ora*N*N+k]:0;return v>=0.5?['+'+num(v,0)+' cm','#5f41b9']:null}
  case 5:return[num(W.s[k],0)+' km/h','#0f6354',Math.atan2(W.u[k],W.v[k])];
  case 6:return[num(p.T,0)+'°',p.T<=0?'#1450c0':'#b23c0a'];
@@ -210,7 +211,7 @@ function valore(i,p,k,W){switch(i){
  case 12:return[num(Math.max(0,bl(C.sw[ora],k)),0)+' W','#8f6100'];
  case 14:{const v=bl(C.cape[ora],k);return v>=50?[num(v,0)+' J','#b01e3c']:null}
  case 15:return[num(bl(C.T850[ora],k)/10,0)+'°','#8a4a00'];
- case 16:{const v=manto(k);return v>=0.5?[num(v,0)+' cm','#5f41b9']:null}}return null}
+ case 16:{const v=manto(k);return v>=0.5?[num(v,0)+' cm '+TXT[lang].aterra,'#5f41b9']:null}}return null}
 let NOMI={k:''};
 function nomi(){const q=S*z,k=scalaK+'|'+q.toFixed(0)+'|'+lang;if(NOMI.k===k)return NOMI.b;const o=st.getBoundingClientRect(),b=[];
  st.querySelectorAll('svg[data-k="'+scalaK+'"] text').forEach(t=>{const c=t.getBoundingClientRect();if(c.width)b.push([c.left-o.left,c.top-o.top,c.right-o.left,c.bottom-o.top])});NOMI={k:k,b:b};return b}
@@ -219,7 +220,7 @@ function libero(X,Y,w,h){const b=nomi();let m=null,mv=1e9;for(const [dx,dy] of S
 function numeri(r){if(analisi())return;const el=visti().filter(i=>i!==strato&&!VELI.includes(i)&&i!==13&&i!==5);if(!el.length)return;
  if(el.includes(4)&&!ACC)accumula();const W=vento(ora),q=S*z,n=Math.max(1,Math.round(q/(largo.matches?128:96))),dy=15,alt=el.length*dy+5;
  lx.textBaseline='middle';lx.textAlign='left';lx.font='700 '+(12*r)+'px system-ui,sans-serif';
- const alto=largo.matches?66:104,basso=VH-(largo.matches?92:34);
+ const alto=largo.matches?66:104,basso=VH-34;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const fx=(i+.5)/n,fy=(j+.5)/n;let X=tx+fx*q,Y=ty+fy*q;if(X<26||X>VW-26||Y<alto+alt/2||Y>basso-alt/2)continue;
   const k=Math.floor(fy*N)*N+Math.floor(fx*N),p=punto(k,ora),L=el.map(v=>valore(v,p,k,W)).filter(Boolean);if(!L.length)continue;
   const wd=L.map(l=>lx.measureText(l[0]).width+(l[2]!=null?15*r:0)),w=Math.max(...wd)+10*r,h=(L.length*dy+5)*r;[X,Y]=libero(X,Y,w/r,h/r);const x0=X*r-w/2,y0=Y*r-h/2;
@@ -321,9 +322,11 @@ function legenda(i,T){
  if(i==12)return scalaHtml(SS,0,600,['0','100','300','600'],'W/m²');if(i==13)return scalaHtml(SP,985,1040,['985','1000','1013','1025','1040'],'hPa');
  if(i==14)return scalaHtml(SC,50,2500,['50','300','1000','2500'],'J/kg');return ''}
 function testi(){const T=TXT[lang];risolvi();const a=visti();
- const b=(i,c)=>{const p=presente(i);return '<button type="button" data-s="'+i+'" aria-pressed="'+acceso(i)+'"'+(p?'':' disabled')+' class="'+c+(i==2&&!acceso(2)&&a.includes(2)?' fan':'')+'" style="--t:'+(TINTA[i]||'#5a3d1e')+'"><i aria-hidden="true">'+ICO[i]+'</i><span>'+(c==='v'&&T.corti[i]||T.strati[i])+'</span></button>'};
- Q('val').innerHTML=VAL.filter(i=>i!==17||MM.rd).map(i=>b(i,'v')).join('');
- Q('piu').innerHTML='<button type="button" id="piub" aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+(ALTRI.some(acceso)?' ●':'')+'</button><div id="piul"'+(altri?'':' hidden')+'>'+ALTRI.filter(i=>presente(i)||acceso(i)).map(i=>b(i,'p')).join('')+'</div>';
+ const nome=i=>T.corti[i]||T.strati[i],col=i=>' style="--t:'+(TINTA[i]||'#5a3d1e')+'"',V=VOCI.filter(i=>i!==17||MM.rd);
+ const sc=Q('piul')?Q('piul').scrollTop:0;
+ Q('piu').innerHTML='<button type="button" id="piub" aria-expanded="'+altri+'">'+(altri?T.meno:T.piu)+'</button>'+(altri?'':V.filter(acceso).map(i=>'<button type="button" class="att" data-s="'+i+'"'+col(i)+' aria-label="'+nome(i)+' ×">'+nome(i)+' <b>×</b></button>').join(''))+
+  '<div id="piul"'+(altri?'':' hidden')+'><p>'+T.scegli+'</p>'+V.map(i=>'<button type="button" class="voce" data-s="'+i+'" aria-pressed="'+acceso(i)+'"'+(presente(i)?'':' disabled')+col(i)+'><i aria-hidden="true">'+ICO[i]+'</i><span>'+nome(i)+'</span><u aria-hidden="true">'+(acceso(i)?'✓':'')+'</u></button>').join('')+'<button type="button" id="soloB">'+T.base+'</button></div>';
+ if(altri)Q('piul').scrollTop=sc;
  document.querySelectorAll('#mw .casa-t').forEach(e=>{e.textContent=MM.casa[lang]+' '+MM.quota+' m'});
  let lg=T.leg[strato];if(strato==16&&MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.';
  const ven=AT&&(a.includes(5)||a.includes(7)||a.includes(8));let st='';if(ven){const fr=Math.sqrt(froude(ora));st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
@@ -339,7 +342,8 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#piub')){altri=!altri;testi();return}
  if(e.target.closest('#torna')){vaiOra(adessoH());return}
  const m=e.target.closest('[data-mostra]');if(m){const i=+m.dataset.mostra;ATT=ATT.filter(x=>x!==i&&x!==17).concat(i);vista('m');testi();disegna();return}
- const b=e.target.closest('#val button,#piul button');if(!b){if(altri&&!e.target.closest('#piu')){altri=false;testi()}return}
+ if(e.target.closest('#soloB')){ATT=[5,17];altri=false;vaiOra(adessoH());testi();return}
+ const b=e.target.closest('#piu .att,#piul .voce');if(!b){if(altri&&!e.target.closest('#piu')){altri=false;testi()}return}
  const i=+b.dataset.s;ATT=acceso(i)?ATT.filter(x=>x!==i):ATT.concat(i);
  if(i==17&&acceso(17)&&ora!==adessoH())ora=adessoH();Q('cur').value=ora;testi();disegna()});
 function vaiOra(h){const s0=strato;ora=h;Q('cur').value=h;disegna();if(strato!==s0||strato==5||strato==7||strato==8)testi()}
@@ -361,6 +365,21 @@ addEventListener('scroll',()=>{if(largo.matches)return;segna(scrollY>VH*.55?'a':
 // in basso restano sempre in vista i pulsanti, il tempo e l'inizio della legenda; il resto scorre
 function posa(){const b=Math.min(Q('sotto').offsetHeight,Q('leg').getBoundingClientRect().top-Q('sotto').getBoundingClientRect().top+(largo.matches?0:82));document.documentElement.style.setProperty('--sotto',b+'px')}
 function rifai(){posa();if(mw.clientWidth===VW&&mw.clientHeight===VH)return;const VW0=VW,VH0=VH,s0=misura(),cx_=(VW0/2-tx)/(s0*z),cy_=(VH0/2-ty)/(s0*z);tx=VW/2-cx_*S*z;ty=VH/2-cy_*S*z;applica();part=[];mosso();aggiornaFlusso()}
+// tablet: la banda laterale si allarga trascinando il bordo, o con un tocco (stretta <-> larga). La misura scelta resta sul dispositivo.
+const manL=Q('tira');let latR=0;
+function latBase(){return innerWidth>=1200?440:400}
+function latOra(){return cas.offsetWidth}
+function lat(w,salva){w=Math.round(Math.max(340,Math.min(innerWidth-280,w)));document.documentElement.style.setProperty('--lat',w+'px');if(!latR)latR=requestAnimationFrame(()=>{latR=0;rifai()});
+ document.body.classList.toggle('larga',w>latBase()+120);bottoniL();if(salva)try{localStorage.setItem('pogoda_lat',w)}catch(e){}}
+function bottoniL(){const g=document.body.classList.contains('larga');document.querySelectorAll('.grande').forEach(b=>{b.textContent=g?b.dataset.b:b.dataset.a})}
+function alterna(){lat(document.body.classList.contains('larga')?latBase():innerWidth*.68,true)}
+{let x0=null,w0=0,mosso_=false;manL.addEventListener('pointerdown',e=>{x0=e.clientX;w0=latOra();mosso_=false;manL.setPointerCapture(e.pointerId);e.preventDefault()});
+ manL.addEventListener('pointermove',e=>{if(x0==null)return;if(Math.abs(e.clientX-x0)>5)mosso_=true;if(mosso_)lat(w0+x0-e.clientX)});
+ const su=()=>{if(x0==null)return;x0=null;if(mosso_)lat(latOra(),true);else alterna()};manL.addEventListener('pointerup',su);manL.addEventListener('pointercancel',()=>{x0=null});
+ manL.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')lat(latOra()+40,true);else if(e.key==='ArrowRight')lat(latOra()-40,true);else if(e.key==='Enter'||e.key===' '){e.preventDefault();alterna()}});
+ try{const w=+localStorage.getItem('pogoda_lat');if(w&&largo.matches)lat(w)}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('.grande');if(!b)return;const c=b.closest('.card');alterna();setTimeout(()=>c.scrollIntoView({block:'start',behavior:'smooth'}),120)});
+window.addEventListener('resize',()=>{if(largo.matches&&cas.offsetWidth>innerWidth-280)lat(innerWidth-280)});
 window.addEventListener('resize',rifai);largo.addEventListener('change',()=>{fuoriVista=false;rifai()});
 
 // ---- radar IMGW: immagini gia' riproiettate sulla carta (1200 e 500 km), ogni 10 minuti, ultime 2 ore
@@ -398,7 +417,8 @@ const CMH={};let sintGen=0;
 function cmOra(h){const key=scalaK+'_'+h;if(CMH[key])return CMH[key];if(Object.keys(CMH).length>160)for(const q in CMH)delete CMH[q];
  const a=new Float32Array(N*N);for(let k=0;k<N*N;k++)a[k]=punto(k,h).cm;return CMH[key]=a}
 function arrotonda(v){return v<1?null:v<10?Math.round(v):Math.round(v/5)*5}
-function sintesi(){const el=Q('sint'),g=++sintGen;if(!(strato==2||strato==3||strato==4)){el.style.display='none';return}
+function neveOn(){const a=visti();return [2,3,4].some(i=>a.includes(i))}
+function sintesi(){const el=Q('sint'),g=++sintGen;if(!neveOn()){el.style.display='none';return}
  const T=TXT[lang],h0=ora,n=Math.min(24,H-h0),sum=new Float32Array(N*N),tit=n<24?T.snN.replace('{n}',n):(h0===adessoH()?T.sn24:T.sn24x);
  el.style.display='';el.innerHTML='<b>❄ '+tit+'</b><span>'+T.sn_calc+'</span>';let h=0;
  const passo=()=>{if(g!==sintGen)return;const a=cmOra(h0+h);for(let k=0;k<N*N;k++)sum[k]+=a[k];h++;if(h<n)setTimeout(passo,0);else fine()};
@@ -406,7 +426,7 @@ function sintesi(){const el=Q('sint'),g=++sintGen;if(!(strato==2||strato==3||str
   const A=arrotonda(Math.max(p95,casa)),B=arrotonda(casa),f=(v,k)=>v==null?T.sn_poco:T[k].replace('{x}',v);
   el.innerHTML='<b>❄ '+tit+'</b><span>'+(p95<0.3&&casa<0.3?T.sn_brak:f(A,'sn_fino')+' · '+(casa<0.3?T.sn_brak:f(B,'sn_casa')))+'</span>'};
  setTimeout(passo,40)}
-const lingua0=lingua;lingua=function(l){lingua0(l);if(strato==2||strato==3||strato==4)sintesi()};
+const lingua0=lingua;lingua=function(l){lingua0(l);if(neveOn())sintesi()};
 const disegna1=disegna;disegna=function(){disegna1();sintesi()};
 setInterval(()=>{if(acceso(17)&&strato!==17)return;if(strato==17&&ora!==adessoH()){vaiOra(adessoH());return}if(strato==17&&document.visibilityState==='visible'){const b=Math.floor(Date.now()/300000);if(b!==RD.b){RD.visto=true;rdCarica(()=>{rdDisegna();rdAgg()})}else rdAgg()}},60000);
 document.addEventListener('click',e=>{if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});

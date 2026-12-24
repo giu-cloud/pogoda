@@ -28,7 +28,7 @@ with sync_playwright() as p:
                 pg.goto(url, wait_until="load", timeout=90000)
                 pg.wait_for_timeout(5000)
                 titolo = pg.title()
-                dati = pg.evaluate("({scale: document.querySelectorAll('#scale button').length, corpo: document.body.innerText.length, accesi: [...document.querySelectorAll('#val [aria-pressed=true]')].map(x=>x.innerText.trim()).join('+'), strato: (document.querySelector('.leg .lt')||{}).innerText, radar: (document.getElementById('rdt')||{}).innerText, largo: document.documentElement.scrollWidth - innerWidth})")
+                dati = pg.evaluate("({scale: document.querySelectorAll('#scale button').length, corpo: document.body.innerText.length, accesi: [...document.querySelectorAll('#piu .att')].map(x=>x.innerText.trim()).join('+'), strato: (document.querySelector('.leg .lt')||{}).innerText, radar: (document.getElementById('rdt')||{}).innerText, largo: document.documentElement.scrollWidth - innerWidth})")
                 print(nome, vista, "titolo:", titolo, dati, flush=True)
                 pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}.png"))
                 if vista == "tel" and nome != "feodor":
