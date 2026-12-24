@@ -34,7 +34,10 @@ jobs:
       FIODOR_QUOTA: ${{ secrets.FIODOR_QUOTA }}
       FORZA_PREVISIONI: ${{ github.event_name == 'schedule' && '0' || (github.event.inputs.forza || '1') }}
     steps:
+      # ref: main = l'ultimo stato. Senza, un giro rimasto in coda ripartirebbe dai dati di quando era stato messo in coda e ripubblicherebbe pagine vecchie (24/12)
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: giro di tutte le case
         run: |
           fallito=0
