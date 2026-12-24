@@ -55,7 +55,7 @@ body{display:flex;flex-direction:column;height:100dvh}
 .ora span{display:block;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .graf{flex:none;height:38px;border-radius:19px;border:1px solid var(--ink);background:#fff;font-size:13.5px;font-weight:650;padding:0 13px}
 .graf[aria-expanded=true]{background:var(--ink);color:#fff}
-.tempo{display:grid;grid-template-columns:95px 1fr;margin-top:7px;align-items:center}
+.tempo{display:grid;grid-template-columns:101px 1fr;margin-top:7px;align-items:center}
 #adesso{border:0;background:none;text-align:left;padding:0;font-size:12.5px;font-weight:650;color:var(--rosso);height:30px}
 .corsia{height:30px;display:flex;align-items:center;position:relative}
 .corsia::before{content:"";position:absolute;left:0;right:0;height:5px;border-radius:3px;background:#c9d1d4}
@@ -67,7 +67,7 @@ input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;bac
 .giorni{position:relative;height:15px;font-size:10.5px;color:var(--ink2)}
 .giorni button{position:absolute;top:-4px;height:22px;border:0;background:none;padding:0 0 0 4px;text-align:left;font-size:10.5px;color:inherit;white-space:nowrap;overflow:hidden}
 .righe{grid-column:1/-1;position:relative}
-.riga{display:grid;grid-template-columns:95px 1fr;align-items:center;width:100%;height:25px;border:0;background:none;padding:0;text-align:left;font-size:12px;color:var(--ink2);border-radius:6px}
+.riga{display:grid;grid-template-columns:101px 1fr;align-items:center;width:100%;height:25px;border:0;background:none;padding:0;text-align:left;font-size:12px;color:var(--ink2);border-radius:6px}
 .riga[aria-checked=true]{color:var(--ink);font-weight:700}
 .riga .n{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .riga .n::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink2);flex:none}
@@ -140,7 +140,7 @@ input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;bac
 /* tablet */
 @media (min-width:900px) and (min-height:600px){
   .riga{height:29px;font-size:13px}.riga .t{height:15px}.riga[aria-checked=true] .t{height:20px}
-  .tempo,.riga{grid-template-columns:106px 1fr}
+  .tempo,.riga{grid-template-columns:114px 1fr}
   .marchio img{height:40px}.marchio b{font-size:15.5px}.scala{font-size:11px;line-height:15px}.scala span{min-width:19px}
   .ora b{font-size:19px}.ora span{font-size:12.5px}
 }
