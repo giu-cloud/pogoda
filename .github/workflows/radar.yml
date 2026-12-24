@@ -29,6 +29,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: python3 quadro/quadro.py "$RUNNER_TEMP/radar"
+      - name: tieni le immagini del giro precedente
+        continue-on-error: true
+        run: |
+          git clone -q --depth 1 -b radar "https://github.com/${{ github.repository }}.git" "$RUNNER_TEMP/prima" || true
+          python3 radar/tieni.py "$RUNNER_TEMP/prima" "$RUNNER_TEMP/radar"
       - name: pubblica sul ramo radar
         run: |
           cd "$RUNNER_TEMP/radar"
