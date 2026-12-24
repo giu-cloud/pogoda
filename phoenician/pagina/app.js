@@ -118,7 +118,7 @@ tela.campo = new Tela("campo", v => {
   const x = v.x, base = g === "a" && nome !== "tem"; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
   x.globalAlpha = base ? .85 : S.carta ? .56 : .8; x.drawImage(fuori, 0, 0, w * P, h * P);
   // sulla terra il colore e' un velo (il rilievo deve restare leggibile); le onde sulla terra spariscono
-  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${g === "o" ? 1 : S.rilievo ? .66 : .45})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
+  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${g === "o" ? 1 : S.rilievo ? .66 : S.carta ? .74 : .5})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
 });
 /* cornice del modello e isobare: sotto i segni */
 window.sopraCampo = (v, libero) => {
@@ -238,7 +238,7 @@ function vai(tt, daCur) { t = Math.max(T0, Math.min(T1, tt)); if (!daCur) cur.va
 function oraTesto() {
   Q("ora").textContent = fO.format(t * MIN).replace(",", "").replace(/ (\d\d:)/, ", $1");
   const m = IDX.modelli[modCampo()]; let c = "";
-  if (m) { const q = istanti(modCampo(), t), id = (q && m.corse ? m.corse[q[0]] : m.corsa).split("_"); const e = Date.UTC(+id[0].slice(0, 4), id[0].slice(4, 6) - 1, +id[0].slice(6), +id[1]); c = `${S.campo === "onde" ? "Onde" : MOD[mod].n}, dati ${fD.format(e)} ore ${oraLoc(e / MIN)}`; }
+  if (m) { const q = istanti(modCampo(), t), id = (q && m.corse ? m.corse[q[0]] : m.corsa).split("_"); const e = Date.UTC(+id[0].slice(0, 4), id[0].slice(4, 6) - 1, +id[0].slice(6), +id[1]); c = `${S.campo === "onde" ? "Onde" : MOD[mod].n} · ${fD.format(e)} ore ${oraLoc(e / MIN)}`; }
   Q("sotto").textContent = c;
   document.querySelectorAll(".stecca.q").forEach(s => s.style.left = (t - T0) / (T1 - T0) * 100 + "%");
 }
