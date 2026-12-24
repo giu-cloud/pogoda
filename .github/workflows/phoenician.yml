@@ -1,0 +1,20 @@
+name: phoenician
+# La pagina di Phoenician Forecast (con Pistrice Sailing): dati dei modelli e pubblicazione. Deposito pubblico: minuti gratuiti.
+on:
+  workflow_dispatch:
+    inputs:
+      cosa:
+        description: "dati = giro normale; sonda = guarda soltanto le fonti"
+        default: "dati"
+permissions:
+  contents: write
+concurrency: phoenician
+jobs:
+  sonda:
+    if: github.event.inputs.cosa == 'sonda'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - run: python3 phoenician/sonda.py
