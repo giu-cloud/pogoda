@@ -6,8 +6,29 @@ from playwright.sync_api import sync_playwright
 BASE = "https://giu-cloud.github.io/pogoda/"
 USCITA = sys.argv[1]
 os.makedirs(USCITA, exist_ok=True)
+def phoenician(b, url):
+    """Phoenician Forecast: telefono in verticale e in orizzontale, tablet; valori letti e tessere caricate."""
+    for vista, w, h, mob in (("vert", 390, 844, True), ("oriz", 844, 390, True), ("tab", 1180, 820, False)):
+        c = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if mob else 1, is_mobile=mob, has_touch=mob, locale="it-IT", timezone_id="Europe/Rome")
+        pg = c.new_page()
+        er, ko, nb = [], [], [0, 0]
+        pg.on("pageerror", lambda e: er.append(str(e)[:300]))
+        pg.on("response", lambda q: ko.append(f"{q.status} {q.url[-70:]}") if q.status >= 400 and "/r/" not in q.url and "/f/" not in q.url else None)
+        pg.on("requestfinished", lambda q: nb.__setitem__(0, nb[0] + 1))
+        pg.goto(url, wait_until="load", timeout=90000)
+        pg.wait_for_timeout(7000)
+        if vista == "vert":
+            pg.click("#b-carta"); pg.click("#b-graf"); pg.wait_for_timeout(6000)
+        print("phoenician", vista, pg.evaluate("""({ora: document.getElementById('ora').innerText, sotto: document.getElementById('sotto').innerText, righe: document.querySelectorAll('.riga u').length,
+            bolla: (document.querySelector('.bolla')||{}).innerText, grafico: document.querySelectorAll('#svg rect').length, tessere: [...document.querySelectorAll('.leaflet-tile')].filter(i=>i.naturalWidth>1).length,
+            modelli: Object.fromEntries(Object.entries(IDX.modelli).map(([k,m])=>[k,m.corsa])), largo: document.documentElement.scrollWidth-innerWidth})"""), "richieste", nb[0], "errori", er[:5], ko[:5], flush=True)
+        pg.screenshot(path=os.path.join(USCITA, f"phoenician_{vista}.png"))
+        c.close()
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
+    phoenician(b, os.environ.get("PF_URL") or BASE + "phoenician/")
     for nome in ("fiodor", "nowica", "feodor"):
         url = BASE + nome + "/"
         try:

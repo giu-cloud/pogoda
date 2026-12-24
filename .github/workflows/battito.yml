@@ -4,6 +4,7 @@ name: battito
 #   - pogoda  (Polonia: stazioni, modelli, pagine): se l'ultimo giro e' piu' vecchio di 28 minuti
 #   - radar (immagini radar IMGW, ogni 10 minuti): se l'ultimo giro e' piu' vecchio di 25 minuti
 #   - pistrice e pietro (Lens, due volte al giorno): se l'ultimo giro riuscito e' piu' vecchio di 13 ore
+#   - phoenician (pagina di Phoenician Forecast): se l'ultimo giro e' piu' vecchio di 100 minuti
 # Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
 on:
@@ -45,6 +46,8 @@ jobs:
             [ "$(eta radar)" -gt 12 ] && rilancia radar
             [ "$(eta pistrice)" -gt 780 ] && rilancia pistrice
             [ "$(eta pietro)" -gt 780 ] && rilancia pietro
+            # Phoenician Forecast: al piu' 14 giri al giorno (Cloudflare gratis: 500 pubblicazioni al mese)
+            [ "$(eta phoenician)" -gt 100 ] && rilancia phoenician -f 'inputs[cosa]=dati'
             sleep 300
           done
       - name: rilancia il battito

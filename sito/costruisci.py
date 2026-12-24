@@ -54,6 +54,13 @@ def main():
         shutil.rmtree(SITO)
     os.makedirs(SITO)
     fatte = 0
+    # pagina di prova di Phoenician Forecast: qui solo la pagina, carta e modelli li prende dai rami dei dati.
+    # Quando il sito e' su Cloudflare questa diventa un rimando.
+    pf = os.path.join(RADICE, "phoenician", "monta.py")
+    if os.path.exists(pf):
+        import subprocess, sys
+        grezzo = "https://raw.githubusercontent.com/giu-cloud/pogoda/"
+        subprocess.run([sys.executable, pf, os.path.join(SITO, "phoenician"), grezzo + "phoenician-base/", grezzo + "phoenician/"], check=False)
     for cartella, suf, nome, colore in CASE:
         usc = os.path.join(RADICE, "previsione", "uscita" + suf)
         pag = os.path.join(usc, "pagina.html")

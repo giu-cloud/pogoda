@@ -3,6 +3,8 @@ name: phoenician
 # I dati vanno nel ramo "phoenician" (senza storia). Se nei segreti ci sono CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN,
 # il sito intero va su Cloudflare Pages. Deposito pubblico: minuti gratuiti.
 on:
+  schedule:
+    - cron: "37 1-23/2 * * *"   # riserva: di solito lo lancia il battito
   workflow_dispatch:
     inputs:
       cosa:
@@ -49,3 +51,18 @@ jobs:
           git add -A && git commit -q -m "Dati $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" phoenician:phoenician
           rm -rf .git
+      - name: su Cloudflare Pages, se ci sono le chiavi
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROGETTO: ${{ vars.CLOUDFLARE_PROGETTO || 'phoenicianforecast' }}
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "Chiavi di Cloudflare non ancora messe: la pagina di prova resta su GitHub Pages."; exit 0; fi
+          if [ "${{ steps.dati.outputs.nuovo }}" != 1 ] && [ "${{ github.event.inputs.cosa }}" != pagina ]; then echo "niente di nuovo"; exit 0; fi
+          S="$RUNNER_TEMP/sito"; mkdir -p "$S"
+          python3 phoenician/monta.py "$S" base/ dati/
+          git clone -q --depth 1 -b phoenician-base "https://github.com/${{ github.repository }}.git" "$S/base" && rm -rf "$S/base/.git"
+          cp -r "$RUNNER_TEMP/dati" "$S/dati"
+          printf '%s\n' '/dati/indice.json' '  Cache-Control: no-cache' '/dati/*/*/*' '  Cache-Control: public, max-age=604800, immutable' '/base/*' '  Cache-Control: public, max-age=86400' '/*' '  X-Robots-Tag: noindex' > "$S/_headers"
+          npx --yes wrangler@4 pages project create "$PROGETTO" --production-branch=main 2>&1 | grep -v -i token | tail -3 || true
+          npx --yes wrangler@4 pages deploy "$S" --project-name="$PROGETTO" --branch=main --commit-dirty=true --commit-message="dati" 2>&1 | tail -4
