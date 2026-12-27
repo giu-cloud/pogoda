@@ -7,8 +7,11 @@ on:
         default: "2023,2024,2025"
       dettaglio:
         default: "690,625"
+      salva:
+        description: "1 = mette tempo e misure nel ramo neve-prove"
+        default: "0"
 permissions:
-  contents: read
+  contents: write
 jobs:
   verifica:
     runs-on: ubuntu-latest
@@ -20,3 +23,9 @@ jobs:
         env:
           INVERNI: ${{ github.event.inputs.inverni }}
           DETTAGLIO: ${{ github.event.inputs.dettaglio }}
+          SALVA: ${{ github.event.inputs.salva == '1' && 'prove' || '' }}
+      - if: github.event.inputs.salva == '1'
+        run: |
+          cd prove && git init -q -b neve-prove && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Tempo (Open-Meteo, ICON-EU) e misure (IMGW-PIB) per tarare la neve"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" neve-prove:neve-prove

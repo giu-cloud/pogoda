@@ -9,7 +9,9 @@ from neve import modello as M
 
 STAZ = {690: ("Lesko", 49.4664, 22.3417, 420), 670: ("Krosno", 49.7067, 21.7692, 326), 660: ("Nowy Sacz", 49.6272, 20.6886, 292),
         625: ("Zakopane", 49.2939, 19.9603, 855), 650: ("Kasprowy", 49.2325, 19.9819, 1991), 600: ("Bielsko", 49.8069, 19.0003, 396),
-        695: ("Przemysl", 49.8042, 22.7722, 279), 520: ("Klodzko", 50.4369, 16.6144, 356), 195: ("Suwalki", 54.1308, 22.9489, 184), 495: ("Lublin", 51.2169, 22.3931, 238)}
+        695: ("Przemysl", 49.8042, 22.7722, 279), 520: ("Klodzko", 50.4369, 16.6144, 356), 195: ("Suwalki", 54.1308, 22.9489, 184), 495: ("Lublin", 51.2169, 22.3931, 238), 500: ("Jelenia Gora", 50.9003, 15.7889, 342),
+        295: ("Bialystok", 53.1069, 23.1622, 148), 570: ("Kielce", 50.8106, 20.6922, 260), 580: ("Rzeszow", 50.1108, 22.0425, 200), 575: ("Tarnow", 50.0297, 20.9839, 209),
+        560: ("Katowice", 50.2406, 19.0328, 278)}
 INVERNI = [int(x) for x in os.environ.get("INVERNI", "2023,2024,2025").split(",")]
 VAR = ["temperature_2m", "relative_humidity_2m", "precipitation", "cloud_cover_low", "cloud_cover", "wind_speed_10m", "shortwave_radiation", "snow_depth", "soil_temperature_0cm"]
 
@@ -73,7 +75,28 @@ def corsa(lat, lon, q, anno):
     return serie, zc
 
 
+def salva(cartella):
+    """Mette da parte tempo e misure, per tarare il modello senza rileggere tutto."""
+    os.makedirs(cartella, exist_ok=True)
+    for cod, (nome, lat, lon, q) in STAZ.items():
+        mis = misure(cod, sorted({a for i in INVERNI for a in (i, i + 1)}))
+        for anno in INVERNI:
+            fine = min(dt.date(anno + 1, 3, 31), dt.date.today() - dt.timedelta(days=2))
+            st, d = scarica_json(f"https://historical-forecast-api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&start_date={anno}-10-25&end_date={fine}"
+                                 f"&hourly={','.join(VAR)}&models=icon_eu&timezone=UTC&wind_speed_unit=ms&elevation=nan&cell_selection=nearest", timeout=120, tentativi=3)
+            if st != 200:
+                print(nome, anno, str(d)[:150]); continue
+            h = d["hourly"]
+            giorni = sorted(g for g in mis if dt.date(anno, 10, 25) <= g <= fine)
+            np.savez_compressed(os.path.join(cartella, f"{cod}_{anno}.npz"), nome=nome, lat=lat, lon=lon, q=q, zc=d["elevation"], t0=h["time"][0],
+                                X=np.array([[np.nan if x is None else x for x in h[k]] for k in VAR], np.float32),
+                                giorni=[g.isoformat() for g in giorni], mis=np.array([[np.nan if mis[g][0] is None else mis[g][0], mis[g][1], mis[g][2]] for g in giorni], np.float32))
+            print(nome, anno, len(h["time"]), "ore", len(giorni), "misure", flush=True)
+
+
 def main():
+    if os.environ.get("SALVA"):
+        return salva(os.environ["SALVA"])
     tot = []
     for cod, (nome, lat, lon, q) in STAZ.items():
         mis = misure(cod, sorted({a for i in INVERNI for a in (i, i + 1)}))
