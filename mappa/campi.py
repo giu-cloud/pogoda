@@ -36,6 +36,32 @@ NOMI = [("T", "temperature_2m", 10), ("Td", "dew_point_2m", 10), ("pr", "precipi
         ("sw", "shortwave_radiation", 1), ("vis", "visibility", 0.01), ("T850", "temperature_850hPa", 10)]
 
 
+ESSENZIALI = ("T", "Td", "pr", "low", "nuv", "ws", "wd", "wg")
+
+
+def ripara(out):
+    """Riempie i buchi dei campi che la pagina non puo' fare a meno di avere: ogni cella prende il valore valido piu' vicino nel tempo."""
+    rotti = {}
+    for k in ESSENZIALI:
+        v, n = out[k], len(out["z"])
+        righe = [r if r else [None] * n for r in v]
+        for j in range(n):
+            buoni = [i for i, r in enumerate(righe) if r[j] is not None]
+            if len(buoni) == len(righe):
+                continue
+            if not buoni:
+                raise RuntimeError(f"campo {k} vuoto in una cella")
+            for i, r in enumerate(righe):
+                if r[j] is None:
+                    rotti[k] = rotti.get(k, 0) + 1
+                    if r is not v[i]:
+                        v[i] = r
+                    q = min(buoni, key=lambda b: abs(b - i))
+                    r[j] = righe[q][j]
+    if rotti:
+        print("campi riparati (valori mancanti):", rotti)
+
+
 def leggi(punti, modello, var=VAR, giorni=3, passati=2):
     tutti = []
     peso = math.ceil(len(var) / 10)
@@ -120,7 +146,8 @@ def coda(lat, lon, lato, g, modello, ora, var):
         if t < da or int(t[11:13]) % 3:
             continue
         r = valori(dati, i)
-        if any(v is None for v in r["T"]):
+        # l'ultima ora di un modello puo' arrivare a meta' (temperatura si', vento no): allora non si usa
+        if any(v is None for n_ in ESSENZIALI for v in r[n_]):
             continue
         for k in ("T", "Td"):
             r[k] = [None if v is None else round(v + 0.0065 * z[j], 2) for j, v in enumerate(r[k])]
@@ -198,8 +225,53 @@ def main():
         return
     lat, lon, _ = casa()
     for lato in LATI:
+        if lato <= 10 and 20 in LATI:
+            stringi(20, lato)
+            continue
         campo(lat, lon, lato, ora)
         manto(lat, lon, lato, ora)
+
+
+def stringi(da, a):
+    """Campi e manto della carta stretta ricavati da quella piu' larga: il modello ha celle di 2,3 km e non saprebbe dire di piu'."""
+    cart = os.path.join(QUI, "uscita" + SUF)
+    try:
+        c = json.load(open(os.path.join(cart, f"campi_{da}.json")))
+    except Exception as ex:
+        print(f"campi {a} km: carta da {da} non leggibile ({type(ex).__name__})")
+        return
+    g, G_ = c["G"], ngrid(a)
+    pesi = []
+    for r in range(G_):
+        for q in range(G_):
+            y, x = ((.5 + (i / (G_ - 1) - .5) * a / da) * (g - 1) for i in (r, q))
+            y0, x0 = min(g - 2, int(y)), min(g - 2, int(x))
+            fy, fx = y - y0, x - x0
+            pesi.append([(y0 * g + x0, (1 - fy) * (1 - fx)), (y0 * g + x0 + 1, (1 - fy) * fx), ((y0 + 1) * g + x0, fy * (1 - fx)), ((y0 + 1) * g + x0 + 1, fy * fx)])
+
+    def med(v, cifre=0):
+        if v is None:
+            return None
+        f = []
+        for p in pesi:
+            q = [(v[i], w) for i, w in p if v[i] is not None and w > 1e-9]
+            f.append(round(sum(x * w for x, w in q) / sum(w for _, w in q), cifre) if q else None)
+        return f
+    out = {**c, "G": G_, "z": med(c["z"])}
+    for nome, _, _ in NOMI:
+        out[nome] = [med(r, 1 if nome in ("T", "Td", "pr") else 0) for r in c[nome]]
+    # la direzione si media come vettore
+    out["wd"] = []
+    for ws, wd in zip(c["ws"], c["wd"]):
+        U = [uv(max(v or 0, .3), d or 0) for v, d in zip(ws, wd)]
+        out["wd"].append([round(math.degrees(math.atan2(-x, -y)) % 360) for x, y in zip(med([u for u, _ in U], 3), med([v for _, v in U], 3))])
+    json.dump(out, open(os.path.join(cart, f"campi_{a}.json"), "w"), separators=(",", ":"))
+    try:
+        m = json.load(open(os.path.join(cart, f"manto_{da}.json")))
+        json.dump({**m, "sd": med(m["sd"], 1), "z": med(m["z"])}, open(os.path.join(cart, f"manto_{a}.json"), "w"), separators=(",", ":"))
+    except Exception as ex:
+        print(f"manto {a} km: {type(ex).__name__}")
+    print(f"campi {a} km: ricavati dalla carta da {da} km")
 
 
 def manto(lat, lon, lato, ora):
@@ -312,6 +384,7 @@ def campo(lat, lon, lato, ora):
         riga(k, r, grad(r["T"]))
     n = out["hh"][-1] + 1
     out["ore"] = n
+    ripara(out)
     os.makedirs(os.path.join(QUI, "uscita" + SUF), exist_ok=True)
     json.dump(out, open(os.path.join(QUI, "uscita" + SUF, f"campi_{lato}.json"), "w"), separators=(",", ":"))
     print(f"campi {lato} km: {usato}, {n} ore, quote celle {min(a for a in z if a is not None):.0f}-{max(a for a in z if a is not None):.0f} m, gradienti {min(out['gamma'])}..{max(out['gamma'])}")

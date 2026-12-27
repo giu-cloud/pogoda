@@ -17,6 +17,21 @@ def valori(pg, nome, vista):
         pg.wait_for_timeout(700)
     def stato():
         return f"colore {pg.evaluate(pieni, 'ov')} radar {pg.evaluate(pieni, 'rd')} [{pg.evaluate("document.querySelector('#leg .lt').innerText.replace(/\\s+/g,' ')")}]"
+    # ogni carta si deve aprire, e ogni tocco deve aprire i valori del punto
+    esiti = []
+    for k in pg.evaluate("[...document.querySelectorAll('#scale button')].map(b=>b.dataset.k)"):
+        pg.evaluate("k=>document.querySelector('#scale button[data-k=\"'+k+'\"]').click()", k); pg.wait_for_timeout(500)
+        aperta = pg.evaluate("document.querySelector('#scale button[aria-pressed=true]').dataset.k")
+        r = pg.evaluate("(()=>{const r=document.getElementById('mw').getBoundingClientRect();return [r.left+r.width*.4,r.top+r.height*.62]})()")
+        tocchi = []
+        for d in (0, 60):
+            pg.mouse.click(r[0] + d, r[1] - d); pg.wait_for_timeout(150)
+            tocchi.append(pg.evaluate("document.getElementById('info').classList.contains('on')&&document.getElementById('info').innerText.length>60"))
+        if k in ("20", "7"): pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}_{k}km.png"))
+        pg.evaluate("document.getElementById('infox')&&document.getElementById('infox').click()")
+        esiti.append(f"{k}: {'ok' if aperta == k else 'NON SI APRE'} tocchi {tocchi}")
+    pg.evaluate("document.querySelector('#scale button').click()"); pg.wait_for_timeout(400)
+    print(nome, vista, "carte:", " | ".join(esiti), flush=True)
     print(nome, vista, "apertura:", stato(), flush=True)
     tocca(17); print("   radar spento:", stato(), flush=True)
     tocca(17); print("   radar riacceso:", stato(), flush=True)

@@ -27,7 +27,7 @@ function visti(){const rr=radarOra(),a=[];for(const i of ATT){const v=i===17?(rr
 let segue=true;
 function risolvi(){if(segue&&ora!==adessoH()){ora=adessoH();Q('cur').value=ora}
  const a=visti(),rr=radarOra(),f=a.filter(i=>i!==13&&!VELI.includes(i)&&!(rr&&i===5));strato=f.length?f[f.length-1]:rr?17:(a.length?a[a.length-1]:0)}
-let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=17,sel=null,giro=null,ACC=null,altri=false;
+let MD=null,C,N,H,dem,I,WX,AT,scalaK=null,im,ora=0,ora0=false,strato=17,sel=null,selL=null,giro=null,ACC=null,altri=false;
 const fkc=Q('fk'),fkx=fkc.getContext('2d');let FK=null;
 const cv=Q('ov'),cx=cv.getContext('2d'),lc=Q('lc'),lx=lc.getContext('2d'),pc=Q('pc'),px=pc.getContext('2d');
 const VENTO={},UV={};
@@ -44,36 +44,46 @@ function etichette(){const k=1/z;st.querySelectorAll('svg[data-k="'+scalaK+'"] t
  if(!t._a){const a=t.dataset.a.split(' ').map(Number);t._a=a;t._x=+t.getAttribute('x');t._y=+t.getAttribute('y')}
  t.setAttribute('x',t._a[0]+(t._x-t._a[0])*k);t.setAttribute('y',t._a[1]+(t._y-t._a[1])*k)})}
 // passaggio tra le carte: stessi metri per pixel, la casa resta dov'e'
-function cambia(k2){const l1=+scalaK,l2=+k2,hx=tx+S*z/2,hy=ty+S*z/2;z=z*l2/l1;tx=hx-S*z/2;ty=hy-S*z/2;carica(k2);part=[];testi();disegna()}
+function cambia(k2){const l1=+scalaK,l2=+k2,hx=tx+S*z/2,hy=ty+S*z/2;if(!carica(k2))return false;z=z*l2/l1;tx=hx-S*z/2;ty=hy-S*z/2;part=[];testi();disegna();return true}
+let fx_=null,fy_=null,avanti_=false;
 function scegli(){const l=+scalaK,i=LATI.indexOf(l);
  if(i<LATI.length-1){const f=LATI[i+1],z2=z*f/l,hx=tx+S*z/2,hy=ty+S*z/2,t2=hx-S*z2/2,u2=hy-S*z2/2;
-  if(z2>=1.15&&t2<=1&&u2<=1&&t2+S*z2>=VW-1&&u2+S*z2>=VH-1){cambia(String(f));return true}}
- if(i>0&&z<0.98){cambia(String(LATI[i-1]));return true}
+  const copre=t2<=1&&u2<=1&&t2+S*z2>=VW-1&&u2+S*z2>=VH-1;
+  // la casa non e' al centro dello schermo: se si continua a ingrandire dentro la carta piu' stretta ci si passa lo stesso, con un piccolo spostamento
+  const qx=((fx_==null?VW/2:fx_)-t2)/(S*z2),qy=((fy_==null?VH/2:fy_)-u2)/(S*z2),dentro=qx>.03&&qx<.97&&qy>.03&&qy<.97;
+  if((copre&&z2>=1.15)||(avanti_&&dentro&&z2>=1.45))return cambia(String(f))}
+ if(i>0&&z<0.98)return cambia(String(LATI[i-1]));
  return false}
-function zoomA(f,x,y){const z2=Math.max(zmin(),Math.min(+scalaK===LATI[LATI.length-1]?4:5,z*f));tx=x-(x-tx)*z2/z;ty=y-(y-ty)*z2/z;z=z2;scegli();applica();mosso()}
+function zoomA(f,x,y){const z2=Math.max(zmin(),Math.min(+scalaK===LATI[LATI.length-1]?4:5,z*f));tx=x-(x-tx)*z2/z;ty=y-(y-ty)*z2/z;z=z2;fx_=x;fy_=y;avanti_=f>1;scegli();applica();mosso()}
 function mosso(){px.clearRect(0,0,pc.width,pc.height);if(modoV==='f'&&flussoAttivo())frecce();linee();fiocchi();if(sel!=null)info()}
 // gesti: un dito sposta, due dita ingrandiscono, un tocco senza movimento sceglie il punto
 const dita=new Map();let tocco=null,pizzico=false;
-mw.addEventListener('pointerdown',e=>{mw.setPointerCapture(e.pointerId);dita.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(dita.size===1){tocco={x:e.clientX,y:e.clientY,t:Date.now()};pizzico=false}else{pizzico=true}mw.classList.add('tira')});
+// il primo dito di un gesto azzera quelli rimasti appesi (un "alzato" perso rendeva muti tutti i tocchi seguenti)
+mw.addEventListener('pointerdown',e=>{if(e.isPrimary)dita.clear();try{mw.setPointerCapture(e.pointerId)}catch(x){}dita.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(dita.size===1){tocco={x:e.clientX,y:e.clientY,t:Date.now(),fermo:true};pizzico=false}else{pizzico=true;if(tocco)tocco.fermo=false}mw.classList.add('tira')});
 mw.addEventListener('pointermove',e=>{const p=dita.get(e.pointerId);if(!p)return;const r=mw.getBoundingClientRect();
- if(dita.size===1){tx+=e.clientX-p.x;ty+=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;applica();mosso();return}
+ if(dita.size===1){if(tocco&&tocco.fermo&&Math.hypot(e.clientX-tocco.x,e.clientY-tocco.y)<(e.pointerType==='mouse'?5:14))return;if(tocco)tocco.fermo=false;tx+=e.clientX-p.x;ty+=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;applica();mosso();return}
  const [a,b]=[...dita.values()],d0=Math.hypot(a.x-b.x,a.y-b.y),m0=[(a.x+b.x)/2,(a.y+b.y)/2];p.x=e.clientX;p.y=e.clientY;
  const d1=Math.hypot(a.x-b.x,a.y-b.y),m1=[(a.x+b.x)/2,(a.y+b.y)/2];tx+=m1[0]-m0[0];ty+=m1[1]-m0[1];if(d0>0)zoomA(d1/d0,m1[0]-r.left,m1[1]-r.top)});
 function fine(e){if(!dita.has(e.pointerId))return;dita.delete(e.pointerId);if(dita.size)return;mw.classList.remove('tira');
- if(tocco&&!pizzico&&Math.hypot(e.clientX-tocco.x,e.clientY-tocco.y)<8&&Date.now()-tocco.t<500)tap(e);tocco=null;if(RD.vis&&strato!==17)rdDisegna();aggiornaFlusso()}
+ if(e.type==='pointerup'&&tocco&&!pizzico&&tocco.fermo&&Date.now()-tocco.t<1200)tap(e);tocco=null;if(RD.vis&&strato!==17)rdDisegna();aggiornaFlusso()}
 mw.addEventListener('pointerup',fine);mw.addEventListener('pointercancel',fine);
 mw.addEventListener('wheel',e=>{e.preventDefault();const r=mw.getBoundingClientRect();zoomA(Math.exp(-e.deltaY*0.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 mw.addEventListener('dblclick',e=>{const r=mw.getBoundingClientRect();zoomA(2,e.clientX-r.left,e.clientY-r.top)});
-function tap(e){const r=st.getBoundingClientRect();if(sel!=null){sel=null;info();return}
- const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(fx<0||fy<0||fx>1||fy>1)return;
- sel=Math.min(N-1,Math.floor(fy*N))*N+Math.min(N-1,Math.floor(fx*N));info()}
+// un tocco apre i valori del punto; un tocco altrove li sposta li'; un tocco sullo stesso punto o la x li chiude
+function tap(e){const r=st.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(fx<0||fy<0||fx>1||fy>1){sel=null;info();return}
+ if(sel!=null&&Math.hypot((fx-(sel%N+.5)/N)*r.width,(fy-(Math.floor(sel/N)+.5)/N)*r.height)<Math.max(22,r.width/N*.75)){sel=null;info();return}
+ sel=Math.min(N-1,Math.floor(fy*N))*N+Math.min(N-1,Math.floor(fx*N));selL=+scalaK;info()}
 // la prima carta (la piu' larga) si apre con circa 900 km di larghezza in vista: tutta la Polonia e i vicini, anche su un telefono in verticale
 function centra(){z=+scalaK===LATI[0]&&LATI[0]>=1000?Math.min(1,Math.max(zmin(),1.33*VW/S,(VH-margine())/S)):1;tx=(VW-S*z)/2;ty=margine()||(VH-S*z)/2}
 // carte nitide (3000 pixel) caricate dopo la pagina, se ci sono
 function nitida(k){const img=st.querySelector('img[data-k="'+k+'"]');if(!img||img._hd)return;img._hd=1;const i=new Image();i.onload=()=>{img.src=i.src};i.src='carta_'+k+'.jpg'}
-function carica(k){const m=MM.m[k];scalaK=k;
- if(!m.pronto){m.c.z=pul(m.c.z);['T','Td','pr','low','nuv','ws','wd','wg'].forEach(q=>{m.c[q]=m.c[q].map(pul)});
+// ore arrivate vuote: si prende la riga piena piu' vicina (il 27/12 un'ora senza vento bloccava tutte le carte ravvicinate)
+function righePiene(v){return v.map((r,i)=>{if(r&&r.some(x=>x!=null))return pul(r);for(let d=1;d<v.length;d++)for(const j of [i-d,i+d]){const q=v[j];if(q&&q.some(x=>x!=null))return pul(q)}throw new Error('campo vuoto')})}
+function togliCarta(k){const i=LATI.indexOf(+k);if(i>=0)LATI.splice(i,1);const b=document.querySelector('#scale button[data-k="'+k+'"]');if(b){b.disabled=true;b.style.opacity=.4}}
+// restituisce false se la carta non si puo' aprire: resta quella di prima
+function carica(k){const m=MM.m[k];if(!m.pronto){try{prepara(m,k)}catch(e){console.error('carta '+k,e);togliCarta(k);return false}}scalaK=k;monta(m,k);return true}
+function prepara(m,k){m.c.z=pul(m.c.z);['T','Td','pr','low','nuv','ws','wd','wg'].forEach(q=>{m.c[q]=righePiene(m.c[q])});
   ['p','cape','sw','vis','T850'].forEach(q=>{m.c[q]=(m.c[q]&&m.c[q].length&&m.c[q].some(r=>r&&r.some(x=>x!=null)))?m.c[q].map(r=>r&&r.some(x=>x!=null)?pul(r):null):null});
   const n=m.n,bin=atob(m.dem),d=new Uint16Array(n*n);for(let i=0;i<n*n;i++)d[i]=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);
   // interpolazione bicubica (Catmull-Rom) della griglia del modello: campi morbidi, senza quadretti
@@ -91,11 +101,11 @@ function carica(k){const m=MM.m[k];scalaK=k;
     for(let r=0;r<n;r++)for(let c=0;c<n;c++){const fx=Math.max(0,Math.min(nv-1.001,(c+.5)/n*nv-.5)),fy=Math.max(0,Math.min(nv-1.001,(r+.5)/n*nv-.5)),x0=Math.floor(fx),y0=Math.floor(fy),wx=fx-x0,wy=fy-y0,o=f*nv*nv;
      a[r*n+c]=(raw[o+y0*nv+x0]*(1-wx)+raw[o+y0*nv+x0+1]*wx)*(1-wy)+(raw[o+(y0+1)*nv+x0]*(1-wx)+raw[o+(y0+1)*nv+x0+1]*wx)*wy}
     at.push(a)}}
-  m.d=d;m.gi=gi;m.gw=gw;m.at=at;m.pronto=true;VENTO[k]={};UV[k]={}}
- C=m.c;espandi(C);N=m.n;H=C.ore;dem=m.d;I=m.gi;WX=m.gw;AT=m.at;ACC=m.acc||null;MD=null;if(m.md&&m.md.sd&&m.md.sd.length===C.z.length)MD={sd:m.md.sd.map(v=>v||0),z:m.md.z.map((v,i)=>v==null?C.z[i]:v)};cv.width=N;cv.height=N;im=cx.createImageData(N,N);
- if(!ora0){ora=adessoH();ora0=true}if(ora>H-1)ora=H-1;Q('cur').max=H-1;Q('cur').value=ora;sel=null;
+  m.d=d;m.gi=gi;m.gw=gw;m.at=at;espandi(m.c);VENTO[k]={};UV[k]={};m.pronto=true}
+function monta(m,k){C=m.c;N=m.n;H=C.ore;dem=m.d;I=m.gi;WX=m.gw;AT=m.at;ACC=m.acc||null;MD=null;if(m.md&&m.md.sd&&m.md.sd.length===C.z.length)MD={sd:m.md.sd.map(v=>v||0),z:m.md.z.map((v,i)=>v==null?C.z[i]:v)};cv.width=N;cv.height=N;im=cx.createImageData(N,N);
+ if(!ora0){ora=adessoH();ora0=true}if(ora>H-1)ora=H-1;Q('cur').max=H-1;Q('cur').value=ora;if(sel!=null&&(!selL||selL!==+k)){const l=selL||+k,x=.5+((sel%N+.5)/N-.5)*l/+k,y=.5+((Math.floor(sel/N)+.5)/N-.5)*l/+k;sel=x>0&&y>0&&x<1&&y<1?Math.floor(y*N)*N+Math.floor(x*N):null}selL=+k;
  document.querySelectorAll('#mw [data-k]').forEach(e=>{e.style.display=e.dataset.k===k?'':'none'});
- document.querySelectorAll('#scale button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ document.querySelectorAll('#scale button').forEach(b=>{const on=b.dataset.k===k;b.setAttribute('aria-pressed',on);if(on&&b.offsetWidth){const s=Q('scale');s.scrollLeft=b.offsetLeft-s.offsetLeft-(s.clientWidth-b.offsetWidth)/2}});
  risolvi();
  giorni();nitida(k)}
 function bl(a,k){const q=16*k;let v=0;for(let j=0;j<16;j++)v+=a[I[q+j]]*WX[q+j];return v}
@@ -355,7 +365,10 @@ function info(){const T=TXT[lang],mk=Q('mk');if(sel==null){Q('info').innerHTML='
   [T.visib,vis==null?'–':(vis<1?num(vis*1000,0)+' m':num(vis,vis<10?1:0)+' km')],[T.pressione,C.p&&C.p[ora]?num(bl(C.p[ora],sel)/10,0)+' hPa':'–']];
  if(ACC)righe.push([T.nuova,num(ACC[ora*N*N+sel],0)+' cm']);
  if(MD)righe.push([T.manto,num(manto(sel),0)+' cm']);
- Q('info').innerHTML='<div class="ig">'+righe.map(r=>'<span>'+r[0]+'</span><b>'+r[1]+'</b>').join('')+'</div>'}
+ Q('info').innerHTML='<button type="button" id="infox" aria-label="×">×</button><div class="ig">'+righe.map(r=>'<span>'+r[0]+'</span><b>'+r[1]+'</b>').join('')+'</div>';posaInfo()}
+// la scheda sta sotto i pulsanti; se coprirebbe il punto toccato va in basso
+function posaInfo(){const el=Q('info'),m=mw.getBoundingClientRect(),b=Q('barre').getBoundingClientRect(),y=ty+(Math.floor(sel/N)+.5)/N*S*z,h=el.offsetHeight,su=b.bottom-m.top+6;
+ el.style.top=(y>su-20&&y<su+h+26&&VH-h-52>su?Math.max(su,VH-h-52):su)+(largo.matches?0:0)+'px'}
 function scalaHtml(S,a,b,tacche,unita){return '<div class="scala" style="background:linear-gradient(90deg,'+S.filter(s=>s[0]>=a&&s[0]<=b).map(s=>'rgb('+s[1].map(Math.round).join(',')+') '+((s[0]-a)/(b-a)*100).toFixed(0)+'%').join(',')+')"></div><div class="tacche">'+tacche.map(t=>'<span>'+t+'</span>').join('')+'<span class="u">'+unita+'</span></div>'}
 function scalaClassi(S,unita){return '<div class="classi">'+S.map(x=>'<div><i style="background:rgb('+x[1].join(',')+')"></i>'+x[2]+'</div>').join('')+'<div class="u">'+unita+'</div></div>'}
 function legenda(i,T){
@@ -390,6 +403,7 @@ function testi(){const T=TXT[lang];risolvi();const a=visti();
  giorni();tempo();info()}
 document.addEventListener('click',e=>{
  {const w=e.target.closest('[data-w]');if(w){modoV=w.dataset.w;try{localStorage.setItem('pogoda_vento',modoV)}catch(x){}part=[];testi();aggiornaFlusso();return}}
+ if(e.target.closest('#infox')){sel=null;info();return}
  if(e.target.closest('#piub')){altri=!altri;testi();return}
  if(e.target.closest('#torna')){vaiOra(adessoH());return}
  const m=e.target.closest('[data-mostra]');if(m){const i=+m.dataset.mostra;ATT=ATT.filter(x=>x!==i&&x!==17).concat(i);vista('m');testi();disegna();return}
@@ -399,7 +413,7 @@ document.addEventListener('click',e=>{
  const i=+b.dataset.s;ATT=acceso(i)?ATT.filter(x=>x!==i):ATT.filter(x=>!(i==2&&x==17||i==17&&x==2)).concat(i);
  if(i==17&&acceso(17)){segue=true;ora=adessoH();rdSubito()}Q('cur').value=ora;testi();disegna()});
 function vaiOra(h){segue=h===adessoH();const s0=strato,m0=modelloOra();ora=h;Q('cur').value=h;disegna();if(strato!==s0||m0!==modelloOra()||strato==5||strato==7||strato==8)testi()}
-Q('scale').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;carica(b.dataset.k);centra();part=[];testi();disegna();applica();mosso()});
+Q('scale').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(!carica(b.dataset.k)){b.textContent+=' ⚠';return}centra();part=[];testi();disegna();applica();mosso()});
 Q('cur').addEventListener('input',e=>vaiOra(+e.target.value));
 function avanti(d){vaiOra(Math.max(0,Math.min(H-1,ora+d)))}
 Q('gg').addEventListener('click',e=>{const m=e.target.closest('em');if(m)vaiOra(+m.dataset.h)});
