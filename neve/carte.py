@@ -153,7 +153,7 @@ def stagione(lat, lon, lato, fino):
     if lato in STAGIONE:
         return STAGIONE[lato]
     inizio = max(dt.datetime(fino.year if fino.month >= 8 else fino.year - 1, 11, 1), fino - dt.timedelta(days=90))
-    giorni, g = (dt.datetime.utcnow().date() - inizio.date()).days, 5
+    giorni, g = (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None).date() - inizio.date()).days, 5
     s, n, o, e = riquadro(lat, lon, lato)
     p = [(n - r * (n - s) / (g - 1), o + c * (e - o) / (g - 1)) for r in range(g) for c in range(g)]
     var = ["temperature_2m", "dew_point_2m", "precipitation", "cloud_cover_low", "cloud_cover", "wind_speed_10m", "shortwave_radiation", "snow_depth"]
@@ -351,7 +351,7 @@ VERSIONE = 1
 
 def main():
     lat, lon, _ = casa()
-    adesso = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+    adesso = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None).replace(minute=0, second=0, microsecond=0)
     for lato in sorted(LATI):
         if lato > 300:
             continue

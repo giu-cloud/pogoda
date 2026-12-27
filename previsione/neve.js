@@ -37,7 +37,7 @@ function nvDisegna(){const el=document.querySelector('.lng[data-l="'+lang+'"] .n
   const mx=Math.max(passo===1?.5:1,...B.map(b=>Math.max(b[2],Math.min(b[3]||0,b[2]*3+1))))*1.06,Y=asse(mx,0,h);
   for(const b of B){const x=X(b[0])+(px_*(b[1]-b[0])>5?1:.4),w=Math.max(1,px_*(b[1]-b[0])-(px_*(b[1]-b[0])>5?2:.8)),y1=Y(b[2]);if(b[2]>=.03)g+='<path class="nb'+(b[1]<=s.ora+1?' ps':'')+'" d="M'+x.toFixed(1)+' '+(y+h)+'V'+(y1+Math.min(3,(y+h-y1)/2)).toFixed(1)+'q0 -'+Math.min(3,(y+h-y1)/2).toFixed(1)+' '+Math.min(3,w/2).toFixed(1)+' -'+Math.min(3,(y+h-y1)/2).toFixed(1)+'h'+Math.max(0,w-2*Math.min(3,w/2)).toFixed(1)+'q'+Math.min(3,w/2).toFixed(1)+' 0 '+Math.min(3,w/2).toFixed(1)+' '+Math.min(3,(y+h-y1)/2).toFixed(1)+'V'+(y+h)+'Z"/>';
    if(b[3]!=null&&b[3]>b[2]+.15){const y9=Y(Math.min(b[3],mx));g+='<line class="wk" x1="'+(x+w/2).toFixed(1)+'" x2="'+(x+w/2).toFixed(1)+'" y1="'+y1.toFixed(1)+'" y2="'+y9.toFixed(1)+'"/>'}
-   if(scritte&&b[2]>=.1)g+='<text class="nn" text-anchor="middle" x="'+(x+w/2).toFixed(1)+'" y="'+(Y(b[2])-3).toFixed(1)+'">'+num(b[2],b[2]<9.5?1:0)+'</text>'}
+   if(scritte&&b[2]>=.1)g+='<text class="nn'+(w<19?' st':'')+'" text-anchor="middle" x="'+(x+w/2).toFixed(1)+'" y="'+(Y(b[2])-3).toFixed(1)+'">'+num(b[2],b[2]<9.5?1:0)+'</text>'}
   if(!B.some(b=>b[2]>=.03))g+='<text class="nz" text-anchor="middle" x="'+(X0+X1)/2+'" y="'+(y+h/2+4)+'">'+T.nv_niente+'</text>';pann.push([y,h]);y+=h+16};
  const linea=(v,Y,c)=>{let d='',su=false;for(let i=i0;i<i1;i++){if(v[i]==null){su=false;continue}d+=(su?'L':'M')+(X(i)+px_).toFixed(1)+' '+Y(v[i]).toFixed(1);su=true}return '<path class="'+c+'" d="'+d+'"/>'};
  if(!nvLungo)barre(T.nv_p1,1,58,false);barre(T.nv_p3,3,62,!nvLungo);if(nvLungo)barre(T.nv_pg,24,62,true);
@@ -59,7 +59,7 @@ function nvDisegna(){const el=document.querySelector('.lng[data-l="'+lang+'"] .n
   if(im>s.ora&&D[im]>=.5)f+=' '+T.nv_f3.replace('{m}',nvF(D[im])).replace('{q}',nvOraLoc(s.t0+im*3600e3,{weekday:'long',hour:'2-digit',minute:'2-digit'}));
   let ip=-1;for(let i=s.ora+1;i<Math.min(n,s.ora+73);i++)if(s.cm[i]>=.1){ip=i;break}
   // attacca o fonde? quanta ne resta a terra dopo le prime sei ore, rispetto a quella caduta
-  if(ip>0&&s.d[0][ip-1]<.5){const j=Math.min(n-1,ip+5),cad=somma(ip,j+1),resta=s.d[0][j]-s.d[0][ip-1];f+=' '+(resta<.45*cad?T.nv_f4:T.nv_f5).replace('{g}',num(s.g[0][ip-1],1))}}
+  if(ip>0&&s.d[0][ip-1]<.5){const j=Math.min(n-1,ip+5),cad=somma(ip,j+1),resta=s.d[0][j]-s.d[0][ip-1];f+=' '+(resta<.45*cad?(s.g[0][ip-1]>.3?T.nv_f4:T.nv_f6):T.nv_f5).replace('{g}',num(s.g[0][ip-1],1))}}
  else f+=' '+(s.manca?T.nv_larga:T.rd_carica);
  const leg=linee.length>1?linee.slice().reverse().map(l=>'<span><i class="'+l[2]+'"></i>'+l[3]+'</span>').join('')+'<span><i class="nf"></i>'+T.nv_banda+'</span>':'';
  const y0=window.scrollY;
