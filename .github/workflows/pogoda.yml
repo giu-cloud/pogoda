@@ -51,7 +51,7 @@ jobs:
             export SITO=$s
             python3 archivio/giro.py || fallito=1
             python3 mappa/campi.py || fallito=1
-            python3 neve/neve.py || true
+            python3 neve/carte.py || true
             python3 previsione/motore.py || fallito=1
           done
           echo "fallito=$fallito" >> $GITHUB_ENV

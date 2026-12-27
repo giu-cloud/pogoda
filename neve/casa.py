@@ -3,7 +3,7 @@ Accanto alla casa, due pendii veri alla stessa quota entro tre chilometri e mezz
 import datetime as dt, json, math, os
 import numpy as np
 from comune.base import SUF, SITO
-from neve import modello as M, ombre as O, neve as NV
+from neve import modello as M, ombre as O, carte as NV
 
 LATO = 7
 

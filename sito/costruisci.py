@@ -98,7 +98,7 @@ def main():
         for f in sorted(os.listdir(bd)) if os.path.isdir(bd) else []:
             if f.startswith("base_") and f.endswith("_hd.jpg"):
                 shutil.copy(os.path.join(bd, f), os.path.join(dest, "carta_" + f[5:-7] + ".jpg"))
-        # neve a terra punto per punto (neve/neve.py): un'immagine per carta, letta dalla pagina solo quando serve
+        # neve a terra punto per punto (neve/carte.py): un'immagine per carta, letta dalla pagina solo quando serve
         nd = os.path.join(RADICE, "neve_dati")
         for f in sorted(os.listdir(nd)) if os.path.isdir(nd) else []:
             if f.startswith(("b_" if suf else "a_")) and f.endswith(".png"):
