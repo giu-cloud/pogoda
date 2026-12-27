@@ -2,6 +2,16 @@ name: mappa-base
 # Carte di base e atlante del vento di tutte le case: gira solo quando cambiano o a mano. Circa 20-30 minuti (deposito pubblico: minuti gratuiti).
 on:
   workflow_dispatch:
+    inputs:
+      cosa:
+        description: "tutto | solo_ombre"
+        default: "tutto"
+      solo:
+        description: "carte da rifare, in km, separate da virgole (vuoto = tutte)"
+        default: ""
+      case:
+        description: "case: a b"
+        default: "a b"
   push:
     branches: [main]
     paths: ["mappa/base.py", "mappa/geo.py", "mappa/vento.py", "mappa/solutore.py", "mappa/ne/**", ".github/workflows/mappa-base.yml"]
@@ -18,17 +28,24 @@ jobs:
       FIODOR_LAT: ${{ secrets.FIODOR_LAT }}
       FIODOR_LON: ${{ secrets.FIODOR_LON }}
       FIODOR_QUOTA: ${{ secrets.FIODOR_QUOTA }}
+      SOLO: ${{ github.event.inputs.solo }}
+      CASE: ${{ github.event.inputs.case || 'a b' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet rasterio numpy pillow scipy pyamg
       - name: carte
+        if: github.event.inputs.cosa != 'solo_ombre'
         run: |
-          for s in a b; do
+          for s in $CASE; do
             SITO=$s python3 mappa/base.py
           done
       - name: atlante del vento
+        if: github.event.inputs.cosa != 'solo_ombre'
         run: |
-          for s in a b; do SITO=$s python3 mappa/vento.py; done
+          for s in $CASE; do SITO=$s python3 mappa/vento.py; done
+      - name: sole e ombra di ogni versante
+        run: |
+          for s in a b; do SITO=$s python3 neve/ombre.py; done
       - name: salva
         run: |
           git config user.name "pogoda"

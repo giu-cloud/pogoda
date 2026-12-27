@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comune.base import casa, UA, SUF
-from mappa.geo import riquadro, LATI
+from mappa.geo import riquadro, LATI, SOLO
 
 QUI = os.path.dirname(__file__)
 NB = 3000   # pixel di lavoro (e della carta nitida per lo zoom)
@@ -346,6 +346,8 @@ def carta(lat, lon, quota, lato):
 def main():
     lat, lon, quota = casa()
     for lato in LATI:
+        if SOLO and lato not in SOLO:
+            continue
         ERRORI.clear()
         try:
             carta(lat, lon, quota, lato)

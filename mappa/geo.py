@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comune.base import CFG
 
 LATI = CFG["lati"]  # km di lato delle mappe di questa casa
+SOLO = [int(x) for x in os.environ.get("SOLO", "").split(",") if x.strip()]  # carte da rifare (vuoto = tutte)
 G = 13  # punti per lato della griglia dei campi meteo
 
 

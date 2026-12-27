@@ -12,7 +12,7 @@ import base64, json, os, sys, time
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from comune.base import SUF
-from mappa.geo import LATI
+from mappa.geo import LATI, SOLO
 from mappa.solutore import aggiusta, al_suolo
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -82,6 +82,8 @@ def atlante(lato):
 
 def main():
     for lato in LATI:
+        if SOLO and lato not in SOLO:
+            continue
         if lato > 300:
             continue  # la carta larga non ha l'atlante: a 500 km il rilievo non piega il vento in modo utile
         atlante(lato)
