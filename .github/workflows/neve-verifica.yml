@@ -1,0 +1,22 @@
+name: neve-verifica
+# A mano: confronta il modello della neve con lo spessore misurato dalle stazioni IMGW negli inverni passati. Circa 11 chiamate a Open-Meteo per stazione e inverno.
+on:
+  workflow_dispatch:
+    inputs:
+      inverni:
+        default: "2023,2024,2025"
+      dettaglio:
+        default: "690,625"
+permissions:
+  contents: read
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet numpy
+      - run: python3 neve/verifica.py
+        env:
+          INVERNI: ${{ github.event.inputs.inverni }}
+          DETTAGLIO: ${{ github.event.inputs.dettaglio }}
