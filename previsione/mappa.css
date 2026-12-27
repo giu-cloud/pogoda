@@ -138,3 +138,13 @@ body[data-v=a]::before{content:'';position:fixed;left:0;right:0;top:0;height:cal
 @media (min-width:600px) and (orientation:portrait){#testa .tt small{display:block}}
 #tl small{font-weight:500;color:var(--ink2);font-size:.8em}
 @media (max-width:420px){#gg em{font-size:.62rem;padding:0 1px 4px;letter-spacing:-.2px}}
+/* grafico della neve */
+.nvb{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.nvb button{font:600 .86rem system-ui,sans-serif;min-height:38px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}.nvb button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.nvs{width:6px}
+.nvf{margin:0 0 8px;line-height:1.45}.nevec svg{width:100%;height:auto;touch-action:pan-y;cursor:crosshair}.nevec svg text{font-size:10.5px}.nevec svg .nt{font-size:12px;font-weight:650;fill:var(--ink)}.nevec svg .nn{font-size:10px;font-weight:650;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}.nevec svg .nz{font-size:11.5px}.nevec svg .ng{font-weight:650;fill:var(--ink)}
+.nb{fill:var(--c5);background:var(--c5)}.nb.ps{fill-opacity:.45}.nc,.ns,.no{fill:none;stroke-linejoin:round}.nc{stroke:var(--ink);stroke-width:2.6}.ns{stroke:var(--c2);stroke-width:2}.no{stroke:var(--c1);stroke-width:2}.nf{fill:var(--ink);fill-opacity:.09}
+.na{stroke:var(--bad);stroke-width:1.5}.nevec .cur{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 2}
+.nvl i.nc,.nvl i.ns,.nvl i.no{height:3px;width:16px;vertical-align:3px}.nvl i.nc{background:var(--ink)}.nvl i.ns{background:var(--c2)}.nvl i.no{background:var(--c1)}.nvl i.nf{background:var(--ink);opacity:.15}.nvl i.wk{width:2px;height:11px;background:var(--ink3);vertical-align:-2px}
+.nevec .mostra{margin-top:8px}
+#nvqui{grid-column:1/-1;pointer-events:auto;min-height:40px;margin-top:4px;font:600 .88rem system-ui,sans-serif;border:0;border-radius:10px;background:#2a2118;color:#fbf7ec;cursor:pointer}
+#vneve{padding:7px 11px}
+@media (max-width:430px){.vsw button{padding:7px 8px;font-size:.8rem}#vneve{padding:7px 8px}#testa{gap:6px}#testa .tt{padding:5px 9px 6px}#testa .tt b{letter-spacing:0;font-size:.98rem}.lsw button{padding:7px 8px}.lsw{gap:3px}}

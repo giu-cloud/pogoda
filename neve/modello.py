@@ -15,6 +15,7 @@ DZ = (0.07, 0.21, 0.72)              # strati del terreno, metri
 KG, CU, CF, ACQUA = 1.1, 2.6e6, 1.9e6, 0.28 * 1000 * LF   # conducibilita', capacita' (sgelato, gelato), calore di gelo dell'acqua del suolo (J/m3)
 ALB_SUOLO, ALB_NUOVA, ALB_VECCHIA = 0.20, 0.85, 0.50
 F = np.float32
+FONDO = 0.2                           # quanto bene la neve tocca il terreno (erba e aria in mezzo: meno di 1)
 
 
 def sole(lat, lon, t):
@@ -85,12 +86,17 @@ def h_suolo(T):
     return np.where(T > 0, T * CU, np.where(T < 0, T * CF - ACQUA, -0.2 * ACQUA))
 
 
+def superficie(S):
+    """Temperatura della superficie del terreno: la pelle del prato, o il terreno sotto la neve quando e' coperto."""
+    return np.where(S["I"] > .01, np.minimum(t_suolo(S["H"][0]), 0), S["Tsup"])
+
+
 def stato_nuovo(forma, Tsuolo=(6.0, 8.0, 9.0)):
     z = lambda v=0.0: np.full(forma, v, F)
     return {"I": z(), "L": z(), "d": z(), "Ts": z(), "alb": z(ALB_NUOVA), "H": np.stack([np.full(forma, float(h_suolo(np.array(t))), F) for t in Tsuolo]), "Tsup": z(Tsuolo[0])}
 
 
-def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4):
+def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, neve_mm=None):
     """Avanza lo stato di un'ora. T aria (C), ur (%), prec (mm/h), vento (m/s), sw globale in piano (W/m2), kt_h = (clearness, seno del sole),
     fatt = luce diretta sul versante / in piano, nuvE = copertura efficace (0-1). Restituisce i centimetri di neve fresca caduti nell'ora."""
     I, L, d, Ts, alb, H, Tsup = (S[k] for k in ("I", "L", "d", "Ts", "alb", "H", "Tsup"))
@@ -109,6 +115,8 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4):
     tw = bulbo(T, ur)
     fn = quota_neve(tw)
     neve, pioggia = prec * fn, prec * (1 - fn)
+    if neve_mm is not None:                                  # neve gia' decisa da chi chiama (mediana dei modelli)
+        neve, pioggia = neve_mm, np.maximum(prec - neve_mm, 0)
     fresca = neve * cm_per_mm(T) / 100                       # metri di neve fresca nell'ora
     U = np.maximum(vento, .5)
     rho = 1.293 * 273.15 / TK * 0.95
@@ -137,12 +145,12 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4):
         sotto = np.where(ce, Ts, Tg[0])
         cond = np.where(ce, kn / np.clip(d / 2, .01, .08), KG / (DZ[0] / 2))
         assorbe = np.where(ce, sole_neve, arriva * (1 - ALB_SUOLO))
-        ch0 = .16 / (math.log(10 / .003) * math.log(2 / .0004))
+        ch0 = .16 / (math.log(10 / .01) * math.log(2 / .001))
         X = np.where(ce, np.minimum(Tsup, 0), Tsup)
         umido = np.where(ce, 1.0, 0.5)
         for it in range(4):
             Ri = G * 2 * (T - X) / (TK * U ** 2)
-            fs = np.where(Ri >= 0, np.maximum(1 - 5 * np.minimum(Ri, .19), .05) ** 2, np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
+            fs = np.where(Ri >= 0, 1 / (1 + 10 * np.clip(Ri, 0, 5)), np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
             c = rho * ch0 * fs * U
             lat = np.where(X >= 0, LV, LS) * .622 / 950 * umido
             e0 = es(X)
@@ -154,7 +162,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4):
             X = np.where(ce, np.minimum(X, 0), X)
         # sulla neve a zero gradi cio' che avanza fonde
         Ri = G * 2 * (T - X) / (TK * U ** 2)
-        fs = np.where(Ri >= 0, np.maximum(1 - 5 * np.minimum(Ri, .19), .05) ** 2, np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
+        fs = np.where(Ri >= 0, 1 / (1 + 10 * np.clip(Ri, 0, 5)), np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
         c = rho * ch0 * fs * U
         vap = c * .622 / 950 * umido * (ea - es(X))            # kg/m2/s (positivo = brina)
         netto = assorbe + .98 * (lw_in - SB * (X + 273.15) ** 4) + c * CP * (T - X) + np.where(X >= 0, LV, LS) * vap
@@ -163,7 +171,8 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4):
         Tsup = X.astype(F)
         # terreno <-> neve
         res = np.where(ce, np.minimum(d / 2, .5) / kn, 0) + DZ[0] / 2 / KG
-        dal_suolo = np.where(ce, (Tg[0] - Ts) / res, 0)
+        # suolo sopra zero: la base della neve sta a zero e fonde da sotto; suolo gelato: scambio lento attraverso la neve
+        dal_suolo = np.where(ce, np.where(Tg[0] > 0, Tg[0] * KG / (DZ[0] / 2) * FONDO, (Tg[0] - Ts) / res), 0)
         # calore del manto: prima si porta a zero, poi fonde
         E = I * CI * Ts + dts * np.where(ce, giu + dal_suolo + avanza + pioggia / 3600 * CW * np.maximum(T, 0), 0)
         fonde = np.where(ce, np.clip(np.maximum(E, 0) / LF, 0, I), 0)

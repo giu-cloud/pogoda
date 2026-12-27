@@ -301,6 +301,13 @@ def main():
         return
     ris = calcola(prev, oss, quota)
     ris["lungo"] = lungo_ris(ultimo("lungo"))
+    try:
+        from neve.casa import serie
+        ris["neve"] = serie(ris, lat, lon)
+    except Exception as ex:
+        from comune.base import pulisci
+        ris["neve"] = None
+        print("grafico della neve non riuscito:", pulisci(f"{type(ex).__name__}: {ex}", lat, lon)[:300])
     # posizione delle stazioni sulle carte, come frazioni del quadrato (niente coordinate della casa nei file)
     ris["mappa_stazioni"] = {}
     mappa = {}
@@ -323,6 +330,9 @@ def main():
             fm = os.path.join(radice, "uscita" + SUF, f"manto_{lato}.json")
             if os.path.exists(fm):
                 mappa[str(lato)]["manto"] = json.load(open(fm))
+            fn = os.path.join(QUI, "..", "neve_dati", f"{'b' if SUF else 'a'}_{lato}.json")
+            if os.path.exists(fn):
+                mappa[str(lato)]["neve"] = {k: v for k, v in json.load(open(fn)).items() if k != "firma"}
             fv = os.path.join(radice, "base" + SUF, f"vento_{lato}.json")
             if os.path.exists(fv):
                 mappa[str(lato)]["vento"] = json.load(open(fv))

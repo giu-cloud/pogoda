@@ -781,14 +781,16 @@ def corpo(ris, l, mappa):
     met += g14(lungo, ore) if len(ore) >= 24 else ""
     mm = NOMI_MODELLI.get(mappa[min(mappa, key=int)]["campi"].get("modello"), "–") if mappa else "–"
     note = "".join(f"<li>{n.format(mm=mm)}</li>" for n in tr("note")[: 5 if mappa else 4])
-    segna = ""
+    nevec = f'<div class="card nvcard"><h2>❄ {tr("nv_tit")}{grande()}</h2><div class="nevec"></div></div>' if ris.get("neve") and mappa else ""
+    if nevec:
+        neve_ = ""
     return f"""<script>function oraVera(){{document.querySelectorAll('script.ore-casa').forEach(sc=>{{const L=JSON.parse(sc.textContent),d=new Date(),k=d.toISOString().slice(0,13)+':00';let r=null;for(const x of L)if(x[0]<=k)r=x;if(!r)return;const c=sc.closest('.card')||sc.parentNode;const b=c.querySelector('[data-ora-t]'),m=c.querySelector('[data-ora-m]');if(b)b.textContent=r[1]+'°';if(m)m.innerHTML=r[2];const q=x=>c.querySelector(x);if(q('[data-ora-v]')){{q('[data-ora-v]').textContent=r[3];q('[data-ora-r]').textContent=r[4];q('[data-ora-d]').textContent=r[5];q('[data-ora-fr]').style.transform='rotate('+r[6]+'deg)'}}}})}}addEventListener('load',oraVera);setInterval(oraVera,600000);
 function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d.querySelector('line.adesso');if(a)d.scrollLeft=Math.max(0,+a.dataset.x-70)}})}}addEventListener('load',alAdesso)</script>
 <div class="lng" data-l="{l}">
 <h1>{e(CFG['titolo'][l])} · {f(ris['quota'])} m</h1>
 <p class="sub">{tr('sub', g=GIORNI[gen.weekday()], d=gen.strftime('%d.%m'), h=gen.strftime('%H:%M'), l=letta, n=len(ris['modelli']))}</p>
 {tessere(ore)}
-{segna}
+{nevec}
 <div class="card"><h2>{tr('adesso')}</h2>{blocco_adesso(ris)}</div>
 {met}
 {allerte}
@@ -805,7 +807,9 @@ function alAdesso(){{document.querySelectorAll('.scorri').forEach(d=>{{const a=d
 # ---------------- mappa ----------------
 _QUI = __import__("os").path.dirname(__import__("os").path.abspath(__file__))
 CSS_MAPPA = open(__import__("os").path.join(_QUI, "mappa.css"), encoding="utf-8").read()
-JS_MAPPA = open(__import__("os").path.join(_QUI, "mappa.js"), encoding="utf-8").read()
+JS_MAPPA = open(__import__("os").path.join(_QUI, "mappa.js"), encoding="utf-8").read().rstrip()
+assert JS_MAPPA.endswith("})();")
+JS_MAPPA = JS_MAPPA[:-5] + open(__import__("os").path.join(_QUI, "neve.js"), encoding="utf-8").read() + "\n})();"
 
 
 def svg_mappa(ris, mappa, lato):
@@ -862,9 +866,9 @@ def blocco_mappa(ris, mappe):
     chiavi = sorted(mappe, key=lambda k: -int(k))
     primo = mappe[chiavi[0]]["campi"]
     suolo = next((o.get("suolo_cm") for o in ris["ore"][:3] if o.get("suolo_cm") is not None), None)
-    dati = {"casa": CFG["casa"], "q": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "quota": round(ris["quota"]), "suolo": suolo, "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi, "nomi": NOMI_MODELLI,
+    dati = {"casa": CFG["casa"], "q": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "quota": round(ris["quota"]), "suolo": suolo, "neve": ris.get("neve"), "modello": NOMI_MODELLI.get(primo.get("modello"), primo.get("modello")), "k": chiavi, "nomi": NOMI_MODELLI,
             "rd": {"u": "https://raw.githubusercontent.com/giu-cloud/pogoda/radar/", "s": SITO} if any(int(k) >= 500 for k in chiavi) else None,
-            "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto"),
+            "m": {k: {"n": m["base"]["n"], "dem": m["base"]["dem"], "c": m["campi"], "v": m.get("vento"), "md": m.get("manto"), "nv": m.get("neve"),
                 "nm": NOMI_MODELLI.get(m["campi"].get("modello"), m["campi"].get("modello"))} for k, m in mappe.items()}}
     scale = "".join(f'<button type="button" data-k="{k}">{k} × {k} km</button>' for k in chiavi)
     strati_img = "".join(f'<img data-k="{k}" alt="" src="data:image/jpeg;base64,{mappe[k]["jpg"]}">' for k in chiavi)
@@ -906,7 +910,7 @@ def pagina(ris, mappa=None):
     mappa = {k: m for k, m in (mappa or {}).items() if m.get("base") and m.get("campi") and m.get("jpg")} or None
     corpi = "".join(corpo(ris, l, mappa) for l in ("pl", "it"))
     vsw = ('<div class="vsw" id="vsw" role="tablist"><button type="button" role="tab" data-v="m" aria-pressed="true">Mapa</button>'
-           '<button type="button" role="tab" data-v="a" aria-pressed="false">Prognoza</button></div>')
+           '<button type="button" role="tab" data-v="a" aria-pressed="false">Prognoza</button><button type="button" id="vneve" aria-label="śnieg / neve">❄</button></div>')
     lsw = '<div class="lsw"><button type="button" data-l="pl" aria-pressed="true">PL</button><button type="button" data-l="it" aria-pressed="false">IT</button></div>'
     testa = f"""<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

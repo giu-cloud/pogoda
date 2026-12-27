@@ -389,7 +389,7 @@ function testi(){const T=TXT[lang];risolvi();const a=visti();
   '<div id="piul"'+(altri?'':' hidden')+'><p>'+T.scegli+'</p>'+V.map(i=>'<button type="button" class="voce" data-s="'+i+'" aria-pressed="'+acceso(i)+'"'+(presente(i)?'':' disabled')+col(i)+'><i aria-hidden="true">'+ICO[i]+'</i><span>'+nome(i)+(presente(i)||i==17?'':'<small>'+T.davicino+'</small>')+'</span><u aria-hidden="true">'+(acceso(i)?'✓':'')+'</u></button>'+(i==5&&(acceso(5)||acceso(7))?modi(T):'')).join('')+'<button type="button" id="soloB">'+T.base+'</button></div>';
  if(altri)Q('piul').scrollTop=sc;
  document.querySelectorAll('#mw .casa-t').forEach(e=>{e.textContent=MM.casa[lang]+' '+MM.quota+' m'});
- let lg=T.leg[strato];if(strato==16)lg+=T.mantoF;if(strato==16&&MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.';
+ let lg=T.leg[strato];if(strato==16){if(MM.m[scalaK].nv)lg=T.nv_leg;else{lg+=T.mantoF;if(MM.suolo!=null)lg+=' '+T.suolo+': '+MM.suolo+' cm.'}}
  const rr=radarOra(),soffia=a.includes(5)||a.includes(7),ven=AT&&(soffia||a.includes(8));let st='';if(ven){const fr=Math.sqrt(froude(ora));st=' '+(fr>1?T.fr_alto:fr>0.4?T.fr_medio:T.fr_basso).replace('#',num(fr,fr<1?2:1))}
  // che cosa si sta guardando: il colore e, accanto, gli altri valori accesi con la loro forma
  const forma=i=>i==13?T.fo_linee:VELI.includes(i)?T.fo_velo:i==5?(modoV==='f'?T.fo_frecce:T.fo_scie):T.fo_numeri;
@@ -424,10 +424,10 @@ Q('play').addEventListener('click',()=>{if(giro){clearInterval(giro);giro=null;Q
 const cas=Q('cas'),largo=matchMedia('(min-width:900px) and (orientation:landscape)');
 function analisi(){return false}
 let vistaOra='m';
-function segna(v){if(v===vistaOra&&document.body.dataset.v===v)return;vistaOra=v;document.body.dataset.v=v;document.querySelectorAll('#vsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+function segna(v){if(v===vistaOra&&document.body.dataset.v===v)return;vistaOra=v;document.body.dataset.v=v;document.querySelectorAll('#vsw button[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
 function vista(v,secco){const altro=Q('altro');if(largo.matches){cas.scrollTo({top:0,behavior:'smooth'})}
  else window.scrollTo({top:v==='a'?altro.getBoundingClientRect().top+scrollY-58:0,behavior:secco?'auto':'smooth'});segna(v)}
-Q('vsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)vista(b.dataset.v)});
+Q('vsw').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)vista(b.dataset.v)});
 addEventListener('scroll',()=>{if(largo.matches)return;segna(scrollY>VH*.55?'a':'m');const f=scrollY>VH*.9;if(f!==fuoriVista){fuoriVista=f;aggiornaFlusso()}},{passive:true});
 // in basso restano sempre in vista i pulsanti, il tempo e l'inizio della legenda; il resto scorre
 function posa(){const b=Math.min(Q('sotto').offsetHeight,Q('leg').getBoundingClientRect().top-Q('sotto').getBoundingClientRect().top+(largo.matches?0:82));document.documentElement.style.setProperty('--sotto',b+'px')}

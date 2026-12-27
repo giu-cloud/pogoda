@@ -222,6 +222,9 @@ def main():
     fresco = bool(v) and (ora - dt.datetime.strptime(v[-1][5:18], "%Y%m%d_%H%M").replace(tzinfo=dt.timezone.utc)).total_seconds() < 900
     if os.environ.get("FORZA_PREVISIONI") != "1" and not fresco:
         print("campi: non e' un giro di previsioni")
+        for lato in LATI:
+            if lato <= 10 and 20 in LATI and not os.path.exists(os.path.join(QUI, "uscita" + SUF, f"campi_{lato}.json")):
+                stringi(20, lato)
         return
     lat, lon, _ = casa()
     for lato in LATI:

@@ -21,7 +21,7 @@ concurrency: pogoda
 jobs:
   giro:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30   # la prima volta la neve rifa tutta la stagione (circa 6 minuti)
     environment:
       name: github-pages
       url: https://giu-cloud.github.io/pogoda/
@@ -38,6 +38,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: memoria della neve
+        run: |
+          pip install --quiet numpy pillow
+          git clone -q --depth 1 -b neve "https://github.com/${{ github.repository }}.git" neve_dati 2>/dev/null || mkdir -p neve_dati
+          rm -rf neve_dati/.git
+          (cd neve_dati && find . -type f -name '*.json' | sort | xargs -r cat | sha1sum) > "$RUNNER_TEMP/neve_prima"
       - name: giro di tutte le case
         run: |
           fallito=0
@@ -45,6 +51,7 @@ jobs:
             export SITO=$s
             python3 archivio/giro.py || fallito=1
             python3 mappa/campi.py || fallito=1
+            python3 neve/neve.py || true
             python3 previsione/motore.py || fallito=1
           done
           echo "fallito=$fallito" >> $GITHUB_ENV
@@ -56,6 +63,17 @@ jobs:
           git diff --cached --quiet || git commit -q -m "Giro $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase --quiet
           git push
+      - name: salva la memoria della neve
+        continue-on-error: true
+        run: |
+          cd neve_dati
+          find . -type f -name '*.json' | sort | xargs -r cat | sha1sum > "$RUNNER_TEMP/neve_dopo"
+          if ls *.json >/dev/null 2>&1 && ! cmp -s "$RUNNER_TEMP/neve_prima" "$RUNNER_TEMP/neve_dopo"; then
+            git init -q -b neve && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+            git add -A && git commit -q -m "Neve $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" neve:neve
+            rm -rf .git
+          fi
       - name: prepara il sito
         run: python3 sito/costruisci.py
       - uses: actions/configure-pages@v5
