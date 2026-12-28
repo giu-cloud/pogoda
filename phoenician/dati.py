@@ -339,7 +339,8 @@ def icon(cart, prima):
 # ---------------------------------------------------------------- Phoenician e Kothon
 NOSTRI = [  # chiave, area dei file, maglia nel nome, nome, minuti fra gli istanti tenuti, pezzi per una corsa intera
     ("ph3", "tirreno-sud-palermo", "3km", "Phoenician 3 km", 60, 6, "3 km"),
-    ("ph1", "sicilia-no", "1km", "Phoenician 1 km", 30, 5, "1 km"),
+    # 28/12: il 1 km largo passa da sicilia-no a sicilia-nord (fino a Stromboli); l'espressione prende tutte e due
+    ("ph1", "sicilia-no(?:rd)?", "1km", "Phoenician 1 km", 30, 5, "1 km"),
     ("kot", "palermo-largo", "333m", "Kothon 333 m", 15, 4, "333 m"),
 ]
 
