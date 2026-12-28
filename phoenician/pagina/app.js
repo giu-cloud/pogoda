@@ -260,7 +260,7 @@ function righe() {
     const pc = x => Math.max(0, Math.min(100, (x - T0) / (T1 - T0) * 100));
     return `<button class="riga" role="radio" aria-checked="${k === mod}" data-k="${k}" aria-label="${MOD[k].l}, fino a ${fO.format(T[T.length - 1] * MIN)}"><span class="n">${MOD[k].n}</span><span class="t">${seg.filter(s => s[1] > T0).map(s => `<u style="left:${pc(s[0])}%;width:${Math.max(.8, pc(s[1]) - pc(s[0]))}%;background:${MOD[k].c}"></u>`).join("")}<i class="stecca ora0" style="left:${pc(Date.now() / MIN)}%"></i><i class="stecca q"></i></span></button>`;
   }).join("");
-  Q("righe").querySelectorAll("button").forEach(b => b.onclick = () => scegli(b.dataset.k));
+  Q("righe").querySelectorAll("button").forEach(b => b.onclick = () => { scelto = b.dataset.k; scegli(scelto); });
   let g = "", d = T0; const giorno = x => fG.format(x * MIN); let inizio = T0;
   for (let x = T0 + 15; x <= T1 + 15; x += 15) if (x > T1 || giorno(x) !== giorno(inizio)) { const w = (Math.min(x, T1) - inizio) / (T1 - T0) * 100; g += `<button data-t="${inizio}" style="left:${(inizio - T0) / (T1 - T0) * 100}%;width:${w}%">${w / 100 * Q("giorni").clientWidth > 44 ? giorno(inizio).replace(",", "") : w / 100 * Q("giorni").clientWidth > 24 ? giorno(inizio).slice(0, 3) : ""}</button>`; inizio = x; }
   Q("giorni").innerHTML = g; Q("giorni").querySelectorAll("button").forEach(b => b.onclick = () => { ferma_(); const a = +b.dataset.t; let x = a; while (oraLoc(x) !== 12 && x < a + 1440) x += 30; vai(giorno(x) === giorno(a) ? x : a + 60); scorriG(); });
@@ -361,7 +361,9 @@ function ricentra() { const c = map.getCenter(), z = map.getZoom(); map.invalida
 Q("b-graf").onclick = () => { const a = Q("pan").classList.toggle("aperto"); Q("b-graf").setAttribute("aria-expanded", a); Q("b-graf").textContent = a ? "Chiudi" : "Grafico"; ricentra(); if (a && !segnato) segna(punto.lat, punto.lon); grafico(); };
 
 /* ---- strati, pulsanti, info */
-const salva = () => { try { localStorage.pf2 = JSON.stringify({rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, extra: [...extra]}); } catch (e) {} };
+/* le scelte restano sul dispositivo: strati, colore, modello toccato, posizione della carta, punto. L'ora si ritrova solo entro 6 ore e se non e' passata. */
+let PRIMA = {}, partita = false, scelto = null; try { PRIMA = JSON.parse(localStorage.pf2 || "{}") || {}; } catch (e) {}
+const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, extra: [...extra]}); } catch (e) {} };
 function strati() {
   const ha = k => k === "onde" ? !!IDX.modelli.onde : true;
   const sw = (k, n, on, dis, sub) => `<button class="voce" role="switch" data-s="${k}" aria-checked="${!!on}" ${dis ? "disabled" : ""}><span>${n}${sub ? `<small>${sub}</small>` : ""}</span><i></i></button>`;
@@ -399,13 +401,24 @@ async function carica(prima) {
   if (!prima && d.fatto === IDX.fatto) return; IDX = d;
   for (const k in d.modelli) { const T = d.modelli[k].t, q = T.slice(1).map((x, i) => x - T[i]).sort((a, b) => a - b); d.modelli[k].passo = q[q.length >> 1] || 60; }
   const ora = Date.now() / MIN; T0 = Math.floor(ora / 60 - 3) * 60; const F = d.modelli.ecmwf || Object.values(d.modelli)[0]; T1 = Math.min(T0 + 7 * 1440 + 180, F.t[F.t.length - 1]); cur.max = Math.floor((T1 - T0) / 15);
-  if (prima) { mod = ["ph1", "ph3", "icon", "ecmwf"].find(k => istanti(k, ora)) || "ecmwf"; t = ora; const x = d.modelli.kot?.box || [37.93, 38.32, 13.03, 13.62]; map.fitBounds([[x[0], x[2]], [x[1], x[3]]], {animate: false, padding: innerWidth > innerHeight && innerHeight > 500 ? [70, 50] : [8, 8]}); } else { pez.clear(); SB.k = ""; if (!IDX.modelli[mod]) mod = "ecmwf"; }
-  righe(); scala(); vai(t); ridisegna(true); avvisa(); grafico();
+  if (prima) {
+    t = PRIMA.t > ora && PRIMA.t < T1 && Date.now() - PRIMA.quando < 6 * 3600e3 ? PRIMA.t : ora;
+    if (IDX.modelli[PRIMA.mod] && MOD[PRIMA.mod]) scelto = PRIMA.mod;
+    mod = [scelto, "ph1", "ph3", "icon", "ecmwf"].find(k => k && istanti(k, t)) || "ecmwf"; if (IDX.modelli[PRIMA.gmod] && MOD[PRIMA.gmod]) gmod = PRIMA.gmod;
+    if (!CAMPI[S.campo] || (S.campo === "onde" && !d.modelli.onde)) S.campo = "vento";
+    const x = d.modelli.kot?.box || [37.93, 38.32, 13.03, 13.62]; map.fitBounds([[x[0], x[2]], [x[1], x[3]]], {animate: false, padding: innerWidth > innerHeight && innerHeight > 500 ? [70, 50] : [8, 8]});
+    if (Array.isArray(PRIMA.c) && PRIMA.z > 0) map.setView(PRIMA.c, PRIMA.z, {animate: false});
+    if (Array.isArray(PRIMA.p)) punto = {lat: PRIMA.p[0], lon: PRIMA.p[1]};
+  } else { pez.clear(); SB.k = ""; if (!IDX.modelli[mod]) mod = "ecmwf"; }
+  righe(); scala(); vai(t); ridisegna(true); avvisa(); grafico(); if (prima && S.campo !== "vento") campo(S.campo);
 }
 try { const s = JSON.parse(localStorage.pf2 || "{}"); for (const k in s) if (k === "extra") extra = new Set(s.extra); else if (k in S) S[k] = s[k]; } catch (e) {}
 map.setView([38.19, 13.42], innerWidth > innerHeight ? 10.3 : 10.1);
 tela.terra.addTo(map); tela.campo.addTo(map); tela.segni.addTo(map); tela.frecce.addTo(map); aggiorna();
 new ResizeObserver(ricentra).observe(Q("vista"));
 matchMedia("(orientation:landscape)").addEventListener("change", () => setTimeout(() => { ricentra(); if (segnato) map.setView([punto.lat, punto.lon], map.getZoom(), {animate: false}); righe(); oraTesto(); grafico(); }, 120));
-carica(true).then(() => { if (Q("grafico").offsetParent) segna(punto.lat, punto.lon); anima(); }).catch(() => { Q("ora").textContent = "Previsione non disponibile"; Q("sotto").textContent = "Controlla la rete e riapri la pagina"; });
+let salvaT = 0; const salvaDopo = () => { clearTimeout(salvaT); salvaT = setTimeout(salva, 400); };
+["click", "pointerup", "input", "keyup"].forEach(q => document.addEventListener(q, salvaDopo, {passive: true, capture: true})); map.on("moveend", salvaDopo);
+document.addEventListener("visibilitychange", () => { if (document.hidden) salva(); }); addEventListener("pagehide", salva);
+carica(true).then(() => { partita = true; if (Array.isArray(PRIMA.p) || Q("grafico").offsetParent) segna(punto.lat, punto.lon); anima(); }).catch(() => { Q("ora").textContent = "Previsione non disponibile"; Q("sotto").textContent = "Controlla la rete e riapri la pagina"; });
 let vista_ = Date.now(); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - vista_ > 10 * MIN) { vista_ = Date.now(); carica(false).catch(() => {}); } }); setInterval(() => { if (!document.hidden) { vista_ = Date.now(); carica(false).catch(() => {}); } }, 20 * MIN);

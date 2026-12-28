@@ -6,6 +6,16 @@ from playwright.sync_api import sync_playwright
 BASE = "https://giu-cloud.github.io/pogoda/"
 USCITA = sys.argv[1]
 os.makedirs(USCITA, exist_ok=True)
+def memoria(pg, nome, vista):
+    """Sceglie neve a terra sulla carta da 20 km, chiude e riapre: deve ritrovare tutto."""
+    leggi = "[...document.querySelectorAll('#piu .att')].map(b=>b.dataset.s).join()+' su '+document.querySelector('#scale button[aria-pressed=true]').dataset.k+' km, ora '+document.getElementById('cur').value"
+    pg.evaluate("document.querySelector('#scale button[data-k=\"20\"]').click();document.querySelector('#piub').click();document.querySelector('#piul .voce[data-s=\"16\"]').click();document.querySelector('#piub').click()")
+    pg.evaluate("(()=>{const c=document.getElementById('cur');c.value=+c.value+20;c.dispatchEvent(new Event('input',{bubbles:true}))})()"); pg.wait_for_timeout(900)
+    prima = pg.evaluate(leggi); pg.reload(wait_until="load"); pg.wait_for_timeout(2500); dopo = pg.evaluate(leggi)
+    print(nome, vista, "memoria:", prima, "->", dopo, "OK" if prima == dopo else "DIVERSO", flush=True)
+    pg.evaluate("document.querySelector('#scale button').click();document.querySelector('#piub').click();document.querySelector('#soloB').click()"); pg.wait_for_timeout(800)
+
+
 def valori(pg, nome, vista):
     """Accende e spegne i valori come farebbe un dito: per ognuno quanti pixel colora la mappa e quanti ne ha il radar; poi le frecce."""
     pieni = """(id)=>{const c=document.getElementById(id);if(getComputedStyle(c).display==='none')return -1;try{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>20)n++;return n}catch(e){return 'illeggibile'}}"""
@@ -108,6 +118,7 @@ with sync_playwright() as p:
                 pg.screenshot(path=os.path.join(USCITA, f"{nome}_{vista}.png"))
                 if nome != "feodor":
                     valori(pg, nome, vista)
+                    memoria(pg, nome, vista)
                 if vista == "tel" and nome != "feodor":
                     pg.goto(url + "#analisi", wait_until="load", timeout=90000)
                     pg.reload(wait_until="load")

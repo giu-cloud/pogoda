@@ -7,6 +7,10 @@ function lingua(l){lang=l;document.body.dataset.l=l;if(window.alAdesso)setTimeou
  if(box){const h=document.querySelector('.lng[data-l="'+l+'"] h1'),t=document.getElementById('tt');if(h&&t){const p=h.textContent.split(' · ');t.innerHTML='<b>'+p[0]+'</b>'+(p[1]?'<small>'+p[1]+'</small>':'')}testi()}}
 document.querySelectorAll('.lsw button').forEach(b=>b.addEventListener('click',()=>lingua(b.dataset.l)));
 if(!box||!MM){lingua(lang);return}
+// quello che si e' scelto resta sul dispositivo (una memoria per ciascuna casa): valori accesi, carta e posizione, lingua, punto toccato, grafico della neve.
+// L'ora del cursore si ritrova solo se si torna entro 6 ore e non e' ancora passata; altrimenti si riparte da adesso, per non leggere come attuale un'ora vecchia.
+const RIC_K='pogoda_mappa_'+((MM.rd&&MM.rd.s)||'x');let RIC={};try{RIC=JSON.parse(localStorage.getItem(RIC_K))||{}}catch(e){}
+if(TXT[RIC.l])lang=RIC.l;
 const Q=id=>document.getElementById(id);
 const pul=a=>a.map(x=>x==null?0:x);
 // strati: 0 terreno, 1 nube, 2 pioggia, 3 neve, 4 neve accumulata, 5 vento, 6 temperatura (gruppo principale)
@@ -353,7 +357,8 @@ function giorni(){const t0=new Date(C.t0+':00Z');let s='';
  Q('gg').innerHTML=s}
 function tempo(){const t=new Date(C.t0+':00Z');t.setUTCHours(t.getUTCHours()+ora);
  let s;try{s=new Intl.DateTimeFormat(lang,{weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'}).format(t)}catch(e){s=t.toISOString().slice(5,16)}
- Q('tl').textContent=s;const g=(ora-adessoH())/24;if(g>=3)Q('tl').innerHTML+=' <small>'+TXT[lang][g>=5?'lontano':'medio']+'</small>'}
+ Q('tl').textContent=s;const g=(ora-adessoH())/24;if(g>=3)Q('tl').innerHTML+=' <small>'+TXT[lang][g>=5?'lontano':'medio']+'</small>';
+ if(ora!==adessoH())Q('tl').innerHTML+=' <button type="button" id="tnow">↺ '+TXT[lang].or_adesso+'</button>'}
 function rosa(u,v){const d=(Math.atan2(-u,-v)*180/Math.PI+360)%360;return(lang=='pl'?['N','NE','E','SE','S','SW','W','NW']:['N','NE','E','SE','S','SO','O','NO'])[Math.round(d/45)%8]}
 function info(){const T=TXT[lang],mk=Q('mk');if(sel==null){Q('info').innerHTML='';Q('info').classList.remove('on');mk.style.display='none';return}
  const p=punto(sel,ora),W=vento(ora),x=(sel%N+.5)/N*100,y=(Math.floor(sel/N)+.5)/N*100;
@@ -405,7 +410,7 @@ document.addEventListener('click',e=>{
  {const w=e.target.closest('[data-w]');if(w){modoV=w.dataset.w;try{localStorage.setItem('pogoda_vento',modoV)}catch(x){}part=[];testi();aggiornaFlusso();return}}
  if(e.target.closest('#infox')){sel=null;info();return}
  if(e.target.closest('#piub')){altri=!altri;testi();return}
- if(e.target.closest('#torna')){vaiOra(adessoH());return}
+ if(e.target.closest('#torna,#tnow')){vaiOra(adessoH());return}
  const m=e.target.closest('[data-mostra]');if(m){const i=+m.dataset.mostra;ATT=ATT.filter(x=>x!==i&&x!==17).concat(i);vista('m');testi();disegna();return}
  if(e.target.closest('#soloB')){ATT=[5,17];altri=false;vaiOra(adessoH());testi();return}
  const b=e.target.closest('#piu .att,#piul .voce');if(!b){if(altri&&!e.target.closest('#piu')){altri=false;testi()}return}
@@ -533,7 +538,14 @@ function risveglio(){if(document.hidden)return;if(segue&&ora!==adessoH())vaiOra(
 setInterval(risveglio,30000);document.addEventListener('visibilitychange',risveglio);addEventListener('pageshow',risveglio);addEventListener('online',()=>{rdSubito();risveglio()});
 document.addEventListener('click',e=>{if(e.target.closest('#rdr')){rdSubito();rdControlla();return}if(e.target.closest('#rdp')){if(RD.t){rdFermo()}else if(RD.idx)rdVia()}});
 document.addEventListener('input',e=>{if(e.target.id==='rds'){rdFermo();RD.i=+e.target.value;rdDisegna();rdAgg();rdTutte()}});
-carica(MM.k[0]);testi();posa();misura();centra();lingua(lang);disegna();applica();mosso();posa();rifai();
+if(Array.isArray(RIC.v))ATT=RIC.v.filter((i,j,a)=>VOCI.includes(i)&&a.indexOf(i)===j);
+if(!(RIC.k&&MM.m[RIC.k]&&carica(RIC.k)))carica(MM.k[0]);
+const stessaCarta=RIC.k===scalaK;
+if(RIC.o&&Date.now()-RIC.quando<6*3600e3){const i=Math.round((RIC.o-Date.parse(C.t0+':00Z'))/3600e3);if(i>adessoH()&&i<H){segue=false;ora=i;Q('cur').value=i}}
+if(stessaCarta&&Array.isArray(RIC.s)&&RIC.s.every(v=>v>0&&v<1)){sel=Math.floor(RIC.s[1]*N)*N+Math.floor(RIC.s[0]*N);selL=+scalaK}
+testi();posa();misura();centra();
+if(stessaCarta&&RIC.z>0&&RIC.x>0&&RIC.x<1&&RIC.y>0&&RIC.y<1){z=Math.max(zmin(),Math.min(5,RIC.z));tx=VW/2-RIC.x*S*z;ty=VH/2-RIC.y*S*z}
+lingua(lang);disegna();applica();mosso();posa();rifai();
 if(location.hash==='#analisi')setTimeout(()=>vista('a',true),50);
 
 // ---- colonna: allerte, satellite, fulmini e fronti (stesso ramo del radar, ogni 10 minuti) e lettura dei meteogrammi col dito

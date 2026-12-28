@@ -1,6 +1,6 @@
 // ---- neve: carta a terra punto per punto (sole, ombra, terreno) e grafico dedicato, per la casa e per il punto toccato
 // I quadri stanno in un'immagine PNG: rosso = spessore, verde = temperatura della superficie; i primi due quadri sono fissi (sole, versante).
-const NEVE=MM.neve||null,NVD={};let nvPosto='casa',nvLungo=false,nvP=null;
+const NEVE=MM.neve||null,NVD={};let nvPosto='casa',nvLungo=!!RIC.g,nvP=null;
 function nvCarta(k){const q=MM.m[k]&&MM.m[k].nv;if(!q)return null;const s=NVD[k];if(s&&s.px)return s;if(s&&(!s.err||Date.now()<s.err+15000))return null;
  const D=NVD[k]={q:q};const im=new Image();
  im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);D.w=c.width;D.dh=Math.round((Date.parse(MM.m[k].c.t0+':00Z')-Date.parse(q.t0+':00Z'))/3600e3);D.px=x.getImageData(0,0,c.width,c.height).data;
@@ -85,3 +85,11 @@ const info0=info;let nvSel=null;info=function(){info0();if(sel==null)return;cons
 const lingua3=lingua;lingua=function(l){lingua3(l);nvDisegna()};
 let nvW=0;new ResizeObserver(()=>{const el=document.querySelector('.lng[data-l="'+lang+'"] .nevec');if(el&&Math.abs(el.clientWidth-nvW)>4){nvW=el.clientWidth;nvDisegna()}}).observe(cas);
 nvDisegna();
+// ritrovato quello che c'era: lo strato della neve e la scheda del punto si ridisegnano con i quadri della neve
+if(acceso(16)){disegna();testi()}else if(sel!=null)info();
+if(RIC.p&&sel!=null){nvPosto='punto';nvPrendi()}
+function ricorda(){if(!(VW>0&&VH>0))return;const r=v=>Math.round(v*1e4)/1e4;
+ try{localStorage.setItem(RIC_K,JSON.stringify({v:ATT,l:lang,k:scalaK,z:r(z),x:r((VW/2-tx)/(S*z)),y:r((VH/2-ty)/(S*z)),o:segue?0:Date.parse(C.t0+':00Z')+ora*3600e3,s:sel==null?null:[r((sel%N+.5)/N),r((Math.floor(sel/N)+.5)/N)],g:nvLungo?1:0,p:nvPosto==='punto'?1:0,quando:Date.now()}))}catch(e){}}
+let ricT=0;const ricDopo=()=>{clearTimeout(ricT);ricT=setTimeout(ricorda,400)};
+['click','pointerup','pointercancel','input','wheel','keyup'].forEach(q=>document.addEventListener(q,ricDopo,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ricorda()});addEventListener('pagehide',ricorda);
