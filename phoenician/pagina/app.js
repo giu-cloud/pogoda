@@ -27,6 +27,11 @@ const LUT = {
   onde: mk([[0, [122, 178, 214]], [.5, [84, 158, 186]], [1, [70, 150, 120]], [1.5, [106, 172, 84]], [2.2, [196, 176, 70]], [3, [206, 122, 56]], [4, [182, 62, 70]], [6, [128, 50, 128]]], 256, 6),
   temperatura: Object.assign(mk([[0, [110, 80, 170]], [8, [80, 110, 200]], [14, [90, 170, 210]], [20, [110, 190, 140]], [26, [200, 205, 100]], [32, [230, 165, 70]], [38, [212, 90, 60]], [44, [160, 40, 70]], [52, [110, 20, 60]]], 256, 52), {min: -10}),
 };
+/* la stessa scala a fasce delle carte ferme di Phoenician: colori pieni ogni 2 nodi, piu' larghe sopra i 16 */
+const FASCE = [[0, [48, 18, 59]], [2, [66, 73, 177]], [4, [70, 125, 244]], [6, [49, 175, 245]], [8, [24, 217, 200]], [10, [56, 244, 145]], [12, [132, 255, 81]], [14, [188, 245, 52]], [16, [233, 213, 57]], [20, [254, 169, 51]], [24, [248, 114, 28]], [28, [223, 63, 8]], [34, [180, 27, 1]], [40, [122, 4, 3]]];
+LUT.fasce = (() => { const n = 701, a = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { let k = FASCE.length - 1; while (k && i / 10 < FASCE[k][0]) k--; a.set([...FASCE[k][1], 255], i * 4); } return {a, n, max: 70, min: 0}; })();
+const fasce = () => S.fasce && (S.campo === "vento" || S.campo === "raffica");
+const lut = () => LUT[fasce() ? "fasce" : S.campo === "raffica" ? "vento" : S.campo];
 const colore = (l, v) => { const i = Math.max(0, Math.min(l.n - 1, Math.round((v - l.min) / l.max * (l.n - 1)))) * 4; return `rgb(${l.a[i]},${l.a[i + 1]},${l.a[i + 2]})`; };
 const SCALE = {vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], pioggia: [[.5, 1, 3, 8, 15, 30], "mm/h"], onde: [[.5, 1, 1.5, 2, 3, 4], "m"], temperatura: [[0, 5, 10, 15, 20, 25, 30], "°C"], nubi: [[25, 50, 75, 100], "%"], temporali: [["possibili", "probabili", "forti"], ""]};
 
@@ -100,7 +105,7 @@ tela.campo = new Tela("campo", v => {
   FV = null; if (!IDX) return;
   const k = modCampo(), [, g, nome] = CAMPI[S.campo], F = finestraVista(k, g, v, t); if (!F) return;
   if (g === "v") FV = F; else if (g === "a") FV = finestraVista(mod, "v", v, t); else FV = F;
-  const P = 4, w = Math.ceil(v.W / P), h = Math.ceil(v.H / P), im = new ImageData(w, h), d = im.data, l = LUT[S.campo === "raffica" ? "vento" : S.campo], sx = (l.n - 1) / l.max;
+  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P), h = Math.ceil(v.H / P), im = new ImageData(w, h), d = im.data, l = lut(), sx = (l.n - 1) / l.max;
   const ci = new Int16Array(w), ca = new Float32Array(w), {NI, NJ, out} = F, U = out.u, V = out.v, X = g === "v" ? out.g : out[nome || "hs"], raf = S.campo === "raffica";
   for (let a = 0; a < w; a++) { const f = (v.lonDi((a + .5) * P) - F.L.lon0) / F.L.dlon - F.i0; if (f < -.5 || f > NI - .5) { ci[a] = -1; continue; } ci[a] = Math.max(0, Math.min(NI - 2, Math.floor(f))); ca[a] = Math.max(0, Math.min(1, f - ci[a])); }
   for (let b = 0; b < h; b++) {
@@ -116,9 +121,9 @@ tela.campo = new Tela("campo", v => {
   }
   fuori.width = w; fuori.height = h; fuori.getContext("2d").putImageData(im, 0, 0);
   const x = v.x, base = g === "a" && nome !== "tem"; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
-  x.globalAlpha = base ? .85 : S.carta ? .56 : .8; x.drawImage(fuori, 0, 0, w * P, h * P);
+  x.globalAlpha = base || fasce() ? .85 : S.carta ? .56 : .8; x.drawImage(fuori, 0, 0, w * P, h * P);
   // sulla terra il colore e' un velo (il rilievo deve restare leggibile); le onde sulla terra spariscono
-  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${g === "o" ? 1 : S.rilievo ? .66 : S.carta ? .74 : .5})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
+  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${g === "o" ? 1 : fasce() ? .2 : S.rilievo ? .66 : S.carta ? .74 : .5})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
 });
 /* cornice del modello e isobare: sotto i segni */
 window.sopraCampo = (v, libero) => {
@@ -279,7 +284,7 @@ function avvisa() {
   a.classList.toggle("on", !!msg); if (msg) { a.innerHTML = `<span>${msg}</span>${tasto ? `<button>${tasto}</button>` : ""}`; const y = a.querySelector("button"); if (y) y.onclick = az; }
 }
 function scala() {
-  const [v, u] = SCALE[S.campo], l = LUT[S.campo === "raffica" ? "vento" : S.campo];
+  const [v, u] = SCALE[S.campo], l = lut();
   Q("scala").innerHTML = v.map((x, i) => { const n = typeof x === "string" ? i + 1 : x, c = colore(l, n), [r, g, b] = c.match(/\d+/g).map(Number); return `<span class="${r * .3 + g * .59 + b * .11 > 150 ? "s" : ""}" style="background:${c}">${x}</span>`; }).join("") + (u ? `<em>${u}</em>` : "");
 }
 
@@ -363,15 +368,15 @@ Q("b-graf").onclick = () => { const a = Q("pan").classList.toggle("aperto"); Q("
 /* ---- strati, pulsanti, info */
 /* le scelte restano sul dispositivo: strati, colore, modello toccato, posizione della carta, punto. L'ora si ritrova solo entro 6 ore e se non e' passata. */
 let PRIMA = {}, partita = false, scelto = null; try { PRIMA = JSON.parse(localStorage.pf2 || "{}") || {}; } catch (e) {}
-const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, extra: [...extra]}); } catch (e) {} };
+const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, fasce: S.fasce, extra: [...extra]}); } catch (e) {} };
 function strati() {
   const ha = k => k === "onde" ? !!IDX.modelli.onde : true;
   const sw = (k, n, on, dis, sub) => `<button class="voce" role="switch" data-s="${k}" aria-checked="${!!on}" ${dis ? "disabled" : ""}><span>${n}${sub ? `<small>${sub}</small>` : ""}</span><i></i></button>`;
   Q("strati-c").innerHTML = `<h3>Colore sulla carta</h3><div class="campi" role="radiogroup">${Object.keys(CAMPI).filter(ha).map(k => `<button role="radio" data-c="${k}" aria-checked="${k === S.campo}">${CAMPI[k][0]}</button>`).join("")}</div>
-  <h3>Vento</h3>${sw("scie", "Scie animate", S.stile === "particelle")}${sw("frecce", "Frecce", S.stile === "frecce")}${sw("isobare", "Isobare", S.isobare)}
+  <h3>Vento</h3>${sw("fasce", "Fasce di colore", S.fasce, S.campo !== "vento" && S.campo !== "raffica", "colori netti, anche sulla terra")}${sw("scie", "Scie animate", S.stile === "particelle")}${sw("frecce", "Frecce", S.stile === "frecce")}${sw("isobare", "Isobare", S.isobare)}
   <h3>Carta</h3>${sw("rilievo", "Rilievo e curve di livello", S.rilievo)}${sw("carta", "Carta nautica", S.carta)}${sw("fondali", "Fondali", S.fondali, !S.carta, "20, 50, 200 m")}${sw("fari", "Fari, fanali, boe, porti", S.fari, !S.carta)}${sw("rotte", "Traghetti e traffico", S.rotte, !S.carta)}${sw("zone", "Zone vietate e riserve", S.zone, !S.carta)}`;
   Q("strati-c").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { campo(b.dataset.c); strati(); });
-  Q("strati-c").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const k = b.dataset.s; if (k === "scie") S.stile = S.stile === "particelle" ? "" : "particelle"; else if (k === "frecce") S.stile = S.stile === "frecce" ? "" : "frecce"; else S[k] = !S[k]; aggiorna(); strati(); });
+  Q("strati-c").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const k = b.dataset.s; if (k === "scie") S.stile = S.stile === "particelle" ? "" : "particelle"; else if (k === "frecce") S.stile = S.stile === "frecce" ? "" : "frecce"; else { S[k] = !S[k]; if (k === "fasce" && S.fasce) S.stile = "frecce"; } scala(); aggiorna(); strati(); });
 }
 function campo(k) {
   S.campo = k; const c = CAMPI[k];
