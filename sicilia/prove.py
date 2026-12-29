@@ -143,5 +143,15 @@ vale("fino a domani", R.quando(t(29, 15), t(30, 10), t(29, 10)), "dalle 15 alle 
 vale("una", R.quando(t(29, 13), t(29, 14), t(29, 10)), "verso le 13")
 vale("nomi", [R.vento_nome(x) for x in (0, 45, 90, 135, 180, 225, 270, 315, 350)], ["tramontana", "grecale", "levante", "scirocco", "ostro", "libeccio", "ponente", "maestrale", "tramontana"])
 
+print("9. Corsa nuova che comincia a meta' giornata (guasto del 29/12)")
+import numpy as np
+import serie as SR
+x = SR.Serie(); u0 = dt.datetime(2026, 12, 28, 23)
+x.ore_utc = [u0 + dt.timedelta(hours=k) for k in range(30)]; x.ore = [q.replace(tzinfo=dt.timezone.utc).astimezone(ROMA) for q in x.ore_utc]
+x.d = {k: np.ones((30, 2)) for k in ("T", "pio", "w")}; x.d["T"][:3] = np.nan; x.fonte = np.full((30, 2), "ec"); x.mare = {0: dict(hs=[1.] * 30, acqua=16.)}
+x.adesso = dt.datetime(2026, 12, 29, 10, 46)
+SR.taglia(x)
+vale("prime ore tolte", (x.ore_utc[0], len(x.ore), len(x.d["w"]), len(x.mare[0]["hs"])), (dt.datetime(2026, 12, 29, 2), 27, 27, 27))
+
 print("Tutto bene." if not errori else f"{len(errori)} prove fallite: {errori}")
 sys.exit(bool(errori))

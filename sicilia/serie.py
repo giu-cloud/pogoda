@@ -203,6 +203,41 @@ class Serie:
     pass
 
 
+def memoria(s, d, extra, m0):
+    """Le corse nuove cominciano a meta' giornata: le ore di oggi che non coprono piu' si prendono dal giro di prima (ore.npz),
+    cosi' massima e minima di oggi restano giuste. Poi si riscrive il file con le ore di oggi e dei due giorni dopo."""
+    f = os.path.join(os.path.dirname(os.path.abspath(extra)), "ore.npz")
+    t = np.array([(x - E0).total_seconds() for x in s.ore_utc])
+    n = len(s.luoghi)
+    if os.path.exists(f):
+        v = np.load(f)
+        if v["T"].shape[1] == n:
+            buco = np.isnan(d["T"]).any(1) | np.isnan(d["pio"]).any(1) | np.isnan(d["ur"]).any(1)
+            for i in np.where(buco & (s.ore_utc_arr <= np.datetime64(s.adesso)))[0]:
+                j = np.where(v["t"] == t[i])[0]
+                if len(j):
+                    for k in d:
+                        if k in v:
+                            d[k][i] = v[k][j[0]]
+                    s.fonte[i] = v["fonte"][j[0]]
+    buone = [i for i in range(min(48, len(t))) if np.isfinite(d["T"][i]).all() and np.isfinite(d["pio"][i]).all()]
+    np.savez_compressed(f, t=t[buone], fonte=s.fonte[buone], **{k: a[buone].astype(np.float32) for k, a in d.items()})
+
+
+def taglia(s):
+    """via le prime ore che nessuna corsa copre (tutte le liste restano allineate); le altre devono esserci per ogni luogo"""
+    ok = np.isfinite(s.d["T"]).all(1) & np.isfinite(s.d["pio"]).all(1) & np.isfinite(s.d["w"]).all(1)
+    h0 = int(ok.argmax())
+    if not ok[h0] or s.ore_utc[h0] > s.adesso:
+        raise SystemExit(f"serie: nessun dato per l'ora corrente ({s.adesso:%d/%m %H:%M} UTC); restano le pagine di prima")
+    s.d = {k: a[h0:] for k, a in s.d.items()}
+    s.ore, s.ore_utc, s.fonte = s.ore[h0:], s.ore_utc[h0:], s.fonte[h0:]
+    for m in s.mare.values():
+        for k in m:
+            if k != "acqua":
+                m[k] = m[k][h0:]
+
+
 def serie(cart, extra, ora=None):
     LL = luoghi()["luoghi"]
     n = len(LL)
@@ -269,6 +304,7 @@ def serie(cart, extra, ora=None):
         return r, f
     s = Serie()
     s.luoghi, s.ore_utc, s.oggi, s.adesso = LL, H, oggi, ora
+    s.ore_utc_arr = np.array(H, "datetime64[s]")
     s.ore = [t.replace(tzinfo=dt.timezone.utc).astimezone(ROMA) for t in H]
     # vento e temperatura dallo stesso modello nella stessa ora
     com = np.isfinite(V["ph1"]["u"]) & np.isfinite(V["ph1"]["T"]) & np.isfinite(V["ph1"]["g"]) if "ph1" in V else np.zeros((nh, n), bool)
@@ -290,6 +326,7 @@ def serie(cart, extra, ora=None):
     d["ns"] = np.nan_to_num(d["ns"])
     # neve: pioggia con temperatura al paese sotto 1 grado (stima; sopra i 600 m)
     d["neve"] = (d["T"] <= 1.0) & (d["pio"] >= .1)
+    memoria(s, d, extra, m0)
     # mare
     o = Pezzi(cart, "onde")
     s.mare = {}
@@ -322,7 +359,8 @@ def serie(cart, extra, ora=None):
     vela = np.clip(100 * (1 - (d["sd"] + d["sf"]) / chiaro) / .7, 0, 100)
     d["nub"] = np.where((mez > 12) & np.isfinite(vela), np.minimum(d["nub"], vela), d["nub"])
     d["alt"] = alt
-    s.pezzi = M
+    s.pezzi, s.mezzanotte = M, m0
+    taglia(s)
     s.corse = {k: p.m["corsa"][:11] for k, p in M.items() if p.m}
     return s
 

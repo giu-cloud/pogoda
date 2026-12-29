@@ -143,7 +143,7 @@ class Sito:
             print("bollettino non letto:", x); self.b = None
         self.corsa = max(dt.datetime.strptime(c, "%Y%m%d_%H") for c in s.corse.values())
         la, lo = np.array([l["la"] for l in self.L]), np.array([l["lo"] for l in self.L])
-        m0 = s.ore_utc[0]
+        m0 = s.mezzanotte
         A = np.stack([sr.sole_v(la, lo, m0 + dt.timedelta(minutes=5 * k)) for k in range(288)]) > -.833
         self.alba, self.tram = A.argmax(0) * 5, 1435 - A[::-1].argmax(0) * 5
         self.la, self.lo = la, lo
