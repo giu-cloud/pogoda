@@ -12,7 +12,7 @@ svg.i{display:block;flex:none}
 .salta{position:absolute;left:-999px}.salta:focus{left:8px;top:8px;background:#fff;padding:10px;z-index:9}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* testata */
-header.t{display:flex;align-items:center;gap:12px;padding:12px 16px 8px}
+header.t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px 8px}header.t .cerca{flex:1 0 100%;padding:0}header.t .trova{left:0;right:0}
 .nome{font:600 21px/1.2 var(--gar);color:var(--ink);text-decoration:none;white-space:nowrap}.nome i{color:var(--por);font-weight:500}
 header.t nav{margin-left:auto;display:flex;gap:4px}
 header.t nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;min-height:44px;padding:0 10px;display:flex;align-items:center;border-radius:12px}
@@ -80,13 +80,13 @@ footer{background:#F3EEE2;padding:18px 16px 26px;font-size:12.5px;color:var(--in
 @media(max-width:699px){.home .cerca{padding:0;margin:0}.home .trova{left:0;right:0}}
 /* tablet: a sinistra il paese, a destra la carta che resta ferma */
 @media(min-width:700px){
- header.t{padding:12px 20px;border-bottom:1px solid var(--filo)}
- header.t .cerca{flex:1;max-width:440px;padding:0}header.t .trova{left:0;right:0}header.t .campo{height:44px;border-radius:22px}
+ header.t{padding:0 20px;height:64px;flex-wrap:nowrap;border-bottom:1px solid var(--filo);position:sticky;top:0;background:var(--carta);z-index:40}
+ header.t .cerca{flex:1 1 0;max-width:440px;order:1}header.t nav{order:2}header.t .campo{height:44px;border-radius:22px}
  main.c{display:grid;grid-template-columns:minmax(330px,9fr) 11fr;align-items:start;padding-top:12px}
  main.c>div>*{grid-column:1}
- main.c .mappa{grid-column:2;grid-row:1/span 12;position:sticky;top:0;height:100vh;padding:12px 16px 16px 4px}
+ main.c .mappa{grid-column:2;grid-row:1/span 12;position:sticky;top:64px;height:calc(100vh - 64px);padding:2px 16px 14px 4px}
  main.c .mappa .fm{flex:1;aspect-ratio:auto}
- main.c .ap,main.c .viva .pin{display:none}
+ main.c .ap,main.c .viva .pin,main.c .viva+div,main.c .mappa .riga .s3{display:none}
  .vecchia{margin:12px 20px 0}
  .home .testa{align-items:flex-start}.home .testa .bot{width:auto;padding:0 20px}
  .isola a em{display:inline;font-style:normal;font-weight:600;margin-right:5px}
@@ -98,7 +98,8 @@ footer{background:#F3EEE2;padding:18px 16px 26px;font-size:12.5px;color:var(--in
 @media(min-width:1100px){
  main.c{display:grid;grid-template-columns:420px minmax(0,1fr) 380px;gap:0}
  main.c>.sx,main.c>.dx{display:flex;flex-direction:column}main.c>.sx{grid-column:1;grid-row:1}main.c>.dx{grid-column:3;grid-row:1}
- main.c .mappa{grid-column:2;grid-row:1;padding:12px 4px 16px}
- .adesso{order:0}
+ main.c .mappa{grid-column:2;grid-row:1;padding:2px 4px 14px}
+ main.h{display:grid;grid-template-columns:420px minmax(0,1fr);max-width:1320px;margin:0 auto;grid-auto-rows:min-content}
+ main.h section{grid-column:1;margin:0;max-width:none}main.h .isola1{grid-column:2;grid-row:1/span 6;padding-top:10px}main.h .quattro{grid-template-columns:repeat(2,minmax(0,1fr))}main.h .bot{max-width:none}main.h .testa .bot{width:100%}
 }
 @media print{.mappa,.cerca,nav,.tondo,.lk{display:none!important}}

@@ -4,7 +4,7 @@
   const Q = s => document.querySelector(s), R = document.documentElement.dataset.r || "./", mem = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage["sic-" + k] || "null"); localStorage["sic-" + k] = JSON.stringify(v); } catch (e) { return null; } };
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   // indice dei luoghi: [nome, indirizzo, lat, lon, comune o provincia, 1 = la pagina c'e', temperatura adesso]
-  let _l; const luoghi = () => _l ||= fetch(R + "luoghi.json").then(r => r.json()).then(d => { d.l.forEach(l => l.k = chiave(l[0])); return d; }).catch(() => { _l = null; return null; });
+  let _l; const luoghi = () => { if (!_l) _l = fetch(R + "luoghi.json").then(r => r.json()).then(d => { d.l.forEach(l => l.k = chiave(l[0])); return d; }).catch(() => { _l = null; return null; }); return _l; };
   const chiave = s => " " + s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’.\-\/]/g, " ").replace(/\b(san|sant|santa|santo|s|ss|santi|sta|sto)\b/g, "s").replace(/\s+/g, " ").trim();
   const campo = Q("#cerca"), lista = Q("#trova"); let giro = 0, su = -1;
   if (campo) {

@@ -61,6 +61,15 @@ def main():
         import subprocess, sys
         grezzo = "https://raw.githubusercontent.com/giu-cloud/pogoda/"
         subprocess.run([sys.executable, pf, os.path.join(SITO, "phoenician"), grezzo + "phoenician-base/", grezzo + "phoenician/"], check=False)
+    # il sito della Sicilia (prova): le pagine le scrive il giro "sicilia" nel suo ramo; se manca, il resto si pubblica lo stesso
+    try:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", "sicilia", "https://github.com/giu-cloud/pogoda.git", tmp + "/r"], check=True, timeout=180)
+            shutil.copytree(tmp + "/r/sito", os.path.join(SITO, "sicilia"), dirs_exist_ok=True)
+        print("sicilia: pagine prese dal ramo")
+    except Exception as e:
+        print("sicilia: pagine non disponibili:", e)
     # copia dell'ultimo radar dentro il sito: le pagine la usano solo se il ramo "radar" non risponde
     try:
         import urllib.request

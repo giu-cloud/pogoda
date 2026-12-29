@@ -46,7 +46,7 @@ SIMBOLI = {
 SPRITE = '<svg aria-hidden="true" style="position:absolute;width:0;height:0">' + "".join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in SIMBOLI.items()) + "</svg>"
 LENTE = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2D3A" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
 TRIANGOLO = '<svg aria-hidden="true" class="i" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>'
-LEGENDA = '<div><div class="leg" aria-hidden="true">' + "".join(f'<i style="background:rgb({",".join(str(round(x * .8 + 51)) for x in c)})"></i>' for _, c in carta.FASCE[:12]) + '</div><div class="legn"><span>0</span><span>11</span><span>22</span><span>33</span><span>52 km/h</span></div></div>'
+LEGENDA = '<div><div class="s3" style="margin-bottom:4px">Colori e frecce: il vento</div><div class="leg" aria-hidden="true">' + "".join(f'<i style="background:rgb({",".join(str(round(x * .8 + 51)) for x in c)})"></i>' for _, c in carta.FASCE[:12]) + '</div><div class="legn"><span>0</span><span>11</span><span>22</span><span>33</span><span>52 km/h</span></div></div>'
 e = html.escape
 num = R.num
 ico = lambda k, w, t="": f'<svg class="i" width="{w}" height="{w}"' + (f' role="img" aria-label="{t}"' if t else ' aria-hidden="true"') + f'><use href="#i-{k}"/></svg>'
@@ -72,8 +72,7 @@ def testata(titolo, descr, r, casa=False):
 <body{' class="home"' if casa else ""}>
 <a class="salta" href="#c">Vai alla previsione</a>
 {SPRITE}
-<header class="t"><a class="nome" href="{r}">{SITO}</a>{"" if casa else cerca if False else ""}{nav}</header>
-{"" if casa else cerca}''', cerca
+<header class="t"><a class="nome" href="{r}">{SITO}</a>{nav}{"" if casa else cerca}</header>''', cerca
 
 
 def piede(r):
@@ -168,7 +167,7 @@ class Sito:
         fr = R.frase(oo, i0, self.sera)
         att = R.attivita(oo, i0, self.rif, self.s.mare.get(i), av)
         ic = R.icona(o)
-        vn = "Quasi senza vento" if o["w"] < 3 else maiuscola(R.vento_nome(o["dir"]))
+        vn = "Calma" if o["w"] < 3 else maiuscola(R.vento_nome(o["dir"]))
         mm = lambda m: f"{m // 60}:{m % 60:02d}"
         testa, cerca = testata(f"{l['n']}: meteo ora per ora · Phoenician Sicilia", f"{l['n']}, {num(o['T'])}°. {fr}", r)
         m1, m2 = MODELLI[o["src"]], MODELLI["icon"]
@@ -214,7 +213,7 @@ class Sito:
         ma = f'''<section class="mappa"><div class="riga"><h2>Il vento qui intorno</h2><span class="s3">ore {self.adesso.hour}</span></div>
 <a class="fm" href="{r}carta/?{q}" data-viva="{r}carta/?{q}&in=1" aria-label="Apri la carta del vento"><img src="{r}{img}" alt="Carta del vento attorno a {e(l["n"])}" width="720" height="540" loading="lazy"><span class="pin"><span>{e(l["n"])}</span></span><span class="ap">Apri e ingrandisci</span></a>{LEGENDA}</section>'''
         dati = json.dumps(dict(t0=int(o["t"].timestamp()), corsa=int(self.corsa.replace(tzinfo=dt.timezone.utc).timestamp()),
-                               o=[[num(x["T"]), num(x["P"]), "Quasi senza vento" if x["w"] < 3 else maiuscola(R.vento_nome(x["dir"])), num(x["w"]), num(x["g"]), R.icona(x)] for x in oo[i0:i0 + 40]]), ensure_ascii=False, separators=(",", ":"))
+                               o=[[num(x["T"]), num(x["P"]), "Calma" if x["w"] < 3 else maiuscola(R.vento_nome(x["dir"])), num(x["w"]), num(x["g"]), R.icona(x)] for x in oo[i0:i0 + 40]]), ensure_ascii=False, separators=(",", ":"))
         self.scrivi(l["a"], f'''{testa}
 <div class="vecchia" id="vecchia" hidden role="status">Previsione non aggiornata: i dati hanno più di 30 ore.</div>
 <main class="c"><div class="sx">{sx}</div><div>{ma}</div><div class="dx">{dx}</div></main>
@@ -243,7 +242,7 @@ class Sito:
         tutto = [o for i in capi for o in P[i]]
         w = float(np.percentile([max(o["w"] for o in P[i]) for i in capi], 75))
         nome = R.vento_nome(R.media_dir([o for o in tutto if o["w"] >= .5 * w]))
-        g = max(max(o["g"] for o in P[i]) for i in capi)
+        g = sorted(max(o["g"] for o in P[i]) for i in capi)[-5]
         n = float(np.mean([o["nub"] for o in tutto if not o["notte"]] or [50]))
         cielo = "sole quasi ovunque" if n < 30 else "sole e nuvole" if n < 65 else "cielo spesso coperto"
         if max(bagn.values()) < .08:
@@ -265,6 +264,7 @@ class Sito:
                     for a in self.av[i]:
                         if k in a["chi"]:
                             c[a["k"]].append((a["liv"], i, a))
+            c = {a: v for a, v in c.items() if len(v) >= 3 or max(x[0] for x in v) >= 2}      # un comune solo appena sopra soglia non fa notizia
             if not c:
                 out.append((t, "Niente da segnalare", "nelle prossime 24 ore", 0)); continue
             q = max(c.values(), key=lambda v: (max(x[0] for x in v), len(v)))
@@ -280,7 +280,7 @@ class Sito:
         riq = (36.45, 38.92, 11.8, 15.85)
         w, h = carta.disegna(os.path.join(self.usc, "c/sicilia.webp"), self.campi, self.terre, riq, 1080, 60, 62)
         A = {l["a"]: i for i, l in enumerate(self.L)}
-        citta = ["palermo", "trapani", "castellammare-del-golfo", "messina", "catania", "siracusa", "ragusa", "agrigento", "enna", "cefalu", "sciacca", "gela", "lipari", "pantelleria"]
+        citta = ["palermo", "trapani", "messina", "catania", "siracusa", "ragusa", "agrigento", "enna", "cefalu", "sciacca", "gela", "lipari", "pantelleria"]
         pin = ""
         for a in citta:
             i = A[a]; l = self.L[i]; o = self.ore[i][self.i0]
@@ -289,7 +289,7 @@ class Sito:
             p = f'{num(o["pio"], 1) if o["pio"] >= .1 else "·"}|{"#B9D4F0" if o["pio"] >= .1 else "#fff"}'
             t = f'{num(o["T"])}°|{col(o["T"], ((5, "#CFDCF3"), (12, "#DCEAF0"), (18, "#E2EFD9"), (25, "#F6E7B8"), (32, "#F5CFA0"), (99, "#EDB3A6")))}'
             x, y = (l["lo"] - riq[2]) / (riq[3] - riq[2]) * 100, (riq[1] - l["la"]) / (riq[1] - riq[0]) * 100
-            pin += f'<a href="{l["a"]}/" style="left:{x:.1f}%;top:{y:.1f}%;background:{t.split("|")[1]}" data-t="{t}" data-v="{v}" data-p="{p}" aria-label="{e(l["n"])}"><em>{e(l["n"].split(" del")[0])}</em><span>{t.split("|")[0]}</span></a>'
+            pin += f'<a href="{l["a"]}/" style="left:{max(x, 5.5):.1f}%;top:{y:.1f}%;background:{t.split("|")[1]}" data-t="{t}" data-v="{v}" data-p="{p}" aria-label="{e(l["n"])}"><em>{e(l["n"].split(" del")[0])}</em><span>{t.split("|")[0]}</span></a>'
         uff = ""
         if self.b:
             g = self.adesso.date().isoformat(); z = [(s, bollettino.per_zone(self.b, [s], g)) for s in self.b["zone"]]
@@ -304,12 +304,12 @@ class Sito:
         zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.ZONE.items() if k != "sicilia")
         cat = "".join(f'<div class="carta"><span class="chi" style="margin:0">{t}</span><b>{e(n)}</b><span class="s3">{e(d)}</span></div>' for t, n, d, _ in self.categorie())
         self.scrivi("", f'''{testa}
-<main id="c">
+<main id="c" class="h">
 <section class="testa"><div><h1>Il tempo, paese per paese</h1><p class="s2" style="margin:6px 0 0">Tutta la Sicilia, con il vento calcolato a 1 km. Prova: i 391 comuni ci sono, le frazioni arrivano.</p></div>
 {cerca}
 <button class="bot p" id="qui"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span>Usa la mia posizione</span></button></section>
 <section id="posti" hidden><h2>I tuoi posti</h2><div class="pillole"></div></section>
-<section><div class="riga"><h2>Adesso in Sicilia</h2><span class="s3">ore {self.adesso.hour}</span></div>
+<section class="isola1"><div class="riga"><h2>Adesso in Sicilia</h2><span class="s3">ore {self.adesso.hour}</span></div>
 <p class="frase">{e(self.isola())}</p>
 <div class="seg" role="group" aria-label="Che cosa mostrare sulle città"><button data-c="t" aria-pressed="true">Temperatura</button><button data-c="v" aria-pressed="false">Vento</button><button data-c="p" aria-pressed="false">Pioggia</button></div>
 <div class="isola"><img src="c/sicilia.webp" width="{w}" height="{h}" alt="Carta del vento sulla Sicilia">{pin}</div>

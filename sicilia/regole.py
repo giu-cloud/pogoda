@@ -88,7 +88,7 @@ def cinque(x):
 
 
 def lista(p):
-    return p[0] if len(p) == 1 else ", ".join(p[:-1]) + " e " + p[-1]
+    return p[0] if len(p) == 1 else ", ".join(p[:-1]) + (" ed " if p[-1][:1] in "eE" else " e ") + p[-1]
 
 
 # ------------------------------------------------------------------ grandezze
@@ -230,7 +230,9 @@ def frase_vento(oo, adesso, rif):
     a, b = max(r, key=lambda q: q[1] - q[0])
     ta, tb = oo[a]["t"], oo[b - 1]["t"] + ORA
     if a <= 0 or b - a >= .75 * n:
-        return f"{base}, raffiche fino a {cinque(gm)} km/h" + (f" {fino(tb, rif)}" if tb < oo[-1]["t"] and b - a < .75 * n else "")
+        if tb < oo[-1]["t"] and b - a < .75 * n:
+            return f"{base}, raffiche a {cinque(gm)} km/h {fino(tb, rif)}"
+        return f"{base}, raffiche fino a {cinque(gm)} km/h"
     return f"{base}: {_ora('da', ta.hour)} raffiche a {cinque(gm)} km/h"
 
 
@@ -393,7 +395,7 @@ def attivita(ore, i0, rif, mare=None, av=None):
         if t is None or tp is not None and t > tp:
             return None
         t1 = max(1, math.ceil(t))
-        q1 = "in un’ora" if t1 == 1 else f"in {t1} ore"
+        q1 = "in un’ora" if t1 == 1 else f"all’ombra in {t1} ore"
         vento = " Molle ben strette: c’è vento." if max(o["g"] for o in ore[p:p + t1]) >= 50 else ""
         if tp is not None and tp - t < max(2, .25 * tp) and tp <= 30:
             return f"{dire}, ma ritira entro {_ora('a', rit.hour).replace('alle ', 'le ').replace('all’una', 'l’una').replace('a mezz', 'mezz')}: poi piove.{vento}", ATT
@@ -440,7 +442,7 @@ def attivita(ore, i0, rif, mare=None, av=None):
         gn, hm = max(mare["g"][i] for i in idx) / 1.852, max(mare["hs"][i] for i in idx)
         if g and g[1] - g[0] >= len(idx) - 1:
             metti("Barca e pesca", f"Si può uscire: raffiche fino a {num(gn)} nodi, onda sotto {num(max(hm, .1) + .05, 1)} m.", OK)
-        elif g and gn < S["raffica_mare_nodi"][2]:
+        elif g and gn < S["raffica_mare_nodi"][2 if g[0] == 0 else 1]:      # dopo una burrasca il mare resta brutto: niente "finestra" di sera
             fuori = [i for n, i in enumerate(idx) if not g[0] <= n < g[1]]
             g2, h2 = max(mare["g"][i] for i in fuori) / 1.852, max(mare["hs"][i] for i in fuori)
             metti("Barca e pesca", f"Finestra buona {q(*g)}; fuori da lì " + (f"raffiche a {num(g2)} nodi." if g2 >= 18 else f"onda di {num(h2, 1)} m." if h2 >= 1 else "temporali possibili."), ATT)

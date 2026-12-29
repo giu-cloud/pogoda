@@ -38,7 +38,7 @@ def monta(usc):
     app = cambia(leggi("app.js"), ("localStorage.pf2", "localStorage.pfsic"), ('const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"]', 'const ORDINE = ["ph1", "icon", "ecmwf"]'),
                  ('vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"]', 'vento: [[0, 10, 20, 30, 40, 50, 65], "km/h"], raffica: [[0, 10, 20, 30, 40, 50, 65], "km/h"]'),
                  ('const n = typeof x === "string" ? i + 1 : x,', 'const n = typeof x === "string" ? i + 1 : S.campo === "vento" || S.campo === "raffica" ? x / 1.852 + .01 : x,'),
-                 ("Math.round(vv.f)", "Math.round(vv.f * 1.852)"), ("Math.round(vv.g)", "Math.round(vv.g * 1.852)"), ("Math.round(z.f)", "Math.round(z.f * 1.852)"),
+                 ("fasce() ? .2 : S.rilievo", "fasce() ? .58 : S.rilievo"), ("Math.round(vv.f)", "Math.round(vv.f * 1.852)"), ("Math.round(vv.g)", "Math.round(vv.g * 1.852)"), ("Math.round(z.f)", "Math.round(z.f * 1.852)"),
                  ("t = Math.max(T0, Math.min(T1, tt)); if", "t = Math.max(T0, Math.min(T1, tt)); PF.modello(); if"),
                  ("function avvisa() {\n", "function avvisa() {\n  if (IDX) { Q('avviso').classList.remove('on'); return; }\n"),
                  ("  righe(); scala(); vai(t);", "  if (prima) PF.parti(); righe(); scala(); vai(t);"))
@@ -120,7 +120,7 @@ def disegna(file, campi, terre, riq, w, frecce=46, q=62):
         if t == 0 and len(a) > 2:
             dm.polygon(px(a), fill=255)
     t = np.array(m) > 127
-    img[t] = img[t] * .5 + np.array([241, 234, 215]) * .5
+    img[t] = img[t] * .42 + np.array([241, 234, 215]) * .58
     im = Image.fromarray(img.astype(np.uint8)); dr = ImageDraw.Draw(im)
     for t, a, _, _ in vicine:
         if t == 1 and len(a) > 1:

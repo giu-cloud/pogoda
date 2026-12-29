@@ -64,7 +64,7 @@ oo = giornata(2026, 5, 12, 6, 20, lambda k: dict(T=curva(14, 24, k), ur=55, nub=
 f, a, s = tutto(oo, 9, mare(oo, .3, 19.5))
 vale("frase", f, "Sole tutto il giorno. Vento debole.")
 vale("avvisi", list(a), [])
-vale("panni", s["Panni"], lambda x: x[1] == "ok" and x[0].startswith("Stendi adesso: asciutti in"))
+vale("panni", s["Panni"], lambda x: x[1] == "ok" and x[0].startswith("Stendi adesso: asciutti all’ombra in"))
 vale("mare", s["Mare e spiaggia"], ("Mare poco mosso, onda di 0,3 m. Acqua a 20°: giornata da mare.", "ok"))
 vale("barca", s["Barca e pesca"][1], "ok")
 vale("campagna", s["Campagna"], lambda x: x[1] == "ok" and "Trattamenti possibili" in x[0])
