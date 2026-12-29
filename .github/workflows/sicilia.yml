@@ -3,6 +3,8 @@ name: sicilia
 # Il risultato sta nel ramo "sicilia" (senza storia): sito/ = le pagine, extra.npz = umidita', sole, neve della corsa in uso.
 # Lo pubblica il giro "pogoda" in https://giu-cloud.github.io/pogoda/sicilia/. Lo lancia il battito. Non tocca la previsione.
 on:
+  schedule:
+    - cron: "41 * * * *"   # riserva: di norma lo lancia il battito
   workflow_dispatch:
 permissions:
   contents: write
