@@ -1,0 +1,37 @@
+name: sicilia
+# Il sito meteo della Sicilia (prova): serie ora per ora di ogni luogo dai dati della pagina di Phoenician, regole, pagine gia' scritte.
+# Il risultato sta nel ramo "sicilia" (senza storia): sito/ = le pagine, extra.npz = umidita', sole, neve della corsa in uso.
+# Lo pubblica il giro "pogoda" in https://giu-cloud.github.io/pogoda/sicilia/. Lo lancia il battito. Non tocca la previsione.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sicilia
+jobs:
+  giro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy eccodes
+      - name: prove delle regole
+        run: python3 sicilia/prove.py
+      - name: dati
+        run: |
+          D="$RUNNER_TEMP"
+          git clone -q --depth 1 -b phoenician "https://github.com/${{ github.repository }}.git" "$D/dati"
+          git clone -q --depth 1 -b sicilia "https://github.com/${{ github.repository }}.git" "$D/ramo" 2>/dev/null || mkdir -p "$D/ramo"
+          rm -rf "$D/ramo/.git" "$D/ramo/sito"
+          python3 sicilia/serie.py "$D/dati" "$D/ramo/extra.npz"
+      - name: pagine
+        run: python3 sicilia/pagine.py "$RUNNER_TEMP/dati" "$RUNNER_TEMP/ramo/extra.npz" "$RUNNER_TEMP/ramo/sito"
+      - name: nel ramo
+        run: |
+          cd "$RUNNER_TEMP/ramo"
+          git init -q -b sicilia && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Pagine $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sicilia:sicilia
+          du -sh . | tail -1
