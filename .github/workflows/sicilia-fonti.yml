@@ -7,10 +7,13 @@ permissions:
 jobs:
   fonti:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: python3 sicilia/fonti.py "$RUNNER_TEMP/f"
+      - run: |
+          pip install --quiet numpy scipy rasterio pyproj
+          python3 sicilia/luoghi.py "$RUNNER_TEMP/f" "$RUNNER_TEMP/f/luoghi.json"
       - run: |
           cd "$RUNNER_TEMP/f" && git init -q -b sicilia-fonti && git config user.name pogoda && git config user.email actions@users.noreply.github.com
           git add -A && git commit -q -m "Fonti dei luoghi" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sicilia-fonti:sicilia-fonti
