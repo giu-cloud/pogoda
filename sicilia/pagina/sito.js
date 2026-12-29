@@ -12,7 +12,7 @@
       const io = ++giro, q = chiave(campo.value).trim(); if (q.length < 2) { lista.hidden = true; return; }
       const d = await luoghi(); if (io !== giro || !d) return;
       const p = q.split(" "), r = []; for (const l of d.l) if (p.every(x => l.k.includes(" " + x))) { r.push(l); if (r.length > 60) break; }
-      r.sort((a, b) => b.k.startsWith(" " + q) - a.k.startsWith(" " + q) || (b.k === " " + q) - (a.k === " " + q));
+      r.sort((a, b) => b[5] - a[5] || b.k.startsWith(" " + q) - a.k.startsWith(" " + q) || (b.k === " " + q) - (a.k === " " + q));
       lista.textContent = ""; su = -1;
       for (const l of r.slice(0, 7)) { const a = el(l[5] ? "a" : "div", l[5] ? "" : "no", l[0]); a.append(el("small", "", l[4] + (l[5] ? "" : " · pagina in arrivo"))); if (l[5]) a.href = R + l[1] + "/"; lista.append(a); }
       if (!r.length) lista.append(el("div", "", "Nessun paese con questo nome")); lista.hidden = false;
