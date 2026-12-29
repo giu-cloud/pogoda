@@ -1,0 +1,16 @@
+name: sicilia-fonti
+# Le fonti dell'elenco dei luoghi del sito della Sicilia, nel ramo "sicilia-fonti". Solo a mano, un paio di minuti.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fonti:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sicilia/fonti.py "$RUNNER_TEMP/f"
+      - run: |
+          cd "$RUNNER_TEMP/f" && git init -q -b sicilia-fonti && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Fonti dei luoghi" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sicilia-fonti:sicilia-fonti
