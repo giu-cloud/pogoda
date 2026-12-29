@@ -1,0 +1,21 @@
+{
+  "_": "Soglie del sito della Sicilia: stime nostre, da tarare. Tre numeri = una, due, tre tacche. Vento in km/h dove non e' scritto nodi.",
+  "raffica": [50, 70, 90],
+  "raffica_mare_nodi": [22, 28, 34],
+  "salto_vento": {"gradi": 60, "nodi": 10},
+  "pioggia_1h": [10, 20, 40],
+  "pioggia_24h": [30, 60, 100],
+  "pioggia_presente": 0.2,
+  "caldo_percepito": [35, 38, 41],
+  "notte_calda": 24,
+  "scirocco_secco": {"T": 33, "ur": 25, "vento": 25},
+  "brina": {"T": 3, "vento": 8, "nuvole": 40},
+  "gelo": [0, -3],
+  "ghiaccio_strada": 1,
+  "nebbia": {"ur": 98, "vento": 6},
+  "onda": [1.25, 2.5, 4.0],
+  "animali_thi": [72, 78, 84],
+  "animali_freddo": {"percepita": 0, "pioggia": 0.5},
+  "trattamenti": {"vento": 10, "ore_asciutte": 6, "T_max": 28, "ur_max": 85},
+  "sole_forte": {"altezza": 45, "nuvole": 60}
+}

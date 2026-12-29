@@ -20,6 +20,7 @@ ROMA = ZoneInfo("Europe/Rome")
 E0 = dt.datetime(1970, 1, 1)
 GRAD = 6.5e-3            # gradi per metro di quota
 MANCA = -32768
+VER = 2                  # si cambia quando cambia il contenuto di extra.npz
 
 
 def luoghi():
@@ -88,9 +89,9 @@ def scarica_extra(cart, file):
     ci, ce = ind["icon"]["corsa"], ind["ecmwf"]["corsa"]
     if os.path.exists(file):
         v = np.load(file)
-        if str(v["icon"]) == ci and str(v["ec"]) == ce and len(v["i_ur"][0]) == len(LL):
+        if "ver" in v and int(v["ver"]) == VER and str(v["icon"]) == ci and str(v["ec"]) == ce and len(v["i_ur"][0]) == len(LL):
             print("extra: gia' quelli di", ci, ce); return
-    out = dict(icon=ci, ec=ce)
+    out = dict(icon=ci, ec=ce, ver=VER)
     box = (35.3, 39.0, 11.7, 15.9)
     P = lambda k: (np.array([l[k][0] for l in LL]), np.array([l[k][1] for l in LL]))
     vicino = lambda la, lo, a, b: (np.abs(la[:, None] - a).argmin(0), np.abs(lo[:, None] - b).argmin(0))
@@ -138,10 +139,15 @@ def scarica_extra(cart, file):
     dp = np.diff(np.array(ore, float), prepend=ore[0] - 3)[:, None]
     rad = np.nan_to_num(G("ssrd")); out["e_sw"] = np.maximum(np.diff(rad, axis=0, prepend=rad[:1]), 0) / dp / 3600
     sf = np.nan_to_num(G("sf")) * 1000; out["e_nv"] = np.maximum(np.diff(sf, axis=0, prepend=sf[:1]), 0) / dp
-    # acqua del mare: temperatura della superficie nella cella di mare vicina, media dei primi due giorni
-    la, lo, _ = d[0]["skt"]
+    # acqua del mare: temperatura della superficie di notte, la piu' alta fra le celle vicine (di notte la terra e' piu' fredda del mare)
     acqua = np.full(len(LL), np.nan)
-    acqua[MA] = np.mean([al(p, "skt", ma, mb) for p in ore if p <= 48], axis=0) - 273.15
+    notti = [p for p in ore if p <= 48 and (c.hour + p) % 24 == 3]
+    q9 = []
+    for p in notti:
+        la, lo, q = d[p]["skt"]
+        j, i = vicino(la, lo, ma, mb)
+        q9.append(np.max([q[np.clip(j + a_, 0, len(la) - 1), np.clip(i + b_, 0, len(lo) - 1)] for a_ in (-1, 0, 1) for b_ in (-1, 0, 1)], axis=0))
+    acqua[MA] = np.mean(q9, axis=0) - 273.15
     out["acqua"] = acqua
     np.savez_compressed(file, **{k: (v.astype(np.float32) if hasattr(v, "dtype") else v) for k, v in out.items()})
     print("extra: ICON-2I", ci, "ECMWF", ce)
@@ -151,14 +157,18 @@ def scarica_extra(cart, file):
 
 # ---------------------------------------------------------------- serie
 def sole(la, lo, t):
-    """altezza del sole in gradi (t: datetime UTC)"""
+    return float(sole_v(la, lo, t))
+
+
+def sole_v(la, lo, t):
+    """altezza del sole in gradi (t: datetime UTC; la, lo anche vettori)"""
     g = (t - dt.datetime(2000, 1, 1, 12)).total_seconds() / 86400
     L, M = np.radians((280.46 + .9856474 * g) % 360), np.radians((357.528 + .9856003 * g) % 360)
     la_ = L + np.radians(1.915) * np.sin(M) + np.radians(.02) * np.sin(2 * M)
     ob = np.radians(23.439)
     ra, de = np.arctan2(np.cos(ob) * np.sin(la_), np.cos(la_)), np.arcsin(np.sin(ob) * np.sin(la_))
     ts = np.radians((280.46061837 + 360.98564736629 * g + lo) % 360) - ra
-    return float(np.degrees(np.arcsin(np.sin(np.radians(la)) * np.sin(de) + np.cos(np.radians(la)) * np.cos(de) * np.cos(ts))))
+    return np.degrees(np.arcsin(np.sin(np.radians(la)) * np.sin(de) + np.cos(np.radians(la)) * np.cos(de) * np.cos(ts)))
 
 
 def alba_tramonto(la, lo, giorno):
@@ -271,9 +281,47 @@ def serie(cart, extra, ora=None):
         f = lambda a: np.stack([np.interp(tm, t, a[:, k]) for k in range(a.shape[1])], 1)
         hs, per = f(w["hs"]), f(w["per"])
         dr = np.radians(w["dir"]); di = np.degrees(np.arctan2(f(np.sin(dr)), f(np.cos(dr)))) % 360
-        s.mare = {i: dict(hs=hs[:, k], per=per[:, k], dir=di[:, k], acqua=float(x["acqua"][i])) for k, i in enumerate(ii)}
+        W = np.full((3, nh, len(ii)), np.nan)          # vento sul punto di mare: Phoenician 1 km, poi ICON-2I, poi ECMWF
+        ma, mb = np.array([LL[i]["ma"][0] for i in ii]), np.array([LL[i]["ma"][1] for i in ii])
+        for k in ("ph1", "icon", "ec"):
+            if k in V:
+                a = M[k].punti(ma, mb)
+                z = np.stack([ist(k, a["u"]), ist(k, a["v"]), dopo(k, a["g"], True)])
+                b = np.isnan(W).any(0) & ~np.isnan(z).any(0)
+                W[:, b] = z[:, b]
+        w = np.hypot(W[0], W[1]); g = np.fmax(W[2], w); wd = np.degrees(np.arctan2(-W[0], -W[1])) % 360
+        s.mare = {i: dict(hs=hs[:, k].tolist(), per=per[:, k].tolist(), dir=di[:, k].tolist(), w=w[:, k].tolist(), g=g[:, k].tolist(), wd=wd[:, k].tolist(),
+                          acqua=float(x["acqua"][i])) for k, i in enumerate(ii)}
+    # nuvole che si sentono: di giorno conta quanto sole arriva (le velature alte non fanno "coperto")
+    alt = np.array([[0.] * n] * nh); mez = np.zeros((nh, n))
+    gla, glo = np.array([l["la"] for l in LL]), np.array([l["lo"] for l in LL])
+    for i, t in enumerate(H):
+        alt[i] = sole_v(gla, glo, t); mez[i] = sole_v(gla, glo, t + dt.timedelta(minutes=30))
+    d["notte"] = alt < -.833
+    si = np.sin(np.radians(np.maximum(mez, 1)))
+    chiaro = 1098 * si * np.exp(-.057 / si)
+    vela = np.clip(100 * (1 - (d["sd"] + d["sf"]) / chiaro) / .7, 0, 100)
+    d["nub"] = np.where((mez > 12) & np.isfinite(vela), np.minimum(d["nub"], vela), d["nub"])
+    d["alt"] = alt
     s.corse = {k: p.m["corsa"][:11] for k, p in M.items() if p.m}
     return s
+
+
+def ore_di(s, i):
+    """le ore di un luogo nella forma che vuole regole.py"""
+    from regole import percepita
+    c = {k: s.d[k][:, i].tolist() for k in ("T", "w", "g", "dir", "pio", "nub", "tmp", "ur", "sd", "sf", "tg", "neve", "notte", "p")}
+    r = []
+    for h, t in enumerate(s.ore):
+        o = {k: v[h] for k, v in c.items()}
+        if o["T"] != o["T"] or o["pio"] != o["pio"]:
+            break
+        if o["tg"] != o["tg"]:
+            o["tg"] = o["T"]
+        o["tmp"] = int(o["tmp"])
+        o["t"], o["P"], o["src"] = t, percepita(o["T"], o["ur"], o["w"]), s.fonte[h, i]
+        r.append(o)
+    return r
 
 
 if __name__ == "__main__":
