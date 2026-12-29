@@ -1,0 +1,37 @@
+"use strict";
+/* Il sito della Sicilia sopra la carta di Phoenician: zona o paese da inquadrare, modello scelto da solo, tocco -> paese piu' vicino.
+   Indirizzo: ?c=lat,lon&z=zoom&n=Nome  e &in=1 quando sta dentro la pagina di un comune. */
+(() => {
+  const U = new URLSearchParams(location.search), num = s => (s || "").split(",").map(Number), radice = document.baseURI.replace(/carta\/.*$/, "");
+  const dentro = U.get("in") === "1", c = num(U.get("c")); if (dentro) document.documentElement.classList.add("dentro");
+  const cent = c.length === 2 && c.every(isFinite) ? c : null;
+  // il modello lo sceglie la carta: 1 km finche' copre ora e posto, poi ICON-2I, poi ECMWF
+  PF.modello = () => {
+    if (!IDX || S.campo === "onde") return; const m = map.getCenter();
+    const k = ORDINE.find(k => { const x = IDX.modelli[k]; return x && istanti(k, t) && m.lat > x.box[0] && m.lat < x.box[1] && m.lng > x.box[2] && m.lng < x.box[3] && (CAMPI[S.campo][1] !== "a" || x.gruppi.a?.includes(CAMPI[S.campo][2])); }) || "ecmwf";
+    if (k !== mod) { mod = k; ridisegna(true); }
+  };
+  const inquadra = k => { const b = PF.zone[k]; map.fitBounds([[b[0], b[2]], [b[1], b[3]]], {animate: false, paddingTopLeft: [6, dentro ? 60 : 100], paddingBottomRight: [6, 16]}); };
+  const accesa = k => document.querySelectorAll("#zone a").forEach(a => a.dataset.z === k ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  PF.parti = () => {
+    if (cent) {
+      map.setView(cent, +U.get("z") || 10.2, {animate: false});
+      if (U.get("n")) L.marker(cent, {interactive: false, keyboard: false, icon: L.divIcon({className: "", iconSize: [0, 0], html: `<div class="qua"></div>`})}).addTo(map).getElement().firstChild.textContent = U.get("n");
+    } else { inquadra(PF.zona); accesa(PF.zona); }
+    map.on("moveend", PF.modello); map.on("click", e => vicino(e.latlng.lat, e.latlng.lng));
+  };
+  let luoghi = null;
+  async function vicino(la, lo) {
+    luoghi ||= fetch(radice + "luoghi.json").then(r => r.json()).catch(() => null); const d = await luoghi; if (!d) return;
+    let r = 1e9, q = null; const k = Math.cos(la * Math.PI / 180);
+    for (const l of d.l) { if (!l[5]) continue; const x = Math.hypot(l[2] - la, (l[3] - lo) * k) * 111; if (x < r) { r = x; q = l; } }
+    let e = document.querySelector(".apri"); if (!q || r > 30) { e && e.remove(); return; }
+    if (!e) { e = document.createElement("div"); e.className = "apri"; document.getElementById("vista").append(e); }
+    e.innerHTML = "<span><b></b><small></small></span><a target='_top'>Apri la pagina</a>"; e.querySelector("b").textContent = q[0]; e.querySelector("small").textContent = r < 1.5 ? "qui" : "il paese più vicino, a " + Math.round(r) + " km"; e.querySelector("a").href = radice + q[1] + "/";
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("#zone a").forEach(a => a.addEventListener("click", e => { e.preventDefault(); inquadra(a.dataset.z); accesa(a.dataset.z); if (!dentro && !cent) try { history.replaceState(null, "", a.href); } catch (e) {} }));
+    const b = document.createElement("div"); b.style.display = "contents"; b.className = "pm"; b.innerHTML = '<button aria-label="Ingrandisci">+</button><button aria-label="Rimpicciolisci">−</button>'; document.querySelector(".bott").append(b);
+    const [p, m] = b.children; p.onclick = () => map.zoomIn(1); m.onclick = () => map.zoomOut(1);
+  });
+})();

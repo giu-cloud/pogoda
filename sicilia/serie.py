@@ -80,6 +80,25 @@ class Pezzi:
         return out
 
 
+    def strato(self, k, g="v"):
+        """un istante intero del gruppo: {variabile: (nj, ni)} (vento in nodi)"""
+        L, m, TS, TC = self.L, self.m, self.m["ts"], self.m["tc"]
+        vv, tc = m["gruppi"][g], k // TC
+        A = np.full((len(vv), L["nj"], L["ni"]), np.nan, np.float32)
+        n = min(TC, len(self.t) - tc * TC)
+        for tj in range(-(-L["nj"] // TS)):
+            for ti in range(-(-L["ni"] // TS)):
+                nj, ni = min(TS, L["nj"] - tj * TS), min(TS, L["ni"] - ti * TS)
+                f = os.path.join(self.cart, self.k, m["corsa"], g, f"0_{tj}_{ti}_{tc}.bin")
+                d = np.frombuffer(gzip.decompress(open(f, "rb").read()), np.uint8).astype(np.int64).reshape(len(vv), n, nj, ni)[:, k % TC].copy()
+                d[..., 0] = np.cumsum(d[..., 0], axis=-1)
+                d = np.cumsum(d, axis=-1) % 256
+                for w, q in enumerate(vv):
+                    x = np.where(d[w] > 127, d[w] - 256, d[w]) if q in "uv" else d[w]
+                    A[w, tj * TS:tj * TS + nj, ti * TS:ti * TS + ni] = x / 2
+        return {q: A[w] for w, q in enumerate(vv)}
+
+
 # ---------------------------------------------------------------- quello che nei pezzetti non c'e'
 def scarica_extra(cart, file):
     import concurrent.futures as cf
@@ -303,6 +322,7 @@ def serie(cart, extra, ora=None):
     vela = np.clip(100 * (1 - (d["sd"] + d["sf"]) / chiaro) / .7, 0, 100)
     d["nub"] = np.where((mez > 12) & np.isfinite(vela), np.minimum(d["nub"], vela), d["nub"])
     d["alt"] = alt
+    s.pezzi = M
     s.corse = {k: p.m["corsa"][:11] for k, p in M.items() if p.m}
     return s
 

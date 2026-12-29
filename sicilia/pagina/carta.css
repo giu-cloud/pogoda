@@ -1,0 +1,21 @@
+/* il vestito del sito della Sicilia sopra la carta di Phoenician */
+:root{--ink2:#51606E;--carta:#FBF8F1;--filo:#E6DFD0;--rosso:#7B2D5B}
+.marchio{flex-direction:column;align-items:flex-start;gap:3px;pointer-events:auto;padding:6px 10px}
+.marchio .nome{font:600 18px/1.1 Garamond,Georgia,serif;color:var(--ink);text-decoration:none}
+.marchio .nome i{color:#7B2D5B;font-weight:500}
+.scala{margin-top:1px}.scala span{min-width:20px}
+#b-carta,#b-graf,#grafico,#righe,[data-s=carta],[data-s=fondali],[data-s=fari],[data-s=rotte],[data-s=zone]{display:none!important}
+.zone{position:absolute;z-index:790;left:0;right:0;top:calc(66px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:2px 74px 6px 8px;scrollbar-width:none}
+.zone::-webkit-scrollbar{display:none}
+.zone a{flex:none;height:40px;padding:0 13px;border-radius:20px;border:1px solid #1F2D3A;background:rgba(255,255,255,.95);color:#1F2D3A;font-size:13.5px;font-weight:600;text-decoration:none;display:flex;align-items:center}
+.zone a[aria-current]{background:#1F2D3A;color:#fff}
+.bott{top:calc(112px + env(safe-area-inset-top))}
+.apri{position:absolute;z-index:796;left:50%;bottom:26px;transform:translateX(-50%);background:#fff;border:1.5px solid #1F2D3A;border-radius:14px;padding:9px 10px 9px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 2px 12px rgba(31,45,58,.25);max-width:calc(100% - 20px);font-size:14px;line-height:1.25}
+.apri a{flex:none;background:#1F2D3A;color:#fff;border-radius:12px;min-height:44px;padding:0 14px;font-weight:600;text-decoration:none;display:flex;align-items:center}
+.apri small{display:block;color:#51606E;font-size:12px}
+.qua{position:absolute;transform:translate(12px,-50%);white-space:nowrap;background:#fff;border:1.5px solid #1F2D3A;border-radius:10px;padding:2px 8px;font-size:12.5px;font-weight:700;color:#1F2D3A}
+.qua::before{content:"";position:absolute;left:-21px;top:50%;margin-top:-8px;width:10px;height:10px;border-radius:50%;background:#7B2D5B;border:3px solid #fff;box-shadow:0 0 0 1.5px #1F2D3A}
+.dentro .marchio .nome{display:none}
+.dentro .zone{top:calc(38px + env(safe-area-inset-top))}
+.dentro .bott{top:calc(84px + env(safe-area-inset-top))}
+.pm button{font-size:22px;font-weight:500}
