@@ -1,0 +1,13 @@
+name: sicilia-sonda
+# Le fonti del sito meteo della Sicilia: che cosa rispondono oggi. Solo a mano, un paio di minuti.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sicilia/sonda.py
