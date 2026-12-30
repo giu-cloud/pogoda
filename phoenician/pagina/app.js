@@ -186,28 +186,40 @@ const _mm = document.createElement("canvas");
 function mareVivo(v) {
   const ora = performance.now(), id = v.x0 + "," + v.y0 + "," + v.z; if (gioca && MM_ && MM_.id === id && ora - MM_.quando < 800) return;
   const w = _mm.width = Math.ceil(v.W / 3), h = _mm.height = Math.ceil(v.H / 3), x = _mm.getContext("2d", {willReadFrequently: true}); x.drawImage(v.x.canvas, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
-  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 110; MM_ = {id, quando: ora, w, h, a, x0: v.x0, y0: v.y0};
+  let c = 0; for (let i = 0; i < a.length; i++) c += a[i] = d[i * 4 + 3] > 110; MM_ = {q: c / a.length, id, quando: ora, w, h, a, x0: v.x0, y0: v.y0};
 }
+let cre = [], creQ = 0;   // [x, y, eta', durata, ux, uy, velocita']: secondi e pixel, uguali su ogni schermo
+/* misurate sul filmato di Giano (30/12): una cresta vive circa 1,5 s e avanza poco piu' della sua lunghezza; resta corta, con la coda che svanisce */
 function animaOnde(s, p0, sc) {
-  SX.clearRect(0, 0, s.x, s.y); if (!MM_) return; const N = Math.min(900, s.x * s.y / 520 | 0), [H, D, P] = FV.onda;
+  const ora = performance.now(), dt = Math.min(.1, (ora - creQ) / 1000); if (dt < .015) return; creQ = ora;
+  SX.clearRect(0, 0, s.x, s.y); if (!MM_) return; const N = Math.min(1600, s.x * s.y * MM_.q / 330 | 0), [H, D, P] = FV.onda, l = 4;
   const mare = (x, y) => { const a = (x + p0.x - MM_.x0) / 3 | 0, b = (y + p0.y - MM_.y0) / 3 | 0; return a >= 0 && b >= 0 && a < MM_.w && b < MM_.h && MM_.a[b * MM_.w + a]; };
-  while (part.length < N) part.push([Math.random() * s.x, Math.random() * s.y, Math.random() * 90 | 0, 90]);
-  SX.lineCap = "round"; SX.strokeStyle = "#fff"; const gr = [[], [], []];
-  for (const p of part) {
-    if (++p[2] > p[3] || !mare(p[0], p[1])) { p[0] = Math.random() * s.x; p[1] = Math.random() * s.y; p[2] = 0; p[3] = 70 + Math.random() * 60 | 0; continue; }
-    const lon = (p[0] + p0.x) / sc / M0 * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (p[1] + p0.y) / sc / M0))) * 180 / Math.PI, h = leggi(FV, H, lat, lon), g = (leggi(FV, D, lat, lon) + 180) * Math.PI / 180, T = leggi(FV, P, lat, lon);
-    if (!(h > .08) || !(g === g)) { p[2] = 999; continue; }
-    const u = Math.sin(g), w = -Math.cos(g), k = .16 + .075 * (T || 4), l = 2.2 + Math.min(3.3, h * .85); p[0] += u * k; p[1] += w * k;
-    const f = Math.min(p[2], p[3] - p[2]) / 14; gr[f >= 1 ? 2 : f > .5 ? 1 : 0].push(p[0] - w * l, p[1] + u * l, p[0] + w * l, p[1] - u * l);
+  const nasce = p => {
+    for (let q = 0; q < 6; q++) {
+      const x = Math.random() * s.x, y = Math.random() * s.y; if (!mare(x, y)) continue;
+      const lon = (x + p0.x) / sc / M0 * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + p0.y) / sc / M0))) * 180 / Math.PI, h = leggi(FV, H, lat, lon), g = (leggi(FV, D, lat, lon) + 180) * Math.PI / 180;
+      if (!(h > .08) || !(g === g)) continue;
+      p[0] = x; p[1] = y; p[2] = 0; p[3] = 1.1 + Math.random() * .8; p[4] = Math.sin(g); p[5] = -Math.cos(g); p[6] = .95 * Math.min(12, leggi(FV, P, lat, lon) || 4); return;
+    }
+    p[2] = 0; p[3] = 0;
+  };
+  while (cre.length < N) { const p = []; nasce(p); p[2] = Math.random() * p[3]; cre.push(p); } if (cre.length > N) cre.length = N;
+  const gr = [[], [], [], [], []];
+  for (const p of cre) {
+    p[2] += dt; if (p[2] >= p[3]) { nasce(p); continue; }
+    const u = p[4], w = p[5]; p[0] += u * p[6] * dt; p[1] += w * p[6] * dt; if (!mare(p[0], p[1])) { p[2] = 9; continue; }
+    const f = Math.min(1, p[2] / .2, (p[3] - p[2]) / .45), fatti = p[2] * p[6];
+    for (let q = 0; q < 3; q++) { const z = q * 1.3; if (z > fatti) break; const o = f * [1, .6, .28][q] * 5 | 0; if (o < 1) continue; const x = p[0] - u * z, y = p[1] - w * z; gr[Math.min(4, o - 1)].push(x - w * l, y + u * l, x + w * l, y - u * l); }
   }
-  gr.forEach((q, i) => { SX.globalAlpha = [.22, .5, .88][i]; SX.lineWidth = 2.1; SX.beginPath(); for (let j = 0; j < q.length; j += 4) { SX.moveTo(q[j], q[j + 1]); SX.lineTo(q[j + 2], q[j + 3]); } SX.stroke(); }); SX.globalAlpha = 1;
+  SX.lineCap = "butt"; SX.strokeStyle = "#fff"; SX.lineWidth = 1.7;
+  gr.forEach((q, i) => { SX.globalAlpha = (i + 1) * .18; SX.beginPath(); for (let j = 0; j < q.length; j += 4) { SX.moveTo(q[j], q[j + 1]); SX.lineTo(q[j + 2], q[j + 3]); } SX.stroke(); }); SX.globalAlpha = 1;
 }
 /* scie animate */
 const scie = document.createElement("canvas"), SX = scie.getContext("2d"); map.createPane("scie").style.zIndex = 345; map.getPane("scie").style.pointerEvents = "none"; map.getPane("scie").append(scie); scie.style.position = "absolute"; let part = [], ferma = false, _fr = 0, calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
-function pulisciScie() { const r = Math.min(2, devicePixelRatio || 1), s = map.getSize(); if (scie.width !== s.x * r || scie.height !== s.y * r) { scie.width = s.x * r; scie.height = s.y * r; scie.style.width = s.x + "px"; scie.style.height = s.y + "px"; } L.DomUtil.setPosition(scie, map.containerPointToLayerPoint([0, 0])); SX.setTransform(r, 0, 0, r, 0, 0); SX.clearRect(0, 0, s.x, s.y); part = []; }
+function pulisciScie() { const r = Math.min(2, devicePixelRatio || 1), s = map.getSize(); if (scie.width !== s.x * r || scie.height !== s.y * r) { scie.width = s.x * r; scie.height = s.y * r; scie.style.width = s.x + "px"; scie.style.height = s.y + "px"; } L.DomUtil.setPosition(scie, map.containerPointToLayerPoint([0, 0])); SX.setTransform(r, 0, 0, r, 0, 0); SX.clearRect(0, 0, s.x, s.y); part = []; cre = []; }
 function anima() {
   requestAnimationFrame(anima);
-  if (ferma || document.hidden || calmo || !FV || (FV.onda ? !creste() : S.stile !== "particelle") || ++_fr % 2) return;
+  if (ferma || document.hidden || calmo || !FV || (FV.onda ? !creste() : S.stile !== "particelle" || ++_fr % 2)) return;
   const s = map.getSize(), N = Math.min(1500, s.x * s.y / 420 | 0), z = map.getZoom(), p0 = map.getPixelOrigin().subtract(map._getMapPanePos()), sc = 2 ** (z - Z0);
   if (FV.onda) return animaOnde(s, p0, sc);
   SX.globalAlpha = 1; while (part.length < N) part.push([Math.random() * s.x, Math.random() * s.y, Math.random() * 60 | 0]);
