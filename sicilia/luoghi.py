@@ -6,8 +6,9 @@ cella serve a correggere la temperatura. Quota del rilievo: Copernicus DEM 90 m.
 import collections, json, math, re, sys, unicodedata
 import numpy as np
 from scipy import ndimage as nd
+from aree import A as AR
 F, U = sys.argv[1:3]
-S, N, O, E = 35.0, 39.0, 11.0, 16.0
+S, N, O, E = AR["dem"]
 leggi = lambda n: json.load(open(f"{F}/{n}.json"))
 
 # quartieri che per l'ISTAT sono dentro il centro abitato ma che la gente cerca per nome
@@ -70,6 +71,8 @@ def main():
                            q=int(q) if q.lstrip("-").isdigit() else None, pop=pop))
     G = leggi("geonames")
     for c, qq in QUARTIERI.items():
+        if c not in com:
+            continue
         for n, p in qq.items():
             if p is None:
                 g = next((g for g in G if g[12] == c and g[6] == "P" and g[1] == n), None)
@@ -113,7 +116,8 @@ def main():
             memo[c] = (float(t.mean()), float(z[j0:j1 + 1, i0:i1 + 1].mean()))
         return memo[c]
     # griglie: origine e passo come nei pezzetti di phoenician/dati.py (1 km: centesimi di grado; ICON-2I 0,02 x 0,025 da 35,0 e 7,7; ECMWF 0,1)
-    GR = dict(ph1=(35.0, 7.7, .01, .01, 2), icon=(35.0, 7.7, .02, .025, 1), ec=(35.0, 7.7, .1, .1, 1))
+    oa, oo = AR["origine"]
+    GR = dict(ph1=(oa, oo, .01, .01, 2), icon=(oa, oo, .02, .025, 1), ec=(oa, oo, .1, .1, 1))
     for l in buoni:
         j, i = ix(l["la"], l["lo"])
         zp = float(z[j, i])
@@ -143,7 +147,7 @@ def main():
     # zone di allerta: quella del punto; se cade fuori (coste, isole) la piu' vicina
     zf = bo.scarica()
     b = next(n for n in zf.namelist() if n.endswith("today.shp"))
-    fig = [(r["Zona_all"], a) for r, a in zip(bo.dbf(zf.read(b[:-3] + "dbf")), bo.poligoni(zf.read(b))) if r["Zona_all"].startswith("Sici")]
+    fig = [(r["Zona_all"], a) for r, a in zip(bo.dbf(zf.read(b[:-3] + "dbf")), bo.poligoni(zf.read(b))) if r["Zona_all"].startswith(AR["zone"])]
 
     def dentro(x, y, anelli):
         d = False
@@ -162,8 +166,8 @@ def main():
         l["z"] = s
     print("fuori dalle zone (presa la piu' vicina):", fuori, collections.Counter(l["z"] for l in buoni))
     json.dump(dict(comuni={c: [v["nome"], v["prov"], v["sigla"]] for c, v in com.items()}, luoghi=buoni), open(U, "w"), ensure_ascii=False, separators=(",", ":"))
-    for a in ("palermo", "castellammare-del-golfo", "petralia-sottana", "san-biagio-platani", "palermo/mondello", "castellammare-del-golfo/balata-di-baida", "lampedusa-e-linosa", "ustica", "enna"):
-        print(visti.get(a))
+    for a in (*AR["citta"], "castellammare-del-golfo", "petralia-sottana", "san-biagio-platani", "palermo/mondello", "castellammare-del-golfo/balata-di-baida", "lampedusa-e-linosa", "ustica", "enna"):
+        if a in visti: print(visti[a])
     dq = [abs(l["ph1"][2] - l["q"]) for l in buoni]
     print("differenza di quota fra cella a 1 km e paese: media %.0f m, 95%% %.0f m, massima %.0f m; costieri %d" % (np.mean(dq), np.percentile(dq, 95), max(dq), sum("ma" in l for l in buoni)))
 
