@@ -24,6 +24,7 @@ ZONE_L = {
 # «mare» = Phoenician Mare, in nodi, si sceglie la zona. L'unita' si cambia da «Strati» e resta nel telefono.
 UNITA = ' { const K = "pfu-" + PF.faccia; let v = null; try { v = localStorage[K]; } catch (e) {} PF.kmh = v ? v === "kmh" : PF.faccia === "tempo"; PF.f = PF.kmh ? 1.852 : 1; PF.unita = () => { try { localStorage[K] = PF.kmh ? "nodi" : "kmh"; } catch (e) {} location.reload(); }; }'
 SITO = {"tempo": "Phoenician Forecast", "mare": "Phoenician Mare"}
+CAMPI_M = [("vento", "Vento"), ("raffica", "Raffica"), ("onde", "Onde"), ("vivo", "Mare vivo"), ("lungo", "Mare lungo"), ("periodo", "Periodo")]
 CAMPI_T = [("vento", "Vento"), ("temperatura", "Temperatura"), ("pioggia", "Pioggia"), ("nubi", "Nuvole"), ("temporali", "Temporali")]
 # le aree del sito Phoenician Forecast: ramo della base e dei dati, zone, tessere di costa da leggere per le carte ferme
 SITI = {
@@ -69,7 +70,7 @@ def monta(usc, area="sicilia", faccia="tempo"):
                  ('const n = typeof x === "string" ? i + 1 : x,', 'const n = typeof x === "string" ? i + 1 : S.campo === "vento" || S.campo === "raffica" ? x / PF.f + .01 : x,'),
                  # attorno al riquadro a 1 km la carta continua con ICON-2I (o ECMWF): niente mare vuoto
                  ("if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return NaN;", "if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return F.sotto ? leggi(F.sotto, n, lat, lon) : NaN;"),
-                 ("  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)", "  if (mod === 'ph1' && FV && g !== 'o') { const z = istanti('icon', t) ? 'icon' : 'ecmwf'; FV.sotto = finestraVista(z, 'v', v, t); if (F !== FV && k === 'ph1') F.sotto = finestraVista(z, g, v, t); }\n  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)"),
+                 ("  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)", "  if (mod === 'ph1' && FV && !eOnda()) { const z = istanti('icon', t) ? 'icon' : 'ecmwf'; FV.sotto = finestraVista(z, 'v', v, t); if (F !== FV && k === 'ph1') F.sotto = finestraVista(z, g, v, t); }\n  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)"),
                  ("  fuori.width = w; fuori.height = h;", "  if (F.sotto) for (let b = 0, p = 0; b < h; b++) { const la = v.latDi((b + .5) * P); for (let a = 0; a < w; a++, p += 4) { if (d[p + 3]) continue; const lo = v.lonDi((a + .5) * P), z = g === 'v' && !raf ? Math.hypot(leggi(F.sotto, 'u', la, lo), leggi(F.sotto, 'v', la, lo)) : leggi(F.sotto, raf ? 'g' : nome, la, lo); if (!(z === z)) continue; const e = Math.max(0, Math.min(l.n - 1, (z - l.min) * sx | 0)) * 4; d[p] = l.a[e]; d[p + 1] = l.a[e + 1]; d[p + 2] = l.a[e + 2]; d[p + 3] = l.a[e + 3]; } }\n  fuori.width = w; fuori.height = h;"),
                  ("fasce() ? .2 : S.rilievo", "fasce() ? .58 : S.rilievo"), ("Math.round(vv.f)", "Math.round(vv.f * PF.f)"), ("Math.round(vv.g)", "Math.round(vv.g * PF.f)"), ("Math.round(z.f)", "Math.round(z.f * PF.f)"),
                  ("t = Math.max(T0, Math.min(T1, tt)); if", "t = Math.max(T0, Math.min(T1, tt)); PF.modello(); if"),
@@ -85,13 +86,14 @@ def monta(usc, area="sicilia", faccia="tempo"):
     if mare:
         testa = ('<a href="../" target="_top" class="nome">' + sito + '</a><span class="aree">' + "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) + "</span>")
         riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>"
+        riga += '\n  <nav class="zone" id="campi" aria-label="Che cosa guardare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_M) + "</nav>"
     else:
         testa = '<a href="../" target="_top" class="nome">' + sito + "</a>"
         riga = '<nav class="zone" id="campi" aria-label="Che cosa colorare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_T) + "</nav>"
     h = h[:a] + '  <header class="marchio"><div class="alto">' + testa + '</div><div class="scala" id="scala"></div></header>\n  ' + riga + "\n" + h[b:]
     i = h.index('<title>'); j = h.index('<link rel="stylesheet" href="leaflet.css">')
     h = h[:i] + f'<title>{titolo} · {sito}</title>\n<meta name="description" content="{A["descr"]}">\n' + '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
-    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', faccia: "{faccia}", zona: "{area}"}};' + UNITA),
+    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', faccia: "{faccia}", zona: "{area}", onde: true}};' + (' document.documentElement.classList.add("mare");' if mare else "") + UNITA),
                ('<link rel="stylesheet" href="app.css">', '<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="sicilia.css">'), ('<script src="carta.js"></script>', '<script src="sicilia.js"></script>\n<script src="carta.js"></script>'))
     for x in ("app.css", "app.js", "carta.js", "leaflet.js", "leaflet.css", "sicilia.js", "sicilia.css"):
         v = hashlib.md5(open(os.path.join(usc, x), "rb").read()).hexdigest()[:8]

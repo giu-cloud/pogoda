@@ -30,3 +30,10 @@
 .quando button{display:block;margin-top:6px;min-height:44px;width:100%;border:0;border-radius:12px;background:#7B2D5B;color:#fff;font:600 14px/1.2 inherit;font-family:inherit;padding:0 12px;cursor:pointer}
 .zone button{font-family:inherit;cursor:pointer}
 #avviso{display:none!important}.scala span{width:auto;flex:none;padding:0 4px}
+/* Phoenician Mare: seconda riga di pulsanti, che cosa guardare; la bolla dell'onda */
+.mare .zone#campi{top:calc(112px + env(safe-area-inset-top))}.mare .zone#campi button{border-color:#7B2D5B;color:#7B2D5B}.mare .zone#campi button[aria-pressed=true]{background:#7B2D5B;color:#fff}.mare .bott{top:calc(158px + env(safe-area-inset-top))}
+.zone button[hidden]{display:none}
+.bolla.onda{display:block;white-space:normal;width:236px;padding:9px 11px}.onda .su{display:flex;gap:9px;align-items:center}.onda .su .d b{white-space:nowrap}
+.onda table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}.onda table:empty{display:none}.onda th,.onda td{text-align:left;font-weight:400;padding:3px 0;border-top:1px solid rgba(255,255,255,.18);white-space:nowrap}.onda td:last-child{text-align:right}.onda td b{display:inline;font-size:12.5px}
+.onda p{margin:5px 0 0;font-size:12px;line-height:1.3}.onda p b{display:inline;font-size:12.5px}
+.onda .poi{display:flex;justify-content:space-between;margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,255,255,.18)}.onda .poi b{font-size:13px}

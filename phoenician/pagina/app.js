@@ -4,6 +4,10 @@ const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"];
 const MOD = {kot: {n: "Kothon", l: "Kothon 333 m", c: "#e8b04f"}, ph1: {n: "Phoen. 1 km", l: "Phoenician 1 km", c: "#6fb583"}, ph3: {n: "Phoen. 3 km", l: "Phoenician 3 km", c: "#82b4d6"},
   icon: {n: "ICON-2I", l: "ICON-2I", c: "#d98f7a"}, ecmwf: {n: "ECMWF", l: "ECMWF", c: "#a79cc4"}};
 const CAMPI = {vento: ["Vento", "v"], raffica: ["Raffica", "v"], pioggia: ["Pioggia", "a", "pio"], temporali: ["Temporali", "a", "tmp"], temperatura: ["Temperatura", "a", "tem"], nubi: ["Nuvole", "a", "nub"], onde: ["Onde", "o"]};
+/* le onde: altezza, direzione, periodo di quello che si guarda. Mare vivo, mare lungo e creste in movimento solo dove la pagina li chiede (PF.onde) */
+const ONDA = {onde: ["hs", "dir", "per"], vivo: ["hw", "dw", "pw"], lungo: ["h1", "d1", "p1"], periodo: ["hs", "dir", "per"]};
+if (PF.onde) Object.assign(CAMPI, {vivo: ["Mare vivo", "m", "hw"], lungo: ["Mare lungo", "m", "h1"], periodo: ["Periodo dell'onda", "o", "per"]});
+const eOnda = () => !!ONDA[S.campo], VICINO = {dir: 1, tmp: 1, dw: 1, d1: 1, d2: 1};
 const FUSO = "Europe/Rome", MIN = 60000;
 const fO = new Intl.DateTimeFormat("it-IT", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: FUSO});
 const fG = new Intl.DateTimeFormat("it-IT", {weekday: "short", day: "numeric", timeZone: FUSO});
@@ -28,6 +32,10 @@ const LUT = {
   onde: mk([[0, [122, 178, 214]], [.5, [84, 158, 186]], [1, [70, 150, 120]], [1.5, [106, 172, 84]], [2.2, [196, 176, 70]], [3, [206, 122, 56]], [4, [182, 62, 70]], [6, [128, 50, 128]]], 256, 6),
   temperatura: Object.assign(mk([[0, [110, 80, 170]], [8, [80, 110, 200]], [14, [90, 170, 210]], [20, [110, 190, 140]], [26, [200, 205, 100]], [32, [230, 165, 70]], [38, [212, 90, 60]], [44, [160, 40, 70]], [52, [110, 20, 60]]], 256, 52), {min: -10}),
 };
+if (PF.onde) {
+  LUT.onde = LUT.vivo = LUT.lungo = mk([[0, [126, 200, 196]], [.5, [56, 172, 178]], [1, [40, 146, 204]], [1.6, [44, 104, 200]], [2.1, [104, 88, 206]], [2.7, [164, 96, 210]], [3.4, [210, 92, 172]], [4.2, [218, 62, 92]], [5.5, [182, 30, 48]], [8, [92, 14, 40]]], 512, 8);
+  LUT.periodo = mk([[0, [170, 214, 200]], [3, [96, 184, 170]], [5, [52, 146, 176]], [7, [54, 100, 176]], [9, [96, 74, 172]], [11, [156, 62, 146]], [14, [196, 52, 84]]], 256, 14);
+}
 /* la stessa scala a fasce delle carte ferme di Phoenician: colori pieni ogni 2 nodi, piu' larghe sopra i 16 */
 const FASCE = [[0, [48, 18, 59]], [2, [66, 73, 177]], [4, [70, 125, 244]], [6, [49, 175, 245]], [8, [24, 217, 200]], [10, [56, 244, 145]], [12, [132, 255, 81]], [14, [188, 245, 52]], [16, [233, 213, 57]], [20, [254, 169, 51]], [24, [248, 114, 28]], [28, [223, 63, 8]], [34, [180, 27, 1]], [40, [122, 4, 3]]];
 LUT.fasce = (() => { const n = 701, a = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { let k = FASCE.length - 1; while (k && i / 10 < FASCE[k][0]) k--; a.set([...FASCE[k][1], 255], i * 4); } return {a, n, max: 70, min: 0}; })();
@@ -35,6 +43,8 @@ const fasce = () => S.fasce && (S.campo === "vento" || S.campo === "raffica");
 const lut = () => LUT[fasce() ? "fasce" : S.campo === "raffica" ? "vento" : S.campo];
 const colore = (l, v) => { const i = Math.max(0, Math.min(l.n - 1, Math.round((v - l.min) / l.max * (l.n - 1)))) * 4; return `rgb(${l.a[i]},${l.a[i + 1]},${l.a[i + 2]})`; };
 const SCALE = {vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], pioggia: [[.5, 1, 3, 8, 15, 30], "mm/h"], onde: [[.5, 1, 1.5, 2, 3, 4], "m"], temperatura: [[0, 5, 10, 15, 20, 25, 30], "°C"], nubi: [[25, 50, 75, 100], "%"], temporali: [["possibili", "probabili", "forti"], ""]};
+
+if (PF.onde) Object.assign(SCALE, {onde: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], vivo: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], lungo: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], periodo: [[3, 5, 7, 9, 11, 13], "s"]});
 
 /* ---- pezzetti di dati */
 const pez = new Map(); let inArrivo = 0;
@@ -75,7 +85,7 @@ function finestra(k, g, lev, j0, j1, i0, i1, tt) {
     if (!P.v || !R.v) { pieni.m++; continue; } pieni.n++;
     const ja = Math.max(j0, tj * ts), jb = Math.min(j1, tj * ts + P.nj - 1), ia = Math.max(i0, ti * ts), ib = Math.min(i1, ti * ts + P.ni - 1), S0 = P.nj * P.ni;
     nomi.forEach((n, v) => {
-      const o = out[n], sc = n === "u" || n === "v" || n === "g" ? [2, 0] : IDX.scale[n], vic = n === "dir" || n === "tmp";
+      const o = out[n], sc = n === "u" || n === "v" || n === "g" ? [2, 0] : IDX.scale[n], vic = VICINO[n];
       const oa = v * P.nt * S0 + a % m.tc * S0, ob = v * R.nt * S0 + b % m.tc * S0;
       for (let j = ja; j <= jb; j++) { let x = (j - tj * ts) * P.ni + ia - ti * ts, y = (j - j0) * NI + ia - i0; for (let i = ia; i <= ib; i++, x++, y++) { const A = P.v[oa + x], C = R.v[ob + x]; if (A === -32768 || C === -32768) continue; o[y] = (vic ? (w < .5 ? A : C) : A + (C - A) * w) / sc[0] + sc[1]; } }
     });
@@ -86,7 +96,7 @@ function leggi(F, n, lat, lon) {   // bilineare; NaN fuori
   const fj = (lat - F.L.lat0) / F.L.dlat - F.j0, fi = (lon - F.L.lon0) / F.L.dlon - F.i0;
   if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return NaN;
   const j = Math.max(0, Math.min(F.NJ - 2, Math.floor(fj))), i = Math.max(0, Math.min(F.NI - 2, Math.floor(fi))), b = Math.max(0, Math.min(1, fj - j)), a = Math.max(0, Math.min(1, fi - i)), o = F.out[n], q = j * F.NI + i;
-  return n === "dir" || n === "tmp" ? o[(b > .5 ? q + F.NI : q) + (a > .5 ? 1 : 0)] : (1 - b) * ((1 - a) * o[q] + a * o[q + 1]) + b * ((1 - a) * o[q + F.NI] + a * o[q + F.NI + 1]);
+  return VICINO[n] ? o[(b > .5 ? q + F.NI : q) + (a > .5 ? 1 : 0)] : (1 - b) * ((1 - a) * o[q] + a * o[q + 1]) + b * ((1 - a) * o[q + F.NI] + a * o[q + F.NI + 1]);
 }
 function finestraVista(k, g, v, tt) {
   const m = IDX.modelli[k]; if (!m || !m.gruppi[g]) return null;
@@ -101,11 +111,11 @@ function finestraVista(k, g, v, tt) {
 /* ---- il colore sulla carta */
 let FV = null;       // finestra del vento che si sta mostrando (per frecce e scie)
 const fuori = document.createElement("canvas");
-const modCampo = () => S.campo === "onde" ? "onde" : mod;
+const modCampo = () => eOnda() ? "onde" : mod;
 tela.campo = new Tela("campo", v => {
   FV = null; if (!IDX) return;
   const k = modCampo(), [, g, nome] = CAMPI[S.campo], F = finestraVista(k, g, v, t); if (!F) return;
-  if (g === "v") FV = F; else if (g === "a") FV = finestraVista(mod, "v", v, t); else FV = F;
+  if (g === "v") FV = F; else if (g === "a") FV = finestraVista(mod, "v", v, t); else { FV = F; FV.onda = ONDA[S.campo]; }
   const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P), h = Math.ceil(v.H / P), im = new ImageData(w, h), d = im.data, l = lut(), sx = (l.n - 1) / l.max;
   const ci = new Int16Array(w), ca = new Float32Array(w), {NI, NJ, out} = F, U = out.u, V = out.v, X = g === "v" ? out.g : out[nome || "hs"], raf = S.campo === "raffica";
   for (let a = 0; a < w; a++) { const f = (v.lonDi((a + .5) * P) - F.L.lon0) / F.L.dlon - F.i0; if (f < -.5 || f > NI - .5) { ci[a] = -1; continue; } ci[a] = Math.max(0, Math.min(NI - 2, Math.floor(f))); ca[a] = Math.max(0, Math.min(1, f - ci[a])); }
@@ -122,14 +132,15 @@ tela.campo = new Tela("campo", v => {
   }
   fuori.width = w; fuori.height = h; fuori.getContext("2d").putImageData(im, 0, 0);
   const x = v.x, base = g === "a" && nome !== "tem"; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
-  x.globalAlpha = base || fasce() ? .85 : S.carta ? .56 : .8; x.drawImage(fuori, 0, 0, w * P, h * P);
+  x.globalAlpha = eOnda() && PF.onde ? S.carta ? .7 : 1 : base || fasce() ? .85 : S.carta ? .56 : .8; x.drawImage(fuori, 0, 0, w * P, h * P);
   // sulla terra il colore e' un velo (il rilievo deve restare leggibile); le onde sulla terra spariscono
-  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${g === "o" ? 1 : fasce() ? .2 : S.rilievo ? .66 : S.carta ? .74 : .5})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
+  if (!base) { x.globalAlpha = 1; x.globalCompositeOperation = "destination-out"; v.mondo(); x.fillStyle = `rgba(0,0,0,${eOnda() ? 1 : fasce() ? .2 : S.rilievo ? .66 : S.carta ? .74 : .5})`; for (const c of terre(v)) x.fill(c.p, "nonzero"); v.schermo(); x.globalCompositeOperation = "source-over"; }
+  if (FV && FV.onda) mareVivo(v);
 });
 /* cornice del modello e isobare: sotto i segni */
 window.sopraCampo = (v, libero) => {
   if (!IDX) return; const {x} = v, m = IDX.modelli[modCampo()];
-  if (m && S.campo !== "onde" && mod !== "ecmwf" && mod !== "icon") {
+  if (m && !eOnda() && mod !== "ecmwf" && mod !== "icon") {
     const a = v.px(m.box[2]), b = v.py(m.box[1]), c = v.px(m.box[3]), d = v.py(m.box[0]);
     x.setLineDash([6, 5]); x.lineWidth = 1.2; x.strokeStyle = "rgba(31,45,58,.6)"; x.strokeRect(a, b, c - a, d - b); x.setLineDash([]);
   }
@@ -157,9 +168,9 @@ function isobare(v, libero) {
   for (const l in et) for (let k = et[l].length >> 1, n = 0; k < et[l].length && n < 2; k += Math.max(40, et[l].length >> 2)) { const [a, b] = et[l][k]; if (!libero(a - 15, b - 8, 30, 16)) continue; n++; x.lineWidth = 4; x.strokeStyle = "rgba(255,255,255,.85)"; x.strokeText(l, a, b); x.fillStyle = "#1f2d3a"; x.fillText(l, a, b); x.strokeStyle = "rgba(31,45,58,.82)"; }
 }
 /* frecce ferme (vento, o onde) */
-const uv = (F, lat, lon) => { if (F.out.u) return [leggi(F, "u", lat, lon), leggi(F, "v", lat, lon)]; const h = leggi(F, "hs", lat, lon), d = (leggi(F, "dir", lat, lon) + 180) * Math.PI / 180; return [h * 8 * Math.sin(d), h * 8 * Math.cos(d)]; };
+const uv = (F, lat, lon) => { if (F.out.u) return [leggi(F, "u", lat, lon), leggi(F, "v", lat, lon)]; const [H, D] = F.onda, h = leggi(F, H, lat, lon), d = (leggi(F, D, lat, lon) + 180) * Math.PI / 180; return [h * 8 * Math.sin(d), h * 8 * Math.cos(d)]; };
 tela.frecce = new Tela("frecce", v => {
-  if (!FV || (S.stile !== "frecce" && !FV.out.hs)) return;
+  if (!FV || (FV.onda ? creste() : S.stile !== "frecce")) return;
   const {x} = v, celle = Math.abs(v.py(FV.L.lat0) - v.py(FV.L.lat0 + FV.L.dlat)), P = Math.max(38, Math.min(90, celle)), ox = (Math.ceil(v.x0 / P) * P - v.x0), oy = (Math.ceil(v.y0 / P) * P - v.y0);
   x.strokeStyle = x.fillStyle = "rgba(24,34,44,.85)"; x.lineWidth = 1.5; x.lineCap = "round";
   for (let b = oy; b < v.H; b += P) for (let a = ox; a < v.W; a += P) {
@@ -168,14 +179,38 @@ tela.frecce = new Tela("frecce", v => {
     x.beginPath(); x.moveTo(a + c * (l + 2.5), b + s * (l + 2.5)); x.lineTo(a + c * (l - 4) - s * 3.4, b + s * (l - 4) + c * 3.4); x.lineTo(a + c * (l - 4) + s * 3.4, b + s * (l - 4) - c * 3.4); x.closePath(); x.fill();
   }
 });
+/* onde in movimento: creste corte e bianche, di traverso alla direzione, che avanzano; piu' lunghe se l'onda e' alta, piu' svelte se il periodo e' lungo */
+const creste = () => PF.onde && S.onda === "creste" && !calmo;
+let MM_ = null;   // dove c'e' mare in questa vista: dal colore gia' ritagliato sulla costa
+const _mm = document.createElement("canvas");
+function mareVivo(v) {
+  const ora = performance.now(), id = v.x0 + "," + v.y0 + "," + v.z; if (gioca && MM_ && MM_.id === id && ora - MM_.quando < 800) return;
+  const w = _mm.width = Math.ceil(v.W / 3), h = _mm.height = Math.ceil(v.H / 3), x = _mm.getContext("2d", {willReadFrequently: true}); x.drawImage(v.x.canvas, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 110; MM_ = {id, quando: ora, w, h, a, x0: v.x0, y0: v.y0};
+}
+function animaOnde(s, p0, sc) {
+  SX.clearRect(0, 0, s.x, s.y); if (!MM_) return; const N = Math.min(900, s.x * s.y / 520 | 0), [H, D, P] = FV.onda;
+  const mare = (x, y) => { const a = (x + p0.x - MM_.x0) / 3 | 0, b = (y + p0.y - MM_.y0) / 3 | 0; return a >= 0 && b >= 0 && a < MM_.w && b < MM_.h && MM_.a[b * MM_.w + a]; };
+  while (part.length < N) part.push([Math.random() * s.x, Math.random() * s.y, Math.random() * 90 | 0, 90]);
+  SX.lineCap = "round"; SX.strokeStyle = "#fff"; const gr = [[], [], []];
+  for (const p of part) {
+    if (++p[2] > p[3] || !mare(p[0], p[1])) { p[0] = Math.random() * s.x; p[1] = Math.random() * s.y; p[2] = 0; p[3] = 70 + Math.random() * 60 | 0; continue; }
+    const lon = (p[0] + p0.x) / sc / M0 * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (p[1] + p0.y) / sc / M0))) * 180 / Math.PI, h = leggi(FV, H, lat, lon), g = (leggi(FV, D, lat, lon) + 180) * Math.PI / 180, T = leggi(FV, P, lat, lon);
+    if (!(h > .08) || !(g === g)) { p[2] = 999; continue; }
+    const u = Math.sin(g), w = -Math.cos(g), k = .16 + .075 * (T || 4), l = 2.2 + Math.min(3.3, h * .85); p[0] += u * k; p[1] += w * k;
+    const f = Math.min(p[2], p[3] - p[2]) / 14; gr[f >= 1 ? 2 : f > .5 ? 1 : 0].push(p[0] - w * l, p[1] + u * l, p[0] + w * l, p[1] - u * l);
+  }
+  gr.forEach((q, i) => { SX.globalAlpha = [.22, .5, .88][i]; SX.lineWidth = 2.1; SX.beginPath(); for (let j = 0; j < q.length; j += 4) { SX.moveTo(q[j], q[j + 1]); SX.lineTo(q[j + 2], q[j + 3]); } SX.stroke(); }); SX.globalAlpha = 1;
+}
 /* scie animate */
 const scie = document.createElement("canvas"), SX = scie.getContext("2d"); map.createPane("scie").style.zIndex = 345; map.getPane("scie").style.pointerEvents = "none"; map.getPane("scie").append(scie); scie.style.position = "absolute"; let part = [], ferma = false, _fr = 0, calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
 function pulisciScie() { const r = Math.min(2, devicePixelRatio || 1), s = map.getSize(); if (scie.width !== s.x * r || scie.height !== s.y * r) { scie.width = s.x * r; scie.height = s.y * r; scie.style.width = s.x + "px"; scie.style.height = s.y + "px"; } L.DomUtil.setPosition(scie, map.containerPointToLayerPoint([0, 0])); SX.setTransform(r, 0, 0, r, 0, 0); SX.clearRect(0, 0, s.x, s.y); part = []; }
 function anima() {
   requestAnimationFrame(anima);
-  if (ferma || document.hidden || S.stile !== "particelle" || calmo || !FV || FV.out.hs || ++_fr % 2) return;
+  if (ferma || document.hidden || calmo || !FV || (FV.onda ? !creste() : S.stile !== "particelle") || ++_fr % 2) return;
   const s = map.getSize(), N = Math.min(1500, s.x * s.y / 420 | 0), z = map.getZoom(), p0 = map.getPixelOrigin().subtract(map._getMapPanePos()), sc = 2 ** (z - Z0);
-  while (part.length < N) part.push([Math.random() * s.x, Math.random() * s.y, Math.random() * 60 | 0]);
+  if (FV.onda) return animaOnde(s, p0, sc);
+  SX.globalAlpha = 1; while (part.length < N) part.push([Math.random() * s.x, Math.random() * s.y, Math.random() * 60 | 0]);
   SX.globalCompositeOperation = "destination-in"; SX.fillStyle = "rgba(0,0,0,.93)"; SX.fillRect(0, 0, s.x, s.y); SX.globalCompositeOperation = "source-over";
   SX.lineWidth = 1.25; SX.strokeStyle = S.carta || S.campo !== "vento" && S.campo !== "raffica" ? "rgba(31,45,58,.6)" : "rgba(255,255,255,.86)"; SX.beginPath();
   for (const p of part) {
@@ -199,7 +234,7 @@ async function serie(k, g, lat, lon) {
   for (let tc = 0; tc * m.tc < m.t.length; tc++) for (const J of new Set([Math.floor(j / ts), Math.floor((j + 1) / ts)])) for (const I of new Set([Math.floor(i / ts), Math.floor((i + 1) / ts)])) { const p = pezzo(k, g, 0, J, I, tc); if (!p.v) ass.push(p.att); }
   await Promise.all(ass);
   const o = {t: m.t}; m.gruppi[g].forEach((n, v) => {
-    const sc = "uvg".includes(n) && n.length === 1 ? [2, 0] : IDX.scale[n], vic = n === "dir" || n === "tmp";
+    const sc = "uvg".includes(n) && n.length === 1 ? [2, 0] : IDX.scale[n], vic = VICINO[n];
     const val = (q, J, I) => { const p = pezzo(k, g, 0, Math.floor(J / ts), Math.floor(I / ts), Math.floor(q / m.tc)); if (!p.v) return NaN; const x = p.v[v * p.nt * p.nj * p.ni + (q % m.tc) * p.nj * p.ni + (J % ts) * p.ni + I % ts]; return x === -32768 ? NaN : x / sc[0] + sc[1]; };
     o[n] = m.t.map((_, q) => vic ? val(q, b > .5 ? j + 1 : j, a > .5 ? i + 1 : i) : (1 - b) * ((1 - a) * val(q, j, i) + a * val(q, j, i + 1)) + b * ((1 - a) * val(q, j + 1, i) + a * val(q, j + 1, i + 1)));
   });
@@ -210,17 +245,28 @@ async function serie(k, g, lat, lon) {
 /* ---- il punto toccato */
 let segno = null, SB = {k: "", s: null};
 const FR = d => `<svg viewBox="0 0 12 12" style="transform:rotate(${Math.round(d + 180)}deg)"><path d="M6 0l3.6 11L6 8.6 2.4 11z"/></svg>`;
-function valoreIn(s, tt) { const T = s.t; if (tt < T[0] || tt > T[T.length - 1]) return null; let a = 0; while (a < T.length - 2 && T[a + 1] <= tt) a++; const w = Math.max(0, Math.min(1, (tt - T[a]) / (T[a + 1] - T[a]))), mi = n => s[n][a] + (s[n][a + 1] - s[n][a]) * w; if (T[a + 1] - T[a] > 200 && s.buchi) return null; if (s.hs) return {hs: mi("hs"), dir: s.dir[w < .5 ? a : a + 1], per: mi("per")}; const u = mi("u"), v = mi("v"); return {f: Math.hypot(u, v), g: mi("g"), d: (Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360}; }
+function valoreIn(s, tt) { const T = s.t; if (tt < T[0] || tt > T[T.length - 1]) return null; let a = 0; while (a < T.length - 2 && T[a + 1] <= tt) a++; const w = Math.max(0, Math.min(1, (tt - T[a]) / (T[a + 1] - T[a]))), mi = n => s[n][a] + (s[n][a + 1] - s[n][a]) * w; if (T[a + 1] - T[a] > 200 && s.buchi) return null; if (s.hs) { const r = {}; for (const n in s) if (Array.isArray(s[n]) && n !== "t") r[n] = VICINO[n] ? s[n][w < .5 ? a : a + 1] : mi(n); return r; } const u = mi("u"), v = mi("v"); return {f: Math.hypot(u, v), g: mi("g"), d: (Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360}; }
+/* tutto sull'onda nel punto toccato: insieme, mare vivo, mare lungo, la piu' alta, ripidita', che cosa succede dopo */
+function bollaOnda(v, s) {
+  if (!(v.hs === v.hs)) return `<div class="bolla"><div>Qui non c'è mare</div></div>`;
+  const m = x => x.toFixed(1).replace(".", ","), riga = (n, h, d, p) => h >= .15 ? `<tr><th>${n}<td><b>${m(h)} m</b><td>${FR(d)} ${verso(d)}<td>${Math.round(p)} s` : "";
+  const T = v.pic || v.per, rip = v.hs >= .5 ? v.hs / (1.56 * T * T) : 0, come = rip > .04 ? "corta e ripida" : rip > .022 ? "formata" : rip > 0 ? "lunga, poco ripida" : "";
+  const poi = [3, 6, 12, 24].map(q => [q, valoreIn(s, t + q * 60)]).filter(q => q[1] && q[1].hs === q[1].hs);
+  return `<div class="bolla onda"><div class="su"><div class="q"><b>${m(v.hs)}</b><small>metri</small></div><div class="d"><em>da ${verso(v.dir)}</em><b>${FR(v.dir)} ${Math.round(v.dir)}°</b></div><div class="d"><em>periodo</em><b>${Math.round(v.per)} s</b></div></div><table>`
+    + (v.hw === undefined ? "" : riga("Mare vivo", v.hw, v.dw, v.pw) + riga("Mare lungo", v.h1, v.d1, v.p1) + riga("2° mare lungo", v.h2, v.d2, v.p2)) + "</table>"
+    + (v.hx ? `<p>La più alta fino a <b>${m(v.hx)} m</b>${come ? ` · ${come}` : ""}</p>` : "") + (poi.length ? `<div class="poi">${poi.map(([q, z]) => `<span><em>+${q} h</em><b>${m(z.hs)}</b></span>`).join("")}</div>` : "") + "</div>";
+}
 async function bolla() {
   if (!segnato || !IDX) return;
-  const onde = S.campo === "onde", k = onde ? "onde" : mod, id = k + IDX.modelli[k].corsa + punto.lat + "," + punto.lon;
-  if (SB.k !== id) { SB = {k: id, s: null}; const s = await serie(k, onde ? "o" : "v", punto.lat, punto.lon); if (SB.k !== id) return; if (s) s.buchi = k === "kot"; SB.s = s; }
+  const onde = eOnda(), k = onde ? "onde" : mod, id = k + IDX.modelli[k].corsa + punto.lat + "," + punto.lon;
+  if (SB.k !== id) { SB = {k: id, s: null}; const s = await serie(k, onde ? "o" : "v", punto.lat, punto.lon); if (SB.k !== id) return; if (s && onde && PF.onde && IDX.modelli[k].gruppi.m) { const m = await serie(k, "m", punto.lat, punto.lon); if (SB.k !== id) return; Object.assign(s, m); } if (s) s.buchi = k === "kot"; SB.s = s; }
   const e = segno && segno.getElement(); if (!e) return; const s = SB.s;
   const vv = s && valoreIn(s, t); let h = "<i></i>";
-  if (vv) h += onde ? `<div class="bolla"><div class="q"><b>${vv.hs.toFixed(1)}</b><small>metri</small></div><div class="d"><em>da ${verso(vv.dir)}</em><b>${FR(vv.dir)} ${Math.round(vv.dir)}°</b><small>${vv.per.toFixed(0)} s</small></div></div>`
+  if (vv && onde && PF.onde) h += bollaOnda(vv, s);
+  else if (vv) h += onde ? `<div class="bolla"><div class="q"><b>${vv.hs.toFixed(1)}</b><small>metri</small></div><div class="d"><em>da ${verso(vv.dir)}</em><b>${FR(vv.dir)} ${Math.round(vv.dir)}°</b><small>${vv.per.toFixed(0)} s</small></div></div>`
     : `<div class="bolla"><div class="q"><b>${Math.round(vv.f)}</b><small>raff. ${Math.round(vv.g)}</small></div><div class="d"><em>da ${verso(vv.d)}</em><b>${FR(vv.d)}</b><small>${Math.round(vv.d)}°</small></div>` + [60, 120, 180].map(q => { const z = valoreIn(s, t + q); return z ? `<div class="d"><em>+${q / 60} h</em><b>${Math.round(z.f)}</b><small>${FR(z.d)} ${Math.round(z.d)}°</small></div>` : ""; }).join("") + "</div>";
   else if (s === null) h += `<div class="bolla"><div>${MOD[mod]?.l || "Onde"} qui non arriva</div></div>`;
-  if (e._h !== h) { e.innerHTML = e._h = h; const p = map.latLngToContainerPoint([punto.lat, punto.lon]); const b = e.querySelector(".bolla"); if (b) { b.classList.toggle("sotto", p.y < 150); const w = b.offsetWidth / 2, W = map.getSize().x, dx = p.x < w + 6 ? w + 6 - p.x : p.x > W - w - 70 ? W - w - 70 - p.x : 0; b.style.marginLeft = Math.max(-w + 14, Math.min(w - 14, dx)) + "px"; } }
+  if (e._h !== h) { e.innerHTML = e._h = h; const p = map.latLngToContainerPoint([punto.lat, punto.lon]); const b = e.querySelector(".bolla"); if (b) { b.classList.toggle("sotto", p.y < (b.classList.contains("onda") ? 330 : 150)); const w = b.offsetWidth / 2, W = map.getSize().x, dx = p.x < w + 6 ? w + 6 - p.x : p.x > W - w - 70 ? W - w - 70 - p.x : 0; b.style.marginLeft = Math.max(-w + 14, Math.min(w - 14, dx)) + "px"; } }
 }
 function segna(lat, lon) {
   punto = {lat: Math.max(BX[0], Math.min(BX[1], lat)), lon: Math.max(BX[2], Math.min(BX[3], lon))}; segnato = true;
@@ -244,7 +290,7 @@ function vai(tt, daCur) { t = Math.max(T0, Math.min(T1, tt)); if (!daCur) cur.va
 function oraTesto() {
   Q("ora").textContent = fO.format(t * MIN).replace(",", "").replace(/ (\d\d:)/, ", $1");
   const m = IDX.modelli[modCampo()]; let c = "";
-  if (m) { const q = istanti(modCampo(), t), id = (q && m.corse ? m.corse[q[0]] : m.corsa).split("_"); const e = Date.UTC(+id[0].slice(0, 4), id[0].slice(4, 6) - 1, +id[0].slice(6), +id[1]); c = `${S.campo === "onde" ? "Onde" : MOD[mod].n} · ${fD.format(e)} ore ${oraLoc(e / MIN)}`; }
+  if (m) { const q = istanti(modCampo(), t), id = (q && m.corse ? m.corse[q[0]] : m.corsa).split("_"); const e = Date.UTC(+id[0].slice(0, 4), id[0].slice(4, 6) - 1, +id[0].slice(6), +id[1]); c = `${eOnda() ? PF.onde ? IDX.modelli.onde.nome : "Onde" : MOD[mod].n} · ${fD.format(e)} ore ${oraLoc(e / MIN)}`; }
   Q("sotto").textContent = c;
   document.querySelectorAll(".stecca.q").forEach(s => s.style.left = (t - T0) / (T1 - T0) * 100 + "%");
 }
@@ -272,14 +318,14 @@ function righe() {
   Q("giorni").innerHTML = g; Q("giorni").querySelectorAll("button").forEach(b => b.onclick = () => { ferma_(); const a = +b.dataset.t; let x = a; while (oraLoc(x) !== 12 && x < a + 1440) x += 30; vai(giorno(x) === giorno(a) ? x : a + 60); scorriG(); });
 }
 function scegli(k, zitto) {
-  mod = k; if (S.campo === "onde") S.campo = "vento";
+  mod = k; if (eOnda()) S.campo = "vento";
   if (CAMPI[S.campo][1] === "a" && !IDX.modelli[k].gruppi.a?.includes(CAMPI[S.campo][2])) S.campo = "vento";
   Q("righe").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b.dataset.k === k)); scala(); oraTesto(); ridisegna(true); if (!zitto) avvisa();
 }
 /* quando il modello scelto non arriva all'ora o al posto che si guarda, lo si dice e si offre la strada */
 function avvisa() {
   const a = Q("avviso"); if (!IDX) return; const m = IDX.modelli[mod], q = istanti(mod, t), b = map.getBounds(); let msg = "", tasto = "", az = null;
-  if (S.campo === "onde") { a.classList.remove("on"); return; }
+  if (eOnda()) { a.classList.remove("on"); return; }
   if (!q) { const pr = m.t.find(x => x > t), z = ORDINE.find(k => k !== mod && ORDINE.indexOf(k) > ORDINE.indexOf(mod) && istanti(k, t)); msg = `${MOD[mod].l} a quest'ora non c'è`; if (z) { tasto = "Vedi " + MOD[z].n.replace("Phoen.", "Phoenician"); az = () => scegli(z); } else if (pr) { tasto = "Vai a " + fH.format(pr * MIN); az = () => vai(pr); } }
   else if (b.getSouth() > m.box[1] || b.getNorth() < m.box[0] || b.getWest() > m.box[3] || b.getEast() < m.box[2]) { msg = `${MOD[mod].l} qui non arriva`; tasto = "Vai dove c'è"; az = () => map.fitBounds([[m.box[0], m.box[2]], [m.box[1], m.box[3]]]); }
   a.classList.toggle("on", !!msg); if (msg) { a.innerHTML = `<span>${msg}</span>${tasto ? `<button>${tasto}</button>` : ""}`; const y = a.querySelector("button"); if (y) y.onclick = az; }
@@ -369,15 +415,15 @@ Q("b-graf").onclick = () => { const a = Q("pan").classList.toggle("aperto"); Q("
 /* ---- strati, pulsanti, info */
 /* le scelte restano sul dispositivo: strati, colore, modello toccato, posizione della carta, punto. L'ora si ritrova solo entro 6 ore e se non e' passata. */
 let PRIMA = {}, partita = false, scelto = null; try { PRIMA = JSON.parse(localStorage.pf2 || "{}") || {}; } catch (e) {}
-const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, fasce: S.fasce, extra: [...extra]}); } catch (e) {} };
+const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, fasce: S.fasce, onda: S.onda, extra: [...extra]}); } catch (e) {} };
 function strati() {
-  const ha = k => k === "onde" ? !!IDX.modelli.onde : true;
+  const ha = k => ONDA[k] ? !!IDX.modelli.onde?.gruppi[CAMPI[k][1]] : true;
   const sw = (k, n, on, dis, sub) => `<button class="voce" role="switch" data-s="${k}" aria-checked="${!!on}" ${dis ? "disabled" : ""}><span>${n}${sub ? `<small>${sub}</small>` : ""}</span><i></i></button>`;
   Q("strati-c").innerHTML = `<h3>Colore sulla carta</h3><div class="campi" role="radiogroup">${Object.keys(CAMPI).filter(ha).map(k => `<button role="radio" data-c="${k}" aria-checked="${k === S.campo}">${CAMPI[k][0]}</button>`).join("")}</div>
-  <h3>Vento</h3>${sw("fasce", "Fasce di colore", S.fasce, S.campo !== "vento" && S.campo !== "raffica", "colori netti, anche sulla terra")}${sw("scie", "Scie animate", S.stile === "particelle")}${sw("frecce", "Frecce", S.stile === "frecce")}${sw("isobare", "Isobare", S.isobare)}
+  ${PF.onde ? `<h3>Onde</h3>${sw("creste", "Onde in movimento", S.onda === "creste", false, "se no frecce ferme")}` : ""}<h3>Vento</h3>${sw("fasce", "Fasce di colore", S.fasce, S.campo !== "vento" && S.campo !== "raffica", "colori netti, anche sulla terra")}${sw("scie", "Scie animate", S.stile === "particelle")}${sw("frecce", "Frecce", S.stile === "frecce")}${sw("isobare", "Isobare", S.isobare)}
   <h3>Carta</h3>${sw("rilievo", "Rilievo e curve di livello", S.rilievo)}${sw("carta", "Carta nautica", S.carta)}${sw("fondali", "Fondali", S.fondali, !S.carta, "20, 50, 200 m")}${sw("fari", "Fari, fanali, boe, porti", S.fari, !S.carta)}${sw("rotte", "Traghetti e traffico", S.rotte, !S.carta)}${sw("zone", "Zone vietate e riserve", S.zone, !S.carta)}`;
   Q("strati-c").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { campo(b.dataset.c); strati(); });
-  Q("strati-c").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const k = b.dataset.s; if (k === "scie") S.stile = S.stile === "particelle" ? "" : "particelle"; else if (k === "frecce") S.stile = S.stile === "frecce" ? "" : "frecce"; else { S[k] = !S[k]; if (k === "fasce" && S.fasce) S.stile = "frecce"; } scala(); aggiorna(); strati(); });
+  Q("strati-c").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const k = b.dataset.s; if (k === "scie") S.stile = S.stile === "particelle" ? "" : "particelle"; else if (k === "creste") S.onda = S.onda === "creste" ? "frecce" : "creste"; else if (k === "frecce") S.stile = S.stile === "frecce" ? "" : "frecce"; else { S[k] = !S[k]; if (k === "fasce" && S.fasce) S.stile = "frecce"; } scala(); aggiorna(); strati(); });
 }
 function campo(k) {
   S.campo = k; const c = CAMPI[k];
@@ -393,7 +439,7 @@ Q("b-info").onclick = () => {
   <p>La carta nautica è un ausilio, non una carta ufficiale: i segnalamenti vengono da volontari e possono mancare o essere vecchi.</p>
   <p>I temporali sono una stima ricavata da ECMWF (energia dell'aria e pioggia) e da ICON-2I (indice dei fulmini), con soglie nostre non ancora tarate.</p>
   <p>Vento in nodi a 10 metri; direzione da cui viene. Ore italiane. Vicino a terra le onde valgono per il largo.</p>
-  <p><b>Fonti.</b> ECMWF dati aperti (CC BY 4.0). ICON-2I: Agenzia ItaliaMeteo e Arpae, via MeteoHub (CC BY 4.0). Fondali: EMODnet Bathymetry (CC BY 4.0). Segnalamenti, traghetti e zone: © OpenStreetMap contributors (ODbL). Rilievo: Copernicus DEM GLO-30, © DLR e Airbus, fornito da Unione europea ed ESA. Costa: GSHHG e Copernicus DEM. Nomi: GeoNames (CC BY 4.0). Mappa: Leaflet.</p>
+  <p><b>Fonti.</b> ECMWF dati aperti (CC BY 4.0). Onde: E.U. Copernicus Marine Service Information, modello del Mediterraneo a 4 km. ICON-2I: Agenzia ItaliaMeteo e Arpae, via MeteoHub (CC BY 4.0). Fondali: EMODnet Bathymetry (CC BY 4.0). Segnalamenti, traghetti e zone: © OpenStreetMap contributors (ODbL). Rilievo: Copernicus DEM GLO-30, © DLR e Airbus, fornito da Unione europea ed ESA. Costa: GSHHG e Copernicus DEM. Nomi: GeoNames (CC BY 4.0). Mappa: Leaflet.</p>
   <p>Dati letti ${fO.format(new Date(IDX.fatto))}.</p><p class="motto">I like the shape of the sail</p><p>Crafted by Giuseppe Ferrarella</p>`; apri("info", true);
 };
 document.querySelectorAll("[data-chiudi]").forEach(b => b.onclick = () => apri(b.dataset.chiudi, false)); document.querySelectorAll(".foglio").forEach(f => f.onclick = e => { if (e.target === f) apri(f.id, false); });
@@ -411,7 +457,7 @@ async function carica(prima) {
     t = PRIMA.t > ora && PRIMA.t < T1 && Date.now() - PRIMA.quando < 6 * 3600e3 ? PRIMA.t : ora;
     if (IDX.modelli[PRIMA.mod] && MOD[PRIMA.mod]) scelto = PRIMA.mod;
     mod = [scelto, "ph1", "ph3", "icon", "ecmwf"].find(k => k && istanti(k, t)) || "ecmwf"; if (IDX.modelli[PRIMA.gmod] && MOD[PRIMA.gmod]) gmod = PRIMA.gmod;
-    if (!CAMPI[S.campo] || (S.campo === "onde" && !d.modelli.onde)) S.campo = "vento";
+    if (!CAMPI[S.campo] || (eOnda() && !d.modelli.onde?.gruppi[CAMPI[S.campo][1]])) S.campo = "vento";
     const x = d.modelli.kot?.box || [37.93, 38.32, 13.03, 13.62]; map.fitBounds([[x[0], x[2]], [x[1], x[3]]], {animate: false, padding: innerWidth > innerHeight && innerHeight > 500 ? [70, 50] : [8, 8]});
     if (Array.isArray(PRIMA.c) && PRIMA.z > 0) map.setView(PRIMA.c, PRIMA.z, {animate: false});
     if (Array.isArray(PRIMA.p)) punto = {lat: PRIMA.p[0], lon: PRIMA.p[1]};

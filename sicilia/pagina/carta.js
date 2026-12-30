@@ -7,7 +7,7 @@
   const cent = c.length === 2 && c.every(isFinite) ? c : null;
   // il modello lo sceglie la carta: 1 km finche' copre ora e posto, poi ICON-2I, poi ECMWF
   PF.modello = () => {
-    if (!IDX || S.campo === "onde") return; const b = map.getBounds(), T = PF.utile || [36.6, 38.8, 11.9, 15.65], su = Math.max(b.getSouth(), T[0]), no = Math.min(b.getNorth(), T[1]), ov = Math.max(b.getWest(), T[2]), es = Math.min(b.getEast(), T[3]), m = map.getCenter(), vuota = no <= su || es <= ov;
+    if (!IDX || eOnda()) return; const b = map.getBounds(), T = PF.utile || [36.6, 38.8, 11.9, 15.65], su = Math.max(b.getSouth(), T[0]), no = Math.min(b.getNorth(), T[1]), ov = Math.max(b.getWest(), T[2]), es = Math.min(b.getEast(), T[3]), m = map.getCenter(), vuota = no <= su || es <= ov;
     // quanta parte dell'area in vista e' coperta dal modello
     const copre = x => vuota ? m.lat > x[0] && m.lat < x[1] && m.lng > x[2] && m.lng < x[3] : Math.max(0, Math.min(no, x[1]) - Math.max(su, x[0])) * Math.max(0, Math.min(es, x[3]) - Math.max(ov, x[2])) > .8 * (no - su) * (es - ov);
     const k = ORDINE.find(k => { const x = IDX.modelli[k]; return x && istanti(k, t) && copre(x.box) && (CAMPI[S.campo][1] !== "a" || x.gruppi.a?.includes(CAMPI[S.campo][2])); }) || "ecmwf";
@@ -29,6 +29,7 @@
   PF.campi = () => document.querySelectorAll("#campi button").forEach(b => { const si = b.dataset.k === S.campo; b.setAttribute("aria-pressed", si); });
   PF.parti = () => {
     const c0 = campo; campo = k => { c0(k); if (PF.modello) PF.modello(); PF.tempo(); PF.campi(); }; const v0 = vai; vai = (...a) => { v0(...a); PF.tempo(); }; setTimeout(PF.tempo, 0);
+    if (PF.faccia === "mare") { if (CAMPI[U.get("campo")]) S.campo = U.get("campo"); document.querySelectorAll("#campi button").forEach(b => { b.hidden = !!ONDA[b.dataset.k] && !IDX.modelli.onde?.gruppi[CAMPI[b.dataset.k][1]]; b.onclick = () => campo(b.dataset.k); }); PF.campi(); }
     if (PF.faccia === "tempo") { S.campo = CAMPI[U.get("campo")] ? U.get("campo") : "vento"; const c = CAMPI[S.campo]; if (c[1] === "a" && !IDX.modelli[mod].gruppi.a?.includes(c[2])) mod = istanti("icon", t) ? "icon" : "ecmwf"; document.querySelectorAll("#campi button").forEach(b => b.onclick = () => campo(b.dataset.k)); PF.campi(); }
     if (cent) {
       map.setView(cent, +U.get("z") || 10.2, {animate: false});

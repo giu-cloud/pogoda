@@ -133,7 +133,8 @@ def scrivi(cart, chiave, corsa, lat, lon, tempi, gruppi, nome, radi=False, **ext
                 **({"tmpx": riepilogo(lat, lon, gruppi["a"]["tmp"])} if "tmp" in gruppi.get("a", {}) else {}), **extra)
 
 
-SCALE = dict(pre=(10, 1000), tem=(10, 0), pio=(20, 0), nub=(1, 0), cape=(1, 0), tmp=(1, 0), hs=(100, 0), dir=(1, 0), per=(10, 0))
+SCALE = dict(pre=(10, 1000), tem=(10, 0), pio=(20, 0), nub=(1, 0), cape=(1, 0), tmp=(1, 0), hs=(100, 0), dir=(1, 0), per=(10, 0),
+             pic=(5, 0), hx=(20, 0), hw=(20, 0), dw=(.2, 0), pw=(4, 0), h1=(20, 0), d1=(.2, 0), p1=(4, 0), h2=(20, 0), d2=(.2, 0), p2=(4, 0))
 
 
 def quant(k, x):
@@ -263,6 +264,49 @@ def ecmwf(cart, prima):
 
 
 def onde(cart, prima):
+    """Copernicus Marine a 4 km (release «onde» di shift-wrf); se manca o e' vecchia, ECMWF come prima"""
+    try:
+        return onde_med(cart, prima)
+    except Exception as e:
+        print("onde Copernicus non disponibili:", type(e).__name__, e, flush=True)
+        return onde_ec(cart, prima if prima and "med" not in prima["corsa"] else None)
+
+
+# gruppo o: tutta l'onda (altezza, direzione, periodo medio, periodo di picco, la piu' alta); m: mare vivo e i due mari lunghi
+MED = {"o": dict(hs="VHM0", dir="VMDR", per="VTM10", pic="VTPK", hx="VCMX"),
+       "m": dict(hw="VHM0_WW", dw="VMDR_WW", pw="VTM01_WW", h1="VHM0_SW1", d1="VMDR_SW1", p1="VTM01_SW1", h2="VHM0_SW2", d2="VMDR_SW2", p2="VTM01_SW2")}
+
+
+def onde_med(cart, prima):
+    import io
+    from scipy.ndimage import distance_transform_edt
+    U = f"https://github.com/{RIF}/releases/download/onde/onde_med."
+    info = json.loads(http(U + "json"))
+    ora = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    fatto = dt.datetime.strptime(info["fatto"], "%Y-%m-%dT%H:%MZ")
+    if ora - fatto > dt.timedelta(hours=40):
+        raise IOError(f"ferme al {info['fatto']}")
+    if prima and prima["corsa"].endswith("med" + info["firma"]):
+        return prima
+    z = np.load(io.BytesIO(http(U + "npz", t=300)))
+    lat, lon = z["lat"], z["lon"]
+    jj = np.where((lat >= BOX[0] - .05) & (lat <= BOX[1] + .05))[0]; ii = np.where((lon >= BOX[2] - .05) & (lon <= BOX[3] + .05))[0]
+    T = [dt.datetime(1970, 1, 1) + dt.timedelta(minutes=int(m)) for m in z["t"]]
+    # ogni ora per due giorni, poi ogni tre: il file resta leggero anche sul telefono
+    k = [q for q, t in enumerate(T) if t <= ora + dt.timedelta(hours=MAX_ORE) and (t <= ora + dt.timedelta(hours=48) or t.hour % 3 == 0)]
+    taglio = np.ix_(k, jj, ii)
+    mare = (z["VHM0"][taglio] != MANCA).any(0)
+    a, b = distance_transform_edt(~mare, return_indices=True)[1]     # vicino a terra vale il punto di mare piu' vicino
+    def campo(v):
+        x = z[v][taglio].astype(np.float32)
+        x[x == MANCA] = np.nan
+        return x[:, a, b] / (1 if v.startswith("VMDR") else 10 if v.startswith("VT") else 100)
+    corsa = f"{fatto:%Y%m%d_%H}_med{info['firma']}"
+    return scrivi(cart, "onde", corsa, lat[jj], lon[ii], [T[q] for q in k], {g: {n: campo(v) for n, v in q.items()} for g, q in MED.items()},
+                  "Onde Copernicus", maglia="4 km")
+
+
+def onde_ec(cart, prima):
     from scipy.ndimage import distance_transform_edt
     c = corsa_ec(True)
     cid = f"{c:%Y%m%d_%H}"
