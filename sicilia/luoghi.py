@@ -58,7 +58,32 @@ def main():
     T = Transformer.from_crs(32632, 4326, always_xy=True)
     com = {r[4]: dict(nome=r[6], prov=r[11].split("/")[0], sigla=r[14]) for r in leggi("comuni")}
     luoghi, scartati = [], collections.Counter()
-    for x in leggi("localita"):
+    loc = leggi("localita")
+    if AR["dentro"]:   # le regioni intere piu' i comuni il cui capoluogo cade nell'area a 1 km
+        s_, n_, o_, e_ = AR["dentro"]; tieni = set()
+        for x in loc:
+            if x["CENTRO_CL"] == "1":
+                lo, la = T.transform(*x["_xy"])
+                if str(x["COD_REG"]).zfill(2)[-2:] in AR["regioni"].values() or s_ <= la <= n_ and o_ <= lo <= e_:
+                    tieni.add(x["PRO_COM"].zfill(6))
+        com = {c: v for c, v in com.items() if c in tieni}
+        loc = [x for x in loc if x["PRO_COM"].zfill(6) in com]
+        print("comuni per provincia", collections.Counter(v["sigla"] for v in com.values()))
+    if AR["estero"]:
+        G = leggi("estero"); P4 = collections.defaultdict(list)
+        for g in G:
+            if g[6] == "P":
+                P4[g[13]].append(g)
+        for g in G:
+            if g[7] != "ADM4":
+                continue
+            p = max(P4.get(g[13], []), key=lambda p: (p[1] == g[1], int(p[14] or 0)), default=g)
+            la, lo = float(p[4]), float(p[5])
+            if s_ <= la <= n_ and o_ <= lo <= e_ and g[13] not in com:
+                com[g[13]] = dict(nome=g[1], prov={"2B": "Alta Corsica", "2A": "Corsica del sud"}.get(g[11], "Corsica"), sigla="2B")
+                luoghi.append(dict(n=g[1], c=g[13], capo=1, la=round(la, 5), lo=round(lo, 5), q=None, pop=int(p[14] or 0)))
+        print("comuni corsi", len(luoghi))
+    for x in loc:
         if x["TIPO_LOC"] not in ("1", "2"):
             continue
         c, pop, abi = x["PRO_COM"].zfill(6), int(float(x["POP21"] or 0)), int(float(x["ABI21"] or 0))
@@ -82,10 +107,11 @@ def main():
             luoghi.append(dict(n=n, c=c, capo=0, la=p[0], lo=p[1], q=None, pop=0))
     # indirizzi: /comune/ e /comune/frazione/; doppi: si uniscono se vicini, altrimenti un numero
     tutti = collections.Counter(indirizzo(com[c]["nome"]) for c in com)
-    assert max(tutti.values()) == 1, tutti.most_common(3)
+    print("stesso nome:", [k for k, v in tutti.items() if v > 1])
+    IND = {c: indirizzo(v["nome"]) + ("-" + v["sigla"].lower() if tutti[indirizzo(v["nome"])] > 1 else "") for c, v in com.items()}
     visti, buoni = {}, []
     for l in sorted(luoghi, key=lambda l: (-l["capo"], -l["pop"])):
-        b = indirizzo(com[l["c"]]["nome"])
+        b = IND[l["c"]]
         a = b if l["capo"] else f"{b}/{indirizzo(l['n'])}"
         if a in visti:
             if km(l["la"], l["lo"], visti[a]["la"], visti[a]["lo"]) < 3:
@@ -136,7 +162,7 @@ def main():
                         m = (voto, round(la, 3), round(lo, 3), round(q))
             l[k] = m[1:]
         l["dm"] = round(float(dm[j, i]), 1)
-        if l["dm"] <= 3 and l["q"] <= 250:   # paese di mare: un punto in mare a 1-3 km dalla costa, il piu' vicino
+        if l["dm"] <= 3 and l["q"] <= (450 if l["dm"] <= 1.5 else 250):   # paese di mare: un punto in mare a 1-3 km dalla costa, il piu' vicino
             R = int(.09 * P)
             j0, i0 = max(j - R, 0), max(i - R, 0)
             w = dt_[j0:j + R, i0:i + R]
@@ -159,12 +185,20 @@ def main():
     vert = [(s, np.concatenate([np.array(q) for q in a])) for s, a in fig]
     fuori = 0
     for l in buoni:
+        if not com[l["c"]]["sigla"].isalpha():   # fuori dall'Italia: niente zona
+            l["z"] = ""; continue
         s = next((s for s, a in fig if dentro(l["lo"], l["la"], a)), None)
         if s is None:
             fuori += 1
             s = min(vert, key=lambda q: np.hypot(q[1][:, 0] - l["lo"], (q[1][:, 1] - l["la"]) * 1.27).min())[0]
         l["z"] = s
     print("fuori dalle zone (presa la piu' vicina):", fuori, collections.Counter(l["z"] for l in buoni))
+    if AR["dentro"]:   # frazioni: per ora solo le piu' grandi sul mare, con la pagina
+        for l in buoni:
+            if not l["capo"] and "ma" in l and (l["dm"] <= 1.2 and l["pop"] >= 400 or l["n"] in ("Talamone", "Baratti", "Fetovaia", "Manarola", "Corniglia", "San Fruttuoso", "Porto Santo Stefano")):
+                l["pg"] = 1
+        buoni = [l for l in buoni if l["capo"] or "pg" in l]
+        print("con pagina", len(buoni))
     json.dump(dict(comuni={c: [v["nome"], v["prov"], v["sigla"]] for c, v in com.items()}, luoghi=buoni), open(U, "w"), ensure_ascii=False, separators=(",", ":"))
     for a in (*AR["citta"], "castellammare-del-golfo", "petralia-sottana", "san-biagio-platani", "palermo/mondello", "castellammare-del-golfo/balata-di-baida", "lampedusa-e-linosa", "ustica", "enna"):
         if a in visti: print(visti[a])
