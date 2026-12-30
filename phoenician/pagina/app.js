@@ -199,20 +199,20 @@ function animaOnde(s, p0, sc) {
       const x = Math.random() * s.x, y = Math.random() * s.y; if (!mare(x, y)) continue;
       const lon = (x + p0.x) / sc / M0 * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + p0.y) / sc / M0))) * 180 / Math.PI, h = leggi(FV, H, lat, lon), g = (leggi(FV, D, lat, lon) + 180) * Math.PI / 180;
       if (!(h > .08) || !(g === g)) continue;
-      p[0] = x; p[1] = y; p[2] = 0; p[3] = 1.1 + Math.random() * .8; p[4] = Math.sin(g); p[5] = -Math.cos(g); p[6] = .95 * Math.min(12, leggi(FV, P, lat, lon) || 4); return;
+      p[0] = x; p[1] = y; p[2] = 0; p[3] = 1.7 + Math.random() * .7; p[4] = Math.sin(g); p[5] = -Math.cos(g); p[6] = .95 * Math.min(12, leggi(FV, P, lat, lon) || 4); return;
     }
     p[2] = 0; p[3] = 0;
   };
   while (cre.length < N) { const p = []; nasce(p); p[2] = Math.random() * p[3]; cre.push(p); } if (cre.length > N) cre.length = N;
-  const gr = [[], [], [], [], []];
+  const gr = Array.from({length: 16}, () => []);   // sedici gradi di bianco: la dissolvenza non va a scatti
   for (const p of cre) {
     p[2] += dt; if (p[2] >= p[3]) { nasce(p); continue; }
     const u = p[4], w = p[5]; p[0] += u * p[6] * dt; p[1] += w * p[6] * dt; if (!mare(p[0], p[1])) { p[2] = 9; continue; }
-    const f = Math.min(1, p[2] / .2, (p[3] - p[2]) / .45), fatti = p[2] * p[6];
-    for (let q = 0; q < 3; q++) { const z = q * 1.3; if (z > fatti) break; const o = f * [1, .6, .28][q] * 5 | 0; if (o < 1) continue; const x = p[0] - u * z, y = p[1] - w * z; gr[Math.min(4, o - 1)].push(x - w * l, y + u * l, x + w * l, y - u * l); }
+    const e = Math.min(1, p[2] / .55, (p[3] - p[2]) / .85), f = e * e * (3 - 2 * e), fatti = p[2] * p[6];
+    for (let q = 0; q < 3; q++) { const z = q * 1.3; if (z > fatti) break; const o = f * [1, .6, .28][q] * 16 | 0; if (o < 1) continue; const x = p[0] - u * z, y = p[1] - w * z; gr[Math.min(15, o - 1)].push(x - w * l, y + u * l, x + w * l, y - u * l); }
   }
   SX.lineCap = "butt"; SX.strokeStyle = "#fff"; SX.lineWidth = 1.7;
-  gr.forEach((q, i) => { SX.globalAlpha = (i + 1) * .18; SX.beginPath(); for (let j = 0; j < q.length; j += 4) { SX.moveTo(q[j], q[j + 1]); SX.lineTo(q[j + 2], q[j + 3]); } SX.stroke(); }); SX.globalAlpha = 1;
+  gr.forEach((q, i) => { if (!q.length) return; SX.globalAlpha = (i + 1) * .9 / 16; SX.beginPath(); for (let j = 0; j < q.length; j += 4) { SX.moveTo(q[j], q[j + 1]); SX.lineTo(q[j + 2], q[j + 3]); } SX.stroke(); }); SX.globalAlpha = 1;
 }
 /* scie animate */
 const scie = document.createElement("canvas"), SX = scie.getContext("2d"); map.createPane("scie").style.zIndex = 345; map.getPane("scie").style.pointerEvents = "none"; map.getPane("scie").append(scie); scie.style.position = "absolute"; let part = [], ferma = false, _fr = 0, calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
