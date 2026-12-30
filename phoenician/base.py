@@ -22,11 +22,14 @@ import zipfile
 
 import numpy as np
 
-S, N, W, E = 35.0, 42.0, 7.6, 19.2
+ZONA = os.environ.get("ZONA", "")   # "" = sud Italia; "ligure" = Mar Ligure, Elba e Corsica del nord
+S, N, W, E = (41.0, 46.0, 6.0, 14.0) if ZONA == "ligure" else (35.0, 42.0, 7.6, 19.2)
 CARTE = "https://github.com/Phoenician-Meteo/shift-wrf/releases/download"
 PX = 512
 # dove si arriva piu' vicino col rilievo: (zoom delle tessere da 512 px) -> riquadro sud, nord, ovest, est
 FINI = {11: (37.4, 39.05, 11.8, 15.85), 12: (37.95, 38.32, 12.95, 13.72)}
+if ZONA == "ligure":
+    FINI = {11: (42.1, 44.7, 8.0, 11.75), 12: (42.68, 42.9, 10.05, 10.47)}
 
 
 def http(u, prove=4, t=180):
@@ -226,7 +229,37 @@ def terra(usc):
         for b in ex.map(lambda a: una(*a), lavori):
             tot[0] += b > 0
             tot[1] += b
+    if ZONA:
+        costa_leggera(M, la0, lo0, usc)
     print("rilievo:", tot[0], "tessere,", round(tot[1] / 1e6, 1), "MB", flush=True)
+
+
+def costa_leggera(M, la0, lo0, usc):
+    """la costa per le viste larghe (circa 250 m), nello stesso formato di pagina/costa_60.json"""
+    from scipy.ndimage import gaussian_filter
+    from skimage import measure
+    y, x = M.shape
+    t = (M > 0).reshape(y // 4, 4, x // 4, 4).mean(axis=(1, 3), dtype=np.float32)
+    H, L = t.shape
+    pol, lin = [], []
+    for r in measure.find_contours(np.pad(gaussian_filter(t, .6), 1), .5):
+        r = measure.approximate_polygon(r, .5)
+        if len(r) < 5:
+            continue
+        yx = np.stack([la0 + (np.clip(r[:, 0], .5, H + .5) - .5) / 450, lo0 + (np.clip(r[:, 1], .5, L + .5) - .5) / 450], 1)
+        pol.append([delta(yx, 1e4)])
+        orlo = (r[:, 0] < 2) | (r[:, 0] > H - 1) | (r[:, 1] < 2) | (r[:, 1] > L - 1)
+        cur = []
+        for p, o1, o2 in zip(yx, orlo, np.r_[orlo[1:], orlo[:1]]):
+            cur.append(p)
+            if o1 and o2:
+                if len(cur) > 1:
+                    lin.append(delta(cur, 1e4))
+                cur = []
+        if len(cur) > 1:
+            lin.append(delta(cur, 1e4))
+    json.dump(dict(f=1e4, poligoni=pol, linee=lin), open(os.path.join(usc, "costa_60.json"), "w"), separators=(",", ":"))
+    print("costa leggera:", len(pol), "poligoni", flush=True)
 
 
 # ---------------------------------------------------------------- carta nautica
@@ -426,7 +459,7 @@ CL = dict(CAPE=("K", 2), PT=("K", 1), PEN=("K", 3), ISL=("I", 2), ISLS=("I", 3),
 
 def nomi(usc):
     fuori = []
-    for paese in ("IT", "MT", "TN"):
+    for paese in ("IT", "FR", "MC") if ZONA == "ligure" else ("IT", "MT", "TN"):
         z = zipfile.ZipFile(io.BytesIO(http(f"https://download.geonames.org/export/dump/{paese}.zip")))
         for r in z.read(f"{paese}.txt").decode().splitlines():
             c = r.split("\t")

@@ -1,8 +1,10 @@
-/* il vestito del sito della Sicilia sopra la carta di Phoenician */
+/* il vestito del sito Phoenician Forecast sopra la carta di Phoenician */
 :root{--ink2:#51606E;--carta:#FBF8F1;--filo:#E6DFD0;--rosso:#7B2D5B}
 .marchio{flex-direction:column;align-items:flex-start;gap:3px;pointer-events:auto;padding:6px 10px}
 .marchio .nome{font:600 18px/1.1 Garamond,Georgia,serif;color:var(--ink);text-decoration:none}
-.marchio .nome i{color:#7B2D5B;font-weight:500}
+.alto{display:flex;align-items:center;gap:10px}.aree{display:flex;gap:4px}
+.aree a{font-size:13px;font-weight:600;color:#1F2D3A;text-decoration:none;padding:7px 8px;margin:-4px 0;border-radius:10px;white-space:nowrap}.aree a[aria-current]{color:#7B2D5B;background:#F3E9EF}
+@media(max-width:350px){.marchio .nome{font-size:16px}.aree a{padding:7px 5px;font-size:12px}}
 .scala{margin-top:1px}.scala span{min-width:20px}
 #b-carta,#b-graf,#grafico,#righe,[data-s=carta],[data-s=fondali],[data-s=fari],[data-s=rotte],[data-s=zone]{display:none!important}
 .zone{position:absolute;z-index:790;left:0;right:0;top:calc(66px + env(safe-area-inset-top));display:flex;gap:6px;overflow-x:auto;padding:2px 74px 6px 8px;scrollbar-width:none}
@@ -15,7 +17,7 @@
 .apri small{display:block;color:#51606E;font-size:12px}
 .qua{position:absolute;transform:translate(12px,-50%);white-space:nowrap;background:#fff;border:1.5px solid #1F2D3A;border-radius:10px;padding:2px 8px;font-size:12.5px;font-weight:700;color:#1F2D3A}
 .qua::before{content:"";position:absolute;left:-21px;top:50%;margin-top:-8px;width:10px;height:10px;border-radius:50%;background:#7B2D5B;border:3px solid #fff;box-shadow:0 0 0 1.5px #1F2D3A}
-.dentro .marchio .nome{display:none}
+.dentro .alto{display:none}
 .dentro .zone{top:calc(38px + env(safe-area-inset-top))}
 .dentro .bott{top:calc(84px + env(safe-area-inset-top))}
 .pm button{font-size:22px;font-weight:500}

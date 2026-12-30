@@ -17,6 +17,17 @@ ZONE = {   # chiave: (nome, sud, nord, ovest, est)
     "sicilia": ("Tutta la Sicilia", 36.6, 38.85, 11.85, 15.75), "occidentale": ("Occidentale", 37.35, 38.3, 12.25, 14.1), "orientale": ("Orientale", 36.6, 38.2, 14.2, 15.75),
     "stretto": ("Stretto", 37.85, 38.4, 15.3, 15.85), "eolie": ("Eolie", 38.3, 38.85, 14.3, 15.3), "egadi": ("Egadi", 37.85, 38.15, 11.98, 12.6),
     "ustica": ("Ustica", 38.6, 38.8, 13.05, 13.3), "pantelleria": ("Pantelleria", 36.68, 36.9, 11.85, 12.12), "pelagie": ("Pelagie", 35.42, 35.95, 12.3, 12.95)}
+ZONE_L = {
+    "ligure": ("Tutto", 42.22, 44.58, 8.12, 11.63), "genova": ("Golfo di Genova", 43.95, 44.5, 8.2, 9.5), "spezia": ("Spezia e Versilia", 43.45, 44.2, 9.5, 10.4),
+    "elba": ("Elba", 42.55, 43.1, 9.9, 10.95), "corsica": ("Corsica del nord", 42.25, 43.1, 8.5, 9.7), "argentario": ("Argentario", 42.22, 42.65, 10.75, 11.6)}
+# le aree del sito Phoenician Forecast: ramo della base e dei dati, zone, tessere di costa da leggere per le carte ferme
+SITI = {
+    "sicilia": dict(nome="Sicilia", base="phoenician-base/", dati="phoenician/", zone=ZONE, su="../../", tess=(35, 39, 11, 16), pf={}, memoria="pfsic",
+                    titolo="Carta del vento in Sicilia", descr="Il vento sulla Sicilia a 1 km di dettaglio, ora per ora: si ingrandisce e si tocca."),
+    "ligure": dict(nome="Mar Ligure", base="ligure-base/", dati="ligure/", zone=ZONE_L, su="../", tess=(41, 46, 7, 13), memoria="pflig",
+                   titolo="Carta del vento nel Mar Ligure", descr="Il vento da Savona all'Argentario, con l'Elba e la Corsica del nord, a 1 km di dettaglio: si ingrandisce e si tocca.",
+                   pf=dict(limiti=[[41.4, 6.9], [45.4, 13.0]], fuori=[[40.6, 5.6], [46.0, 14.2]], costa=GREZZO + "ligure-base/costa_60.json", tessere=[41, 46, 6, 14],
+                           fini=[[[42.1, 8.0], [44.7, 11.75]], [[42.68, 10.05], [42.9, 10.47]]], box=[41.5, 45.3, 7.0, 12.9], centro=[43.4, 9.9], utile=[42.22, 44.58, 8.12, 11.63], luoghi=False))}
 FASCE = [(0, (48, 18, 59)), (2, (66, 73, 177)), (4, (70, 125, 244)), (6, (49, 175, 245)), (8, (24, 217, 200)), (10, (56, 244, 145)), (12, (132, 255, 81)), (14, (188, 245, 52)),
          (16, (233, 213, 57)), (20, (254, 169, 51)), (24, (248, 114, 28)), (28, (223, 63, 8)), (34, (180, 27, 1)), (40, (122, 4, 3))]
 
@@ -29,13 +40,19 @@ def cambia(s, *coppie):
     return s
 
 
-def monta(usc):
+def aree(su, qui):
+    """il passaggio da un'area all'altra, in testa alle carte"""
+    return '<span class="aree">' + "".join(f'<a href="{su}{d}/" target="_top"{" aria-current=true" if k == qui else ""}>{SITI[k]["nome"]}</a>' for k, d in (("sicilia", "sicilia"), ("ligure", "mar-ligure"))) + "</span>"
+
+
+def monta(usc, area="sicilia"):
+    A = SITI[area]; ZONE = A["zone"]
     os.makedirs(usc, exist_ok=True)
     for f in ("leaflet.js", "leaflet.css", "fflate.js", "costa_60.json", "garamond.woff2", "garamond-i.woff2", "leaflet-LICENZA.txt"):
         shutil.copy(os.path.join(PAG, f), usc)
     leggi = lambda f, d=PAG: open(os.path.join(d, f), encoding="utf-8").read()
     carta = cambia(leggi("carta.js"), ("carta: true, fondali: true", "carta: false, fondali: true"), ('stile: "particelle", isobare: false, fasce: false', 'stile: "frecce", isobare: false, fasce: true'))
-    app = cambia(leggi("app.js"), ("localStorage.pf2", "localStorage.pfsic"), ('const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"]', 'const ORDINE = ["ph1", "icon", "ecmwf"]'),
+    app = cambia(leggi("app.js"), ("localStorage.pf2", "localStorage." + A["memoria"]), ('const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"]', 'const ORDINE = ["ph1", "icon", "ecmwf"]'),
                  ('vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"]', 'vento: [[0, 10, 20, 30, 40, 50, 65], "km/h"], raffica: [[0, 10, 20, 30, 40, 50, 65], "km/h"]'),
                  ('const n = typeof x === "string" ? i + 1 : x,', 'const n = typeof x === "string" ? i + 1 : S.campo === "vento" || S.campo === "raffica" ? x / 1.852 + .01 : x,'),
                  ("fasce() ? .2 : S.rilievo", "fasce() ? .58 : S.rilievo"), ("Math.round(vv.f)", "Math.round(vv.f * 1.852)"), ("Math.round(vv.g)", "Math.round(vv.g * 1.852)"), ("Math.round(z.f)", "Math.round(z.f * 1.852)"),
@@ -47,34 +64,34 @@ def monta(usc):
         open(os.path.join(usc, n), "w", encoding="utf-8").write(x)
     h = leggi("index.html")
     a, b = h.index('  <header class="marchio">'), h.index("  </header>") + len("  </header>\n")
-    h = h[:a] + ('  <header class="marchio"><a href="../" target="_top" class="nome">Phoenician <i>Sicilia</i></a><div class="scala" id="scala"></div></header>\n  <nav class="zone" id="zone" aria-label="Zone">'
-                 + "".join(f'<a href="{"./" if k == "sicilia" else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>\n") + h[b:]
+    h = h[:a] + ('  <header class="marchio"><div class="alto"><a href="' + A["su"] + 'forecast/" target="_top" class="nome">Phoenician Forecast</a>' + aree(A["su"], area) + '</div><div class="scala" id="scala"></div></header>\n  <nav class="zone" id="zone" aria-label="Zone">'
+                 + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>\n") + h[b:]
     i = h.index('<title>'); j = h.index('<link rel="stylesheet" href="leaflet.css">')
-    h = h[:i] + '<title>Carta del vento in Sicilia · Phoenician Sicilia</title>\n<meta name="description" content="Il vento sulla Sicilia a 1 km di dettaglio, ora per ora: si ingrandisce e si tocca.">\n<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
-    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + 'phoenician-base/", dati: "' + GREZZO + 'phoenician/", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + ', zona: "sicilia"};'),
+    h = h[:i] + f'<title>{A["titolo"]} · Phoenician Forecast</title>\n<meta name="description" content="{A["descr"]}">\n' + '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
+    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', zona: "{area}"}};'),
                ('<link rel="stylesheet" href="app.css">', '<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="sicilia.css">'), ('<script src="carta.js"></script>', '<script src="sicilia.js"></script>\n<script src="carta.js"></script>'))
     for x in ("app.css", "app.js", "carta.js", "leaflet.js", "leaflet.css", "sicilia.js", "sicilia.css"):
         v = hashlib.md5(open(os.path.join(usc, x), "rb").read()).hexdigest()[:8]
         h = h.replace(f'"{x}"', f'"{x}?{v}"')
     open(os.path.join(usc, "index.html"), "w", encoding="utf-8").write(h)
     for k, v in ZONE.items():
-        if k != "sicilia":
+        if k != area:
             os.makedirs(os.path.join(usc, k), exist_ok=True)
             open(os.path.join(usc, k, "index.html"), "w", encoding="utf-8").write(
-                h.replace("<meta charset=\"utf-8\">", '<meta charset="utf-8">\n<base href="../">').replace('zona: "sicilia"', f'zona: "{k}"').replace("Carta del vento in Sicilia", f"Carta del vento, {v[0]}"))
+                h.replace("<meta charset=\"utf-8\">", '<meta charset="utf-8">\n<base href="../">').replace(f'zona: "{area}"', f'zona: "{k}"').replace(A["titolo"], f"Carta del vento, {v[0]}"))
 
 
 # ------------------------------------------------------------------ carte ferme
-def coste(cart):
-    """poligoni della terra (lat, lon) attorno alla Sicilia, tenuti in una cartella perche' non cambiano"""
+def coste(cart, A=SITI["sicilia"]):
+    """poligoni della terra (lat, lon) attorno all'area, tenuti in una cartella perche' non cambiano"""
     os.makedirs(cart, exist_ok=True)
     out = []
-    for la in range(35, 39):
-        for lo in range(11, 16):
+    for la in range(*A["tess"][:2]):
+        for lo in range(*A["tess"][2:]):
             f = os.path.join(cart, f"N{la:02d}E{lo:03d}.json")
             if not os.path.exists(f):
                 try:
-                    d = urllib.request.urlopen(f"{GREZZO}phoenician-base/costa/N{la:02d}E{lo:03d}.json", timeout=60).read()
+                    d = urllib.request.urlopen(f"{GREZZO}{A['base']}costa/N{la:02d}E{lo:03d}.json", timeout=60).read()
                 except Exception as e:
                     if getattr(e, "code", 0) != 404:
                         raise

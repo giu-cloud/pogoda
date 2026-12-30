@@ -5,6 +5,7 @@ name: battito
 #   - radar (immagini radar IMGW, ogni 10 minuti): se l'ultimo giro e' piu' vecchio di 25 minuti
 #   - pistrice e pietro (Lens, due volte al giorno): se l'ultimo giro riuscito e' piu' vecchio di 13 ore
 #   - sicilia (sito della Sicilia, prova): se l'ultimo giro e' piu' vecchio di 55 minuti
+#   - ligure (carta del Mar Ligure): se l'ultimo giro e' piu' vecchio di 100 minuti
 #   - phoenician (pagina di Phoenician Forecast): se l'ultimo giro e' piu' vecchio di 100 minuti
 # Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
@@ -51,6 +52,8 @@ jobs:
             [ "$(eta phoenician)" -gt 100 ] && rilancia phoenician -f 'inputs[cosa]=dati'
             # sito della Sicilia (prova): le pagine ogni ora circa
             [ "$(eta sicilia)" -gt 55 ] && rilancia sicilia
+            # carta del Mar Ligure
+            [ "$(eta ligure)" -gt 100 ] && rilancia ligure
             sleep 300
           done
       - name: rilancia il battito

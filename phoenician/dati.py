@@ -23,13 +23,14 @@ import urllib.request
 
 import numpy as np
 
-BOX = (35.0, 41.9, 7.7, 19.1)  # sud, nord, ovest, est: da Lampedusa a Gaeta e Bari
+ZONA = os.environ.get("ZONA", "")   # "" = sud Italia (la pagina di sempre); "ligure" = Mar Ligure, Elba e Corsica del nord
+BOX = {"ligure": (41.5, 45.3, 7.0, 12.9)}.get(ZONA, (35.0, 41.9, 7.7, 19.1))  # sud, nord, ovest, est: di serie da Lampedusa a Gaeta e Bari
 NODI = 1.943844
 TS, TC = 64, 12
 UA = {"User-Agent": "Mozilla/5.0 (meteo; uso personale)"}
 MAX_ORE = 24 * 8 + 6
 MANCA = -32768
-RIF, REL = "Phoenician-Meteo/shift-wrf", "prove-grib"
+RIF, REL = "Phoenician-Meteo/shift-wrf", {"ligure": "alto-tirreno"}.get(ZONA, "prove-grib")
 
 
 def http(u, testa=None, prove=4, t=120):
@@ -343,6 +344,9 @@ NOSTRI = [  # chiave, area dei file, maglia nel nome, nome, minuti fra gli istan
     ("ph1", "sicilia-(?:no(?:rd)?|b)", "1km", "Phoenician 1 km", 30, 5, "1 km"),
     ("kot", "palermo-largo", "333m", "Kothon 333 m", 15, 4, "333 m"),
 ]
+
+if ZONA == "ligure":
+    NOSTRI = [("ph1", "alto-tirreno", "1km", "Phoenician 1 km", 30, 12, "1 km")]
 
 
 def gh(*a):

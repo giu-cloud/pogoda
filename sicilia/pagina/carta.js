@@ -1,5 +1,5 @@
 "use strict";
-/* Il sito della Sicilia sopra la carta di Phoenician: zona o paese da inquadrare, modello scelto da solo, tocco -> paese piu' vicino.
+/* Le carte del sito Phoenician Forecast sopra la carta di Phoenician: zona o paese da inquadrare, modello scelto da solo, tocco -> paese piu' vicino.
    Indirizzo: ?c=lat,lon&z=zoom&n=Nome  e &in=1 quando sta dentro la pagina di un comune. */
 (() => {
   const U = new URLSearchParams(location.search), num = s => (s || "").split(",").map(Number), radice = document.baseURI.replace(/carta\/.*$/, "");
@@ -7,8 +7,8 @@
   const cent = c.length === 2 && c.every(isFinite) ? c : null;
   // il modello lo sceglie la carta: 1 km finche' copre ora e posto, poi ICON-2I, poi ECMWF
   PF.modello = () => {
-    if (!IDX || S.campo === "onde") return; const b = map.getBounds(), T = [36.6, 38.8, 11.9, 15.65], su = Math.max(b.getSouth(), T[0]), no = Math.min(b.getNorth(), T[1]), ov = Math.max(b.getWest(), T[2]), es = Math.min(b.getEast(), T[3]), m = map.getCenter(), vuota = no <= su || es <= ov;
-    // quanta parte della Sicilia in vista e' coperta dal modello
+    if (!IDX || S.campo === "onde") return; const b = map.getBounds(), T = PF.utile || [36.6, 38.8, 11.9, 15.65], su = Math.max(b.getSouth(), T[0]), no = Math.min(b.getNorth(), T[1]), ov = Math.max(b.getWest(), T[2]), es = Math.min(b.getEast(), T[3]), m = map.getCenter(), vuota = no <= su || es <= ov;
+    // quanta parte dell'area in vista e' coperta dal modello
     const copre = x => vuota ? m.lat > x[0] && m.lat < x[1] && m.lng > x[2] && m.lng < x[3] : Math.max(0, Math.min(no, x[1]) - Math.max(su, x[0])) * Math.max(0, Math.min(es, x[3]) - Math.max(ov, x[2])) > .8 * (no - su) * (es - ov);
     const k = ORDINE.find(k => { const x = IDX.modelli[k]; return x && istanti(k, t) && copre(x.box) && (CAMPI[S.campo][1] !== "a" || x.gruppi.a?.includes(CAMPI[S.campo][2])); }) || "ecmwf";
     if (k !== mod) { mod = k; ridisegna(true); }
@@ -24,6 +24,7 @@
   };
   let luoghi = null;
   async function vicino(la, lo) {
+    if (PF.luoghi === false) return;
     if (!luoghi) luoghi = fetch(radice + "luoghi.json").then(r => r.json()).catch(() => null); const d = await luoghi; if (!d) return;
     let r = 1e9, q = null; const k = Math.cos(la * Math.PI / 180);
     for (const l of d.l) { if (!l[5]) continue; const x = Math.hypot(l[2] - la, (l[3] - lo) * k) * 111; if (x < r) { r = x; q = l; } }

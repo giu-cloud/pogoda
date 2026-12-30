@@ -13,6 +13,7 @@ const oraLoc = t => +new Intl.DateTimeFormat("en-GB", {hour: "2-digit", hourCycl
 const VERSI = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 const verso = d => VERSI[Math.round(d / 45) % 8];
 
+const BX = PF.box || [35, 41.9, 7.7, 19.1];   // sud, nord, ovest, est dei dati
 let IDX = null, mod = "ecmwf", gmod = "ecmwf", T0 = 0, T1 = 0, t = 0, punto = {lat: 38.165, lon: 13.42}, segnato = false;
 
 /* ---- scale di colore */
@@ -222,7 +223,7 @@ async function bolla() {
   if (e._h !== h) { e.innerHTML = e._h = h; const p = map.latLngToContainerPoint([punto.lat, punto.lon]); const b = e.querySelector(".bolla"); if (b) { b.classList.toggle("sotto", p.y < 150); const w = b.offsetWidth / 2, W = map.getSize().x, dx = p.x < w + 6 ? w + 6 - p.x : p.x > W - w - 70 ? W - w - 70 - p.x : 0; b.style.marginLeft = Math.max(-w + 14, Math.min(w - 14, dx)) + "px"; } }
 }
 function segna(lat, lon) {
-  punto = {lat: Math.max(35, Math.min(41.9, lat)), lon: Math.max(7.7, Math.min(19.1, lon))}; segnato = true;
+  punto = {lat: Math.max(BX[0], Math.min(BX[1], lat)), lon: Math.max(BX[2], Math.min(BX[3], lon))}; segnato = true;
   if (segno) segno.setLatLng([punto.lat, punto.lon]); else segno = L.marker([punto.lat, punto.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: "punto", iconSize: [0, 0]})}).addTo(map);
   segno.getElement()._h = ""; bolla(); grafico();
 }
@@ -397,7 +398,7 @@ Q("b-info").onclick = () => {
 };
 document.querySelectorAll("[data-chiudi]").forEach(b => b.onclick = () => apri(b.dataset.chiudi, false)); document.querySelectorAll(".foglio").forEach(f => f.onclick = e => { if (e.target === f) apri(f.id, false); });
 addEventListener("keydown", e => { if (e.key === "Escape") { apri("strati", false); apri("info", false); } });
-Q("b-qui").onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const {latitude: a, longitude: o} = p.coords; if (a < 35 || a > 41.9 || o < 7.7 || o > 19.1) return dillo("Sei fuori dalla zona della carta"); map.setView([a, o], Math.max(11, map.getZoom())); segna(a, o); }, () => dillo("Posizione non disponibile: controlla il permesso"), {enableHighAccuracy: true, timeout: 12000}) : dillo("Posizione non disponibile");
+Q("b-qui").onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const {latitude: a, longitude: o} = p.coords; if (a < BX[0] || a > BX[1] || o < BX[2] || o > BX[3]) return dillo("Sei fuori dalla zona della carta"); map.setView([a, o], Math.max(11, map.getZoom())); segna(a, o); }, () => dillo("Posizione non disponibile: controlla il permesso"), {enableHighAccuracy: true, timeout: 12000}) : dillo("Posizione non disponibile");
 function dillo(m) { const a = Q("avviso"); a.innerHTML = `<span>${m}</span>`; a.classList.add("on"); setTimeout(avvisa, 4000); }
 
 /* ---- partenza */
@@ -418,7 +419,7 @@ async function carica(prima) {
   righe(); scala(); vai(t); ridisegna(true); avvisa(); grafico(); if (prima && S.campo !== "vento") campo(S.campo);
 }
 try { const s = JSON.parse(localStorage.pf2 || "{}"); for (const k in s) if (k === "extra") extra = new Set(s.extra); else if (k in S) S[k] = s[k]; } catch (e) {}
-map.setView([38.19, 13.42], innerWidth > innerHeight ? 10.3 : 10.1);
+map.setView(PF.centro || [38.19, 13.42], innerWidth > innerHeight ? 10.3 : 10.1);
 tela.terra.addTo(map); tela.campo.addTo(map); tela.segni.addTo(map); tela.frecce.addTo(map); aggiorna();
 new ResizeObserver(ricentra).observe(Q("vista"));
 matchMedia("(orientation:landscape)").addEventListener("change", () => setTimeout(() => { ricentra(); if (segnato) map.setView([punto.lat, punto.lon], map.getZoom(), {animate: false}); righe(); oraTesto(); grafico(); }, 120));

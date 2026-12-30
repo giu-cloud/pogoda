@@ -20,7 +20,7 @@ import serie as sr
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 PROVA = {"palermo", "castellammare-del-golfo", "petralia-sottana", "san-biagio-platani"}
-SITO = "Phoenician <i>Sicilia</i>"
+SITO = "Phoenician Forecast"
 GG = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
@@ -56,7 +56,7 @@ VER = {}
 
 def testata(titolo, descr, r, casa=False):
     cerca = f'<div class="cerca" role="search"><label for="cerca" class="{"s2" if casa else "vh"}">Cerca il tuo comune o la tua frazione</label><div class="campo">{LENTE}<input id="cerca" type="search" autocomplete="off" placeholder="{"Per esempio: San Biagio Platani" if casa else "Cerca un comune o una frazione"}"></div><div id="trova" class="trova" hidden></div></div>'
-    nav = f'<nav aria-label="Sito"><a href="{r}carta/">Carta</a><a href="{r}come-funziona/">Come funziona</a></nav>'
+    nav = f'<nav aria-label="Sito"><a class="qui" href="{r}">Sicilia</a><a href="{r}carta/">Carta</a><a class="largo" href="{r}come-funziona/">Come funziona</a></nav>'
     return f'''<!doctype html>
 <html lang="it" data-r="{r}">
 <head>
@@ -72,12 +72,12 @@ def testata(titolo, descr, r, casa=False):
 <body{' class="home"' if casa else ""}>
 <a class="salta" href="#c">Vai alla previsione</a>
 {SPRITE}
-<header class="t"><a class="nome" href="{r}">{SITO}</a>{nav}{"" if casa else cerca}</header>''', cerca
+<header class="t"><a class="nome" href="{r}../forecast/">{SITO}</a>{nav}{"" if casa else cerca}</header>''', cerca
 
 
 def piede(r):
     return f'''<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="{bollettino.UFFICIALE}">Protezione Civile</a>.<br>
-Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM. <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
+Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
 <script src="{r}sito.js?{VER["sito.js"]}" defer></script>
 </body>
 </html>
@@ -169,7 +169,7 @@ class Sito:
         ic = R.icona(o)
         vn = "Calma" if o["w"] < 3 else maiuscola(R.vento_nome(o["dir"]))
         mm = lambda m: f"{m // 60}:{m % 60:02d}"
-        testa, cerca = testata(f"{l['n']}: meteo ora per ora · Phoenician Sicilia", f"{l['n']}, {num(o['T'])}°. {fr}", r)
+        testa, cerca = testata(f"{l['n']}: meteo ora per ora · Phoenician Forecast", f"{l['n']}, {num(o['T'])}°. {fr}", r)
         m1, m2 = MODELLI[o["src"]], MODELLI["icon"]
         fonte = m1 if o["src"] != "ph1" else f"{m1} per vento e temperatura, ICON-2I per pioggia e nuvole"
         sx = f'''<section class="adesso" id="c">
@@ -300,7 +300,8 @@ class Sito:
                 uff = f'<section class="uff" aria-label="Allerta ufficiale"><div class="b l{m}">{TRIANGOLO}<div><b>Protezione Civile: allerta {["", "gialla", "arancione", "rossa"][m]}</b> oggi in {sum(a[0] == m for _, a in su)} zone su {len(z)}, per {R.lista(ris)}. <a href="{bollettino.UFFICIALE}">Guarda le zone</a></div></div></section>'
             elif any(a for _, a in z):
                 uff = f'<section class="uff"><div class="s3">Protezione Civile: nessuna allerta oggi in Sicilia (bollettino del {em.day}/{em.month}, ore {em:%H:%M}). <a href="{bollettino.UFFICIALE}">Guarda</a></div></section>'
-        testa, cerca = testata("Phoenician Sicilia: il tempo, paese per paese", "Il meteo di tutti i comuni della Sicilia, ora per ora, con il vento calcolato a 1 km.", "./", True)
+        testa, cerca = testata("Sicilia: il tempo, paese per paese · Phoenician Forecast", "Il meteo di tutti i comuni della Sicilia, ora per ora, con il vento calcolato a 1 km.", "./", True)
+        open(os.path.join(self.usc, "c", "ora.txt"), "w").write(str(self.adesso.hour))
         zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.ZONE.items() if k != "sicilia")
         cat = "".join(f'<div class="carta"><span class="chi" style="margin:0">{t}</span><b>{e(n)}</b><span class="s3">{e(d)}</span></div>' for t, n, d, _ in self.categorie())
         self.scrivi("", f'''{testa}
@@ -322,7 +323,7 @@ class Sito:
 {piede("./")}''')
 
     def come(self):
-        testa, _ = testata("Come funziona · Phoenician Sicilia", "Da dove vengono i numeri, le soglie e i limiti.", "../")
+        testa, _ = testata("Come funziona · Phoenician Forecast", "Da dove vengono i numeri, le soglie e i limiti.", "../")
         S = R.S
         self.scrivi("come-funziona", f'''{testa}
 <main id="c" style="max-width:680px;margin:0 auto">

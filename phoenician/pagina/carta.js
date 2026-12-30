@@ -7,10 +7,10 @@ const Z0 = 12, M0 = 256 * 2 ** Z0;
 const wx = lon => (lon + 180) / 360 * M0;
 const wy = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * M0; };
 const OX = wx(13.4), OY = wy(38.2);
-const LIMITI = [[34.9, 7.6], [42.0, 19.2]];
+const LIMITI = PF.limiti || [[34.9, 7.6], [42.0, 19.2]];
 
 const map = L.map("map", {zoomControl: false, attributionControl: false, zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 90, minZoom: 5.6, maxZoom: 14.5,
-  maxBounds: [[33.6, 5.6], [43.2, 21.2]], maxBoundsViscosity: .8, tap: true, bounceAtZoomLimits: false, fadeAnimation: true});
+  maxBounds: PF.fuori || [[33.6, 5.6], [43.2, 21.2]], maxBoundsViscosity: .8, tap: true, bounceAtZoomLimits: false, fadeAnimation: true});
 for (const [n, z] of [["fondali", 205], ["terra", 215], ["rilievo", 220], ["campo", 300], ["segni", 350], ["frecce", 400]]) {
   const p = map.createPane(n); p.style.zIndex = z; p.style.pointerEvents = "none";
 }
@@ -68,8 +68,9 @@ const punti = (q, f) => { const p = []; let a = 0, o = 0; for (let i = 0; i < q.
 
 /* ---- costa: da lontano quella leggera, da vicino quella fine a tessere di un grado */
 let costaL = null; const costaF = new Map();
-json("costa_60.json").then(d => { if (!d) return; costaL = {p: new Path2D(), l: new Path2D()}; d.poligoni.forEach(an => an.forEach(a => traccia(costaL.p, a, d.f, true))); d.linee.forEach(a => traccia(costaL.l, a, d.f)); rifaiBase(); });
-function tessereIn(v, k = 0) { const t = []; for (let a = Math.floor(v.su - k); a <= Math.floor(v.n + k); a++) for (let o = Math.floor(v.o - k); o <= Math.floor(v.e + k); o++) if (a >= 35 && a < 42 && o >= 7 && o < 20) t.push([a, o]); return t; }
+json(PF.costa || "costa_60.json").then(d => { if (!d) return; costaL = {p: new Path2D(), l: new Path2D()}; d.poligoni.forEach(an => an.forEach(a => traccia(costaL.p, a, d.f, true))); d.linee.forEach(a => traccia(costaL.l, a, d.f)); rifaiBase(); });
+const TESS = PF.tessere || [35, 42, 7, 20];
+function tessereIn(v, k = 0) { const t = []; for (let a = Math.floor(v.su - k); a <= Math.floor(v.n + k); a++) for (let o = Math.floor(v.o - k); o <= Math.floor(v.e + k); o++) if (a >= TESS[0] && a < TESS[1] && o >= TESS[2] && o < TESS[3]) t.push([a, o]); return t; }
 const FINE_Z = 8.6;
 function terre(v) {   // i tracciati della terra da usare in questa vista
   if (v.z < FINE_Z) return costaL ? [costaL] : [];
@@ -96,7 +97,7 @@ function rifaiBase() { if (_rb) return; _rb = requestAnimationFrame(() => { _rb 
 /* ---- rilievo e fondali: tessere da 512 */
 const VUOTA = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const tess = (u, p, mz, fini) => L.tileLayer(B + u + "/{z}/{x}/{y}.webp", {pane: p, tileSize: 512, zoomOffset: -1, minZoom: 5, maxZoom: 15, minNativeZoom: 6, maxNativeZoom: mz, bounds: fini || LIMITI, errorTileUrl: VUOTA, keepBuffer: 1, updateWhenZooming: false});
-const rilievo = L.layerGroup([tess("r", "rilievo", 11), tess("r", "rilievo", 12, [[37.4, 11.8], [39.05, 15.85]]), tess("r", "rilievo", 13, [[37.95, 12.95], [38.32, 13.72]])]);
+const rilievo = L.layerGroup([tess("r", "rilievo", 11), tess("r", "rilievo", 12, PF.fini?.[0] || [[37.4, 11.8], [39.05, 15.85]]), tess("r", "rilievo", 13, PF.fini?.[1] || [[37.95, 12.95], [38.32, 13.72]])]);
 rilievo.getLayers()[0].options.maxZoom = 15;
 rilievo.getLayers()[1].options.minZoom = 11.5; rilievo.getLayers()[2].options.minZoom = 12.5;
 const fondali = tess("f", "fondali", 11);

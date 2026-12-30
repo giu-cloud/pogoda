@@ -16,7 +16,12 @@ header.t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12p
 .nome{font:600 21px/1.2 var(--gar);color:var(--ink);text-decoration:none;white-space:nowrap}.nome i{color:var(--por);font-weight:500}
 header.t nav{margin-left:auto;display:flex;gap:4px}
 header.t nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;min-height:44px;padding:0 10px;display:flex;align-items:center;border-radius:12px}
-header.t nav a:hover{background:#F3EEE2}
+header.t nav a:hover{background:#F3EEE2}header.t nav a.qui{color:var(--por)}
+@media(max-width:699px){header.t nav a.largo{display:none}}
+@media(max-width:389px){header.t{padding-left:12px;padding-right:8px}.nome{font-size:19px}header.t nav a{padding:0 8px}}
+.arie{display:grid;gap:16px}@media(min-width:760px){.arie{grid-template-columns:1fr 1fr}}
+.aria{display:block;background:#fff;border:1px solid var(--filo);border-radius:18px;overflow:hidden;color:var(--ink);text-decoration:none}.aria:hover,.aria:focus-visible{border-color:var(--ink)}
+.aria img{display:block;width:100%;height:auto;aspect-ratio:10/8;object-fit:cover;background:#CFE3EC}.aria div{padding:12px 16px 14px}.aria b{font:600 24px/1.2 var(--gar);display:block}.aria .s2{display:block;margin-top:3px}
 .cerca{position:relative;padding:0 16px 6px}
 .campo{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:0 14px;height:48px}
 .campo:focus-within{outline:2.5px solid var(--por);outline-offset:2px}
