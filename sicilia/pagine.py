@@ -1,4 +1,4 @@
-"""Le pagine del sito meteo della Sicilia, gia' scritte in HTML.     python3 sicilia/pagine.py CARTELLA_DATI EXTRA.npz USCITA
+"""Le pagine «Paesi» del sito Phoenician Forecast, gia' scritte in HTML.     python3 sicilia/pagine.py CARTELLA_DATI EXTRA.npz USCITA
 Passo 1 (prova): tutti i comuni, e le frazioni solo dei quattro posti di prova. Testi: regole.py. Vestito: pagina/stile.css."""
 import collections
 import datetime as dt
@@ -15,11 +15,12 @@ import numpy as np
 
 import bollettino
 import carta
+from aree import A as AR
 import regole as R
 import serie as sr
 
 QUI = os.path.dirname(os.path.abspath(__file__))
-PROVA = {"palermo", "castellammare-del-golfo", "petralia-sottana", "san-biagio-platani"}
+PROVA = AR["prova"]
 SITO = "Phoenician Forecast"
 GG = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
@@ -55,10 +56,10 @@ VER = {}
 
 
 def testata(titolo, descr, r, casa=False):
-    cerca = f'<div class="cerca" role="search"><label for="cerca" class="{"s2" if casa else "vh"}">Cerca il tuo comune o la tua frazione</label><div class="campo">{LENTE}<input id="cerca" type="search" autocomplete="off" placeholder="{"Per esempio: San Biagio Platani" if casa else "Cerca un comune o una frazione"}"></div><div id="trova" class="trova" hidden></div></div>'
-    nav = f'<nav aria-label="Sito"><a class="qui" href="{r}">Sicilia</a><a href="{r}carta/">Carta</a><a class="largo" href="{r}come-funziona/">Come funziona</a></nav>'
+    cerca = f'<div class="cerca" role="search"><label for="cerca" class="{"s2" if casa else "vh"}">Cerca il tuo comune o la tua frazione</label><div class="campo">{LENTE}<input id="cerca" type="search" autocomplete="off" placeholder="{"Per esempio: " + AR["esempio"] if casa else "Cerca un comune o una frazione"}"></div><div id="trova" class="trova" hidden></div></div>'
+    nav = f'<nav aria-label="Sito"><a class="qui" href="{r}">Paesi</a><a href="{r}carta/">Mare</a><a class="largo" href="{r}come-funziona/">Come funziona</a></nav>'
     return f'''<!doctype html>
-<html lang="it" data-r="{r}">
+<html lang="it" data-r="{r}" data-area="{carta.SITI[AR["carta"]]["memoria"]}" data-fuori="{AR["fuori"]}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -89,6 +90,8 @@ def data_lunga(d):
 
 
 def ufficiale(b, zona, adesso):
+    if not zona:
+        return '<section class="uff"><div class="s3">In Corsica le allerte sono di Météo-France: <a href="https://vigilance.meteofrance.fr/">guarda quella ufficiale</a>.</div></section>'
     if not b:
         return '<section class="uff"><div class="s3">Il bollettino della Protezione Civile adesso non si legge: ' + f'<a href="{bollettino.UFFICIALE}">guarda quello ufficiale</a>.</div></section>'
     oggi, dom = adesso.date(), adesso.date() + dt.timedelta(days=1)
@@ -135,7 +138,7 @@ class Sito:
         self.i0 = next(k for k, t in enumerate(s.ore) if t <= self.adesso < t + R.ORA)
         self.sera = self.adesso.hour >= 18
         self.rif = self.adesso.date() + dt.timedelta(days=int(self.sera))
-        self.pag = [i for i, l in enumerate(self.L) if l["capo"] or l["a"].split("/")[0] in PROVA]
+        self.pag = [i for i, l in enumerate(self.L) if l["capo"] or l.get("pg") or l["a"].split("/")[0] in PROVA]
         self.ha = set(self.pag)
         try:
             self.b = bollettino.leggi()
@@ -234,11 +237,13 @@ class Sito:
     def isola(self):
         """la frase per tutta l'isola, dai capoluoghi di comune"""
         capi = [i for i in self.pag if self.L[i]["capo"]]
-        zona = lambda i: "ovest" if self.com[self.L[i]["c"]][2] in ("TP", "PA", "AG") else "est"
+        if AR["parti"][1][2]:
+            capi = [i for i in capi if self.com[self.L[i]["c"]][2] in AR["parti"][0][2] + AR["parti"][1][2]]
+        zona = lambda i: 0 if self.com[self.L[i]["c"]][2] in AR["parti"][0][2] else 1
         fine = dt.datetime.combine(self.rif + dt.timedelta(days=1), dt.time(), sr.ROMA)
         ini = max(self.adesso.replace(minute=0, second=0, microsecond=0), dt.datetime.combine(self.rif, dt.time(6), sr.ROMA))
         P = {i: [o for o in self.ore[i] if ini <= o["t"] < fine] for i in capi}
-        bagn = {z: np.mean([sum(o["pio"] for o in P[i]) >= 1 for i in capi if zona(i) == z]) for z in ("ovest", "est")}
+        bagn = {z: np.mean([sum(o["pio"] for o in P[i]) >= 1 for i in capi if zona(i) == z]) for z in (0, 1)}
         tutto = [o for i in capi for o in P[i]]
         w = float(np.percentile([max(o["w"] for o in P[i]) for i in capi], 75))
         nome = R.vento_nome(R.media_dir([o for o in tutto if o["w"] >= .5 * w]))
@@ -246,12 +251,12 @@ class Sito:
         n = float(np.mean([o["nub"] for o in tutto if not o["notte"]] or [50]))
         cielo = "sole quasi ovunque" if n < 30 else "sole e nuvole" if n < 65 else "cielo spesso coperto"
         if max(bagn.values()) < .08:
-            f = f"{cielo}, asciutto su tutta l’isola"
+            f = f"{cielo}, asciutto {AR["intera"]}"
         elif min(bagn.values()) > .55:
-            f = "piogge su quasi tutta l’isola"
+            f = "piogge " + AR["quasi"]
         else:
             z = max(bagn, key=bagn.get)
-            f = f"piogge soprattutto nella Sicilia {'occidentale' if z == 'ovest' else 'orientale'}" if bagn[z] > .3 else f"{cielo}, qualche pioggia sparsa" + (f" a {z}" if min(bagn.values()) < .05 else "")
+            f = f"piogge soprattutto {AR['parti'][z][0]}" if bagn[z] > .3 else f"{cielo}, qualche pioggia sparsa" + (f" {AR['parti'][z][1]}" if min(bagn.values()) < .05 else "")
         v = "Vento debole" if w < 12 else maiuscola(R.con_forza(nome, w)) + (f", raffiche fino a {R.cinque(g)} km/h nei posti più esposti" if g >= 50 else "")
         return ("Domani: " + f if self.sera else maiuscola(f)) + f". {v}."
 
@@ -277,8 +282,8 @@ class Sito:
         return out
 
     def home(self):
-        riq = (36.45, 38.92, 11.8, 15.85)
-        w, h = carta.disegna(os.path.join(self.usc, "c/sicilia.webp"), self.campi, self.terre, riq, 1080, 60, 62)
+        riq = AR["riq"]
+        w, h = carta.disegna(os.path.join(self.usc, "c/area.webp"), self.campi, self.terre, riq, 1080, 60, 62)
         A = {l["a"]: i for i, l in enumerate(self.L)}
         citta = ["palermo", "trapani", "messina", "catania", "siracusa", "ragusa", "agrigento", "enna", "cefalu", "sciacca", "gela", "lipari", "pantelleria"]
         pin = ""
@@ -292,28 +297,28 @@ class Sito:
             pin += f'<a href="{l["a"]}/" style="left:{max(x, 5.5):.1f}%;top:{y:.1f}%;background:{t.split("|")[1]}" data-t="{t}" data-v="{v}" data-p="{p}" aria-label="{e(l["n"])}"><em>{e(l["n"].split(" del")[0])}</em><span>{t.split("|")[0]}</span></a>'
         uff = ""
         if self.b:
-            g = self.adesso.date().isoformat(); z = [(s, bollettino.per_zone(self.b, [s], g)) for s in self.b["zone"]]
+            g = self.adesso.date().isoformat(); z = [(s, bollettino.per_zone(self.b, [s], g)) for s in self.b["zone"] if s.startswith(AR["zone"][:2])]
             su = [(s, a) for s, a in z if a and a[0]]
             em = dt.datetime.fromisoformat(self.b["emesso"])
             if su:
                 m = max(a[0] for _, a in su); ris = sorted({r for _, a in su if a[0] == m for r in a[1]})
                 uff = f'<section class="uff" aria-label="Allerta ufficiale"><div class="b l{m}">{TRIANGOLO}<div><b>Protezione Civile: allerta {["", "gialla", "arancione", "rossa"][m]}</b> oggi in {sum(a[0] == m for _, a in su)} zone su {len(z)}, per {R.lista(ris)}. <a href="{bollettino.UFFICIALE}">Guarda le zone</a></div></div></section>'
             elif any(a for _, a in z):
-                uff = f'<section class="uff"><div class="s3">Protezione Civile: nessuna allerta oggi in Sicilia (bollettino del {em.day}/{em.month}, ore {em:%H:%M}). <a href="{bollettino.UFFICIALE}">Guarda</a></div></section>'
-        testa, cerca = testata("Sicilia: il tempo, paese per paese · Phoenician Forecast", "Il meteo di tutti i comuni della Sicilia, ora per ora, con il vento calcolato a 1 km.", "./", True)
+                uff = f'<section class="uff"><div class="s3">Protezione Civile: nessuna allerta oggi {AR["in_"]} (bollettino del {em.day}/{em.month}, ore {em:%H:%M}). <a href="{bollettino.UFFICIALE}">Guarda</a></div></section>'
+        testa, cerca = testata(f"{AR['nome']}: il tempo, paese per paese · Phoenician Forecast", f"Il meteo di tutti i comuni {AR['in_']}, ora per ora, con il vento calcolato a 1 km.", "./", True)
         open(os.path.join(self.usc, "c", "ora.txt"), "w").write(str(self.adesso.hour))
-        zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.ZONE.items() if k != "sicilia")
+        zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.SITI[AR["carta"]]["zone"].items() if k != AR["carta"])
         cat = "".join(f'<div class="carta"><span class="chi" style="margin:0">{t}</span><b>{e(n)}</b><span class="s3">{e(d)}</span></div>' for t, n, d, _ in self.categorie())
         self.scrivi("", f'''{testa}
 <main id="c" class="h">
-<section class="testa"><div><h1>Il tempo, paese per paese</h1><p class="s2" style="margin:6px 0 0">Tutta la Sicilia, con il vento calcolato a 1 km. Prova: i 391 comuni ci sono, le frazioni arrivano.</p></div>
+<section class="testa"><div><h1>Il tempo, paese per paese</h1><p class="s2" style="margin:6px 0 0">{AR["tutta"]}, con il vento calcolato a 1 km. {AR["nota"]}</p></div>
 {cerca}
 <button class="bot p" id="qui"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span>Usa la mia posizione</span></button></section>
 <section id="posti" hidden><h2>I tuoi posti</h2><div class="pillole"></div></section>
-<section class="isola1"><div class="riga"><h2>Adesso in Sicilia</h2><span class="s3">ore {self.adesso.hour}</span></div>
+<section class="isola1"><div class="riga"><h2>Adesso {AR["in_"]}</h2><span class="s3">ore {self.adesso.hour}</span></div>
 <p class="frase">{e(self.isola())}</p>
 <div class="seg" role="group" aria-label="Che cosa mostrare sulle città"><button data-c="t" aria-pressed="true">Temperatura</button><button data-c="v" aria-pressed="false">Vento</button><button data-c="p" aria-pressed="false">Pioggia</button></div>
-<div class="isola"><img src="c/sicilia.webp" width="{w}" height="{h}" alt="Carta del vento sulla Sicilia">{pin}</div>
+<div class="isola"><img src="c/area.webp" width="{w}" height="{h}" alt="Carta del vento {AR["in_"]}">{pin}</div>
 {LEGENDA}
 <div class="pillole" role="group" aria-label="Carta per zona">{zone}</div>
 <a class="bot" href="carta/">Apri la carta grande</a></section>
@@ -328,7 +333,7 @@ class Sito:
         self.scrivi("come-funziona", f'''{testa}
 <main id="c" style="max-width:680px;margin:0 auto">
 <section style="padding-top:10px"><h1>Come funziona</h1>
-<p><b>Il vento e la temperatura</b> delle prime 48 ore vengono da Phoenician, un modello meteorologico che gira ogni giorno sulla Sicilia con una maglia di 1 km, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
+<p><b>Il vento e la temperatura</b> dei primi giorni vengono da Phoenician, un modello meteorologico che gira ogni giorno con una maglia di 1 km su due aree, la Sicilia e il Mar Ligure, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
 <p><b>Pioggia, nuvole, umidità e temporali</b> per ora vengono da ICON-2I, il modello italiano a 2 km (72 ore). Dal terzo o quarto giorno tutto viene da ECMWF, che ha meno dettaglio. In fondo a ogni pagina, in «Tutti i numeri», c’è scritto il modello usato ora per ora.</p>
 <p><b>La temperatura</b> è corretta per la quota vera del paese: 6,5 gradi ogni 1.000 metri di differenza con la quota del modello.</p>
 <p><b>Le frasi e i consigli</b> li scrive un motore di regole, sempre uguale, non un’intelligenza artificiale che improvvisa. I consigli sono stime: chi va in mare o in montagna guardi anche i bollettini ufficiali.</p></section>
@@ -350,9 +355,9 @@ class Sito:
             VER[f] = hashlib.md5(x).hexdigest()[:8]; open(os.path.join(u, f), "wb").write(x)
         for f in ("garamond.woff2", "garamond-i.woff2"):
             shutil.copy(os.path.join(carta.PAG, f), u)
-        carta.monta(os.path.join(u, "carta"))
+        carta.monta(os.path.join(u, "carta"), AR["carta"])
         m = self.s.ore_utc[self.i0]; mi = (m - sr.E0).total_seconds() / 60
-        self.terre = carta.coste(coste_cart)
+        self.terre = carta.coste(coste_cart, carta.SITI[AR["carta"]])
         self.campi = [carta.campo(p, mi) for k, p in self.s.pezzi.items() if p.m and p.t[0] <= mi <= p.t[-1]]
         json.dump(dict(l=[[l["n"], l["a"], round(l["la"], 3), round(l["lo"], 3), self.prov(l), int(i in self.ha)] + ([round(self.ore[i][self.i0]["T"])] if i in self.ha else []) for i, l in enumerate(self.L)]),
                   open(os.path.join(u, "luoghi.json"), "w"), ensure_ascii=False, separators=(",", ":"))

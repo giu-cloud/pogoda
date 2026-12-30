@@ -64,11 +64,15 @@ def main():
     # il sito della Sicilia (prova): le pagine le scrive il giro "sicilia" nel suo ramo; se manca, il resto si pubblica lo stesso
     try:
         import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", "sicilia", "https://github.com/giu-cloud/pogoda.git", tmp + "/r"], check=True, timeout=180)
-            shutil.copytree(tmp + "/r/sito", os.path.join(SITO, "sicilia"), dirs_exist_ok=True)
-        print("sicilia: pagine prese dal ramo")
-        # Phoenician Forecast: l'ingresso (forecast/) e la carta del Mar Ligure (mar-ligure/)
+        for ramo, cart in (("sicilia", "sicilia"), ("ligure-pagine", "mar-ligure")):
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", ramo, "https://github.com/giu-cloud/pogoda.git", tmp + "/r"], check=True, timeout=180)
+                    shutil.copytree(tmp + "/r/sito", os.path.join(SITO, cart), dirs_exist_ok=True)
+                print(cart + ": pagine prese dal ramo")
+            except Exception as e:
+                print(cart + ": pagine non disponibili:", e)
+        # Phoenician Forecast: l'ingresso (forecast/)
         subprocess.run([sys.executable, os.path.join(RADICE, "sicilia", "ingresso.py"), SITO], check=False, timeout=180)
     except Exception as e:
         print("sicilia: pagine non disponibili:", e)

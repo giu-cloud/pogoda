@@ -41,7 +41,7 @@ jobs:
           git clone -q --depth 1 -b ligure "https://github.com/${{ github.repository }}.git" "$D" 2>/dev/null || mkdir -p "$D"
           rm -rf "$D/.git"
           python3 phoenician/dati.py "$D"
-          python3 sicilia/viste.py "$D" || echo "carte ferme non rifatte"
+          rm -rf "$D/viste"
           du -sh "$D"/*
           cd "$D"
           git init -q -b ligure && git config user.name pogoda && git config user.email actions@users.noreply.github.com

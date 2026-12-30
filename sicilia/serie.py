@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from aree import A as AR
+
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(QUI, "..", "phoenician"))
 ROMA = ZoneInfo("Europe/Rome")
@@ -24,7 +26,7 @@ VER = 2                  # si cambia quando cambia il contenuto di extra.npz
 
 
 def luoghi():
-    return json.load(open(os.path.join(QUI, "luoghi.json"), encoding="utf-8"))
+    return json.load(open(os.path.join(QUI, AR["file"]), encoding="utf-8"))
 
 
 class Pezzi:
@@ -111,7 +113,7 @@ def scarica_extra(cart, file):
         if "ver" in v and int(v["ver"]) == VER and str(v["icon"]) == ci and str(v["ec"]) == ce and len(v["i_ur"][0]) == len(LL):
             print("extra: gia' quelli di", ci, ce); return
     out = dict(icon=ci, ec=ce, ver=VER)
-    box = (35.3, 39.0, 11.7, 15.9)
+    box = AR["extra"]
     P = lambda k: (np.array([l[k][0] for l in LL]), np.array([l[k][1] for l in LL]))
     vicino = lambda la, lo, a, b: (np.abs(la[:, None] - a).argmin(0), np.abs(lo[:, None] - b).argmin(0))
     # ICON-2I

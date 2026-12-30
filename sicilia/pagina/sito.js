@@ -1,7 +1,7 @@
 "use strict";
 /* Il sito funziona anche senza: qui solo quello che si muove (adesso, ricerca, posti, posizione, carta viva). Niente esce dal telefono. */
 (() => {
-  const Q = s => document.querySelector(s), R = document.documentElement.dataset.r || "./", mem = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage["sic-" + k] || "null"); localStorage["sic-" + k] = JSON.stringify(v); } catch (e) { return null; } };
+  const Q = s => document.querySelector(s), R = document.documentElement.dataset.r || "./", AR = (document.documentElement.dataset.area || "pfsic").replace("pfsic", "sic"), mem = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage[AR + "-" + k] || "null"); localStorage[AR + "-" + k] = JSON.stringify(v); } catch (e) { return null; } };
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   // indice dei luoghi: [nome, indirizzo, lat, lon, comune o provincia, 1 = la pagina c'e', temperatura adesso]
   let _l; const luoghi = () => { if (!_l) _l = fetch(R + "luoghi.json").then(r => r.json()).then(d => { d.l.forEach(l => l.k = chiave(l[0])); return d; }).catch(() => { _l = null; return null; }); return _l; };
@@ -23,7 +23,7 @@
   }
   const qui = Q("#qui"); if (qui) qui.onclick = () => {
     const di = x => qui.lastChild.textContent = x; if (!navigator.geolocation) return di("Posizione non disponibile"); di("Cerco…");
-    navigator.geolocation.getCurrentPosition(async p => { const d = await luoghi(), {latitude: a, longitude: o} = p.coords; if (!d) return di("Rete non disponibile"); let r = 1e9, q; for (const l of d.l) if (l[5]) { const x = Math.hypot(l[2] - a, (l[3] - o) * .79) * 111; if (x < r) { r = x; q = l; } } r < 40 ? location.href = R + q[1] + "/" : di("Sei fuori dalla Sicilia: cerca un paese"); }, () => di("Posizione non disponibile: cerca il paese"), {timeout: 12000, maximumAge: 6e5});
+    navigator.geolocation.getCurrentPosition(async p => { const d = await luoghi(), {latitude: a, longitude: o} = p.coords; if (!d) return di("Rete non disponibile"); let r = 1e9, q; for (const l of d.l) if (l[5]) { const x = Math.hypot(l[2] - a, (l[3] - o) * .79) * 111; if (x < r) { r = x; q = l; } } r < 40 ? location.href = R + q[1] + "/" : di(document.documentElement.dataset.fuori); }, () => di("Posizione non disponibile: cerca il paese"), {timeout: 12000, maximumAge: 6e5});
   };
   // posti preferiti
   const io = Q("#stella"), posti = () => mem("posti") || [];

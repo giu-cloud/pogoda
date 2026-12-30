@@ -14,8 +14,19 @@
     if (k !== mod) { mod = k; ridisegna(true); }
   };
   const inquadra = k => { const b = PF.zone[k]; map.fitBounds([[b[0], b[2]], [b[1], b[3]]], {animate: false, paddingTopLeft: [6, dentro ? 60 : 100], paddingBottomRight: [6, 16]}); };
-  const accesa = k => document.querySelectorAll("#zone a").forEach(a => a.dataset.z === k ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  const accesa = k => document.querySelectorAll("#zone a[data-z]").forEach(a => a.dataset.z === k ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  /* temporali: se a quest'ora non ce ne sono lo dice, e porta alla prossima ora in cui ce ne sono */
+  PF.tempo = () => {
+    let e = document.querySelector(".quando"); const lista = () => { const I = IDX.modelli.icon, E = IDX.modelli.ecmwf, r = []; if (I?.tmpx) I.t.forEach((x, i) => r.push([x, I.tmpx[i]])); const f = r.length ? r[r.length - 1][0] : 0; if (E?.tmpx) E.t.forEach((x, i) => { if (x > f) r.push([x, E.tmpx[i]]); }); return r; };
+    const L = IDX && S.campo === "temporali" ? lista() : []; if (!L.length) { e && e.remove(); return; }
+    const p = L.filter(x => x[0] >= t - 31), qui = p[0]; if (qui && qui[1] && Math.abs(qui[0] - t) < 95) { e && e.remove(); return; }
+    if (!e) { e = document.createElement("div"); e.className = "quando"; document.getElementById("vista").append(e); }
+    const n = p.find(x => x[1]), f = n && new Intl.DateTimeFormat("it-IT", {weekday: "long", day: "numeric", hour: "2-digit", timeZone: "Europe/Rome"}).format(new Date(n[0] * 6e4));
+    e.innerHTML = "<span></span>"; e.firstChild.textContent = n ? "Nessun temporale previsto a quest'ora." : "Nessun temporale previsto nei prossimi giorni.";
+    if (n) { const b = document.createElement("button"); b.textContent = ["", "Possibili ", "Probabili ", "Forti "][n[1]] + f.replace(/,? (alle )?(ore )?(\d\d)$/, ", ore $3"); b.onclick = () => vai(n[0]); e.append(b); }
+  };
   PF.parti = () => {
+    const c0 = campo; campo = k => { c0(k); PF.tempo(); }; const v0 = vai; vai = (...a) => { v0(...a); PF.tempo(); }; setTimeout(PF.tempo, 0);
     if (cent) {
       map.setView(cent, +U.get("z") || 10.2, {animate: false});
       if (U.get("n")) L.marker(cent, {interactive: false, keyboard: false, icon: L.divIcon({className: "", iconSize: [0, 0], html: `<div class="qua"></div>`})}).addTo(map).getElement().firstChild.textContent = U.get("n");
@@ -24,7 +35,6 @@
   };
   let luoghi = null;
   async function vicino(la, lo) {
-    if (PF.luoghi === false) return;
     if (!luoghi) luoghi = fetch(radice + "luoghi.json").then(r => r.json()).catch(() => null); const d = await luoghi; if (!d) return;
     let r = 1e9, q = null; const k = Math.cos(la * Math.PI / 180);
     for (const l of d.l) { if (!l[5]) continue; const x = Math.hypot(l[2] - la, (l[3] - lo) * k) * 111; if (x < r) { r = x; q = l; } }
@@ -33,7 +43,7 @@
     e.innerHTML = "<span><b></b><small></small></span><a target='_top'>Apri la pagina</a>"; e.querySelector("b").textContent = q[0]; e.querySelector("small").textContent = r < 1.5 ? "qui" : "il paese più vicino, a " + Math.round(r) + " km"; e.querySelector("a").href = radice + q[1] + "/";
   }
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("#zone a").forEach(a => a.addEventListener("click", e => { e.preventDefault(); inquadra(a.dataset.z); accesa(a.dataset.z); if (!dentro && !cent) try { history.replaceState(null, "", a.href); } catch (e) {} }));
+    document.querySelectorAll("#zone a[data-z]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); inquadra(a.dataset.z); accesa(a.dataset.z); if (!dentro && !cent) try { history.replaceState(null, "", a.href); } catch (e) {} }));
     const b = document.createElement("div"); b.style.display = "contents"; b.className = "pm"; b.innerHTML = '<button aria-label="Ingrandisci">+</button><button aria-label="Rimpicciolisci">−</button>'; document.querySelector(".bott").append(b);
     const [p, m] = b.children; p.onclick = () => map.zoomIn(1); m.onclick = () => map.zoomOut(1);
   });

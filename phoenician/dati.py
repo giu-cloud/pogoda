@@ -129,7 +129,8 @@ def scrivi(cart, chiave, corsa, lat, lon, tempi, gruppi, nome, radi=False, **ext
     print(f"{nome}: corsa {corsa}, {len(tempi)} istanti da {tempi[0]} a {tempi[-1]}, {len(lat)}x{len(lon)} celle, {peso / 1e6:.1f} MB", flush=True)
     return dict(nome=nome, corsa=corsa, t=[int((x - dt.datetime(1970, 1, 1)).total_seconds() // 60) for x in tempi],
                 gruppi={g: list(v) for g, v in gruppi.items()}, livelli=livelli, ts=TS, tc=TC,
-                box=[round(float(lat[0]), 4), round(float(lat[-1]), 4), round(float(lon[0]), 4), round(float(lon[-1]), 4)], **extra)
+                box=[round(float(lat[0]), 4), round(float(lat[-1]), 4), round(float(lon[0]), 4), round(float(lon[-1]), 4)],
+                **({"tmpx": riepilogo(lat, lon, gruppi["a"]["tmp"])} if "tmp" in gruppi.get("a", {}) else {}), **extra)
 
 
 SCALE = dict(pre=(10, 1000), tem=(10, 0), pio=(20, 0), nub=(1, 0), cape=(1, 0), tmp=(1, 0), hs=(100, 0), dir=(1, 0), per=(10, 0))
@@ -145,6 +146,13 @@ def quant(k, x):
 
 
 # ---------------------------------------------------------------- temporali (stima, soglie nostre non tarate)
+def riepilogo(la, lo, z):
+    """per ogni istante il livello piu' alto dentro l'area del sito (Sicilia o Mar Ligure): la carta dice quando sono i prossimi"""
+    s, n, o, e = {"ligure": (42.2, 44.75, 7.5, 12.4)}.get(ZONA, (36.4, 38.95, 11.7, 15.9))
+    la, lo = np.asarray(la), np.asarray(lo)
+    return [int(x) for x in z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)].max(axis=(1, 2))]
+
+
 def temporali_ecmwf(cape, pio):
     """cape J/kg, pio mm/h media del passo. 1 = possibili, 2 = temporali, 3 = forti."""
     c = np.maximum(cape, np.concatenate([cape[:1], cape[:-1]]))

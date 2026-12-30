@@ -1,7 +1,7 @@
 name: sicilia
-# Il sito meteo della Sicilia (prova): serie ora per ora di ogni luogo dai dati della pagina di Phoenician, regole, pagine gia' scritte.
-# Il risultato sta nel ramo "sicilia" (senza storia): sito/ = le pagine, extra.npz = umidita', sole, neve della corsa in uso.
-# Lo pubblica il giro "pogoda" in https://giu-cloud.github.io/pogoda/sicilia/. Lo lancia il battito. Non tocca la previsione.
+# Le pagine «Paesi» di Phoenician Forecast, per le due aree: serie ora per ora di ogni luogo dai dati delle carte, regole, pagine gia' scritte.
+# Risultato nei rami "sicilia" e "ligure-pagine" (senza storia): sito/ = le pagine, extra.npz = umidita', sole, neve della corsa in uso.
+# Li pubblica il giro "pogoda" in /sicilia/ e /mar-ligure/. Lo lancia il battito. Non tocca la previsione. Un'area che si rompe non ferma l'altra.
 on:
   schedule:
     - cron: "41 * * * *"   # riserva: di norma lo lancia il battito
@@ -13,6 +13,15 @@ jobs:
   giro:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {area: sicilia, dati: phoenician, ramo: sicilia}
+          - {area: ligure, dati: ligure, ramo: ligure-pagine}
+    env:
+      AREA: ${{ matrix.area }}
+      RAMO: ${{ matrix.ramo }}
     steps:
       - uses: actions/checkout@v4
         with: {ref: main}
@@ -24,8 +33,8 @@ jobs:
       - name: dati
         run: |
           D="$RUNNER_TEMP"
-          git clone -q --depth 1 -b phoenician "https://github.com/${{ github.repository }}.git" "$D/dati"
-          git clone -q --depth 1 -b sicilia "https://github.com/${{ github.repository }}.git" "$D/ramo" 2>/dev/null || mkdir -p "$D/ramo"
+          git clone -q --depth 1 -b ${{ matrix.dati }} "https://github.com/${{ github.repository }}.git" "$D/dati"
+          git clone -q --depth 1 -b $RAMO "https://github.com/${{ github.repository }}.git" "$D/ramo" 2>/dev/null || mkdir -p "$D/ramo"
           rm -rf "$D/ramo/.git" "$D/ramo/sito"
           python3 sicilia/serie.py "$D/dati" "$D/ramo/extra.npz"
       - name: pagine
@@ -33,7 +42,7 @@ jobs:
       - name: nel ramo
         run: |
           cd "$RUNNER_TEMP/ramo"
-          git init -q -b sicilia && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git init -q -b $RAMO && git config user.name pogoda && git config user.email actions@users.noreply.github.com
           git add -A && git commit -q -m "Pagine $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sicilia:sicilia
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $RAMO:$RAMO
           du -sh . | tail -1

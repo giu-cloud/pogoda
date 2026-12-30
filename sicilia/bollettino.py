@@ -1,6 +1,7 @@
 """Bollettino di criticita' del Dipartimento della Protezione Civile (dati aperti, CC BY 4.0): livello per zona di allerta.
    python3 sicilia/bollettino.py       -> stampa quello siciliano"""
 import datetime as dt, io, re, struct, urllib.request, zipfile
+from aree import A as AR
 URL = "https://raw.githubusercontent.com/pcm-dpc/DPC-Bollettini-Criticita-Idrogeologica-Idraulica/master/files/all/latest_all.zip"
 UFFICIALE = "https://mappe.protezionecivile.gov.it/it/mappe-rischi/bollettino-di-criticita/"
 LIVELLI = {"NESSUNA": 0, "GIALLA": 1, "ARANCIONE": 2, "ROSSA": 3}
@@ -50,7 +51,7 @@ def leggi(z=None):
     zone = {}
     for g, n in f.items():
         for r in dbf(z.read(n)):
-            if r["Zona_all"].startswith("Sici"):
+            if r["Zona_all"].startswith(AR["zone"]):
                 zone.setdefault(r["Zona_all"], dict(nome=r["Nome_zona"]))[g] = {RISCHI[k]: livello(r[k]) for k in RISCHI}
     return dict(emesso=emesso.isoformat(timespec="minutes"), oggi=f"{emesso:%Y-%m-%d}", zone=zone)
 
