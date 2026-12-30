@@ -22,7 +22,7 @@ ROMA = ZoneInfo("Europe/Rome")
 E0 = dt.datetime(1970, 1, 1)
 GRAD = 6.5e-3            # gradi per metro di quota
 MANCA = -32768
-VER = 2                  # si cambia quando cambia il contenuto di extra.npz
+VER = 3                  # si cambia quando cambia il contenuto di extra.npz
 
 
 def luoghi():
@@ -169,6 +169,13 @@ def scarica_extra(cart, file):
         j, i = vicino(la, lo, ma, mb)
         q9.append(np.max([q[np.clip(j + a_, 0, len(la) - 1), np.clip(i + b_, 0, len(lo) - 1)] for a_ in (-1, 0, 1) for b_ in (-1, 0, 1)], axis=0))
     acqua[MA] = np.mean(q9, axis=0) - 273.15
+    # dove attorno c'e' quasi solo terra (coste ripide) la superficie di notte e' troppo fredda: vale il valore tipico dei posti di mare entro 60 km
+    a0 = acqua[MA].copy()
+    for k in range(len(MA)):
+        d_ = np.hypot((ma - ma[k]) * 111.2, (mb - mb[k]) * 82)
+        tip = np.median(np.sort(a0[d_ < 60])[-max(1, int((d_ < 60).sum() * .6)):])
+        if a0[k] < tip - 1.2:
+            acqua[MA[k]] = tip
     out["acqua"] = acqua
     np.savez_compressed(file, **{k: (v.astype(np.float32) if hasattr(v, "dtype") else v) for k, v in out.items()})
     print("extra: ICON-2I", ci, "ECMWF", ce)

@@ -285,7 +285,7 @@ class Sito:
         riq = AR["riq"]
         w, h = carta.disegna(os.path.join(self.usc, "c/area.webp"), self.campi, self.terre, riq, 1080, 60, 62)
         A = {l["a"]: i for i, l in enumerate(self.L)}
-        citta = ["palermo", "trapani", "messina", "catania", "siracusa", "ragusa", "agrigento", "enna", "cefalu", "sciacca", "gela", "lipari", "pantelleria"]
+        citta = AR["citta"]
         pin = ""
         for a in citta:
             i = A[a]; l = self.L[i]; o = self.ore[i][self.i0]
