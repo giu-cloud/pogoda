@@ -27,7 +27,12 @@ SITI = {
     "ligure": dict(nome="Mar Ligure", base="ligure-base/", dati="ligure/", zone=ZONE_L, su="../", tess=(41, 46, 7, 13), memoria="pflig",
                    titolo="Carta del vento nel Mar Ligure", descr="Il vento da Savona all'Argentario, con l'Elba e la Corsica del nord, a 1 km di dettaglio: si ingrandisce e si tocca.",
                    pf=dict(limiti=[[41.4, 6.9], [45.4, 13.0]], fuori=[[40.6, 5.6], [46.0, 14.2]], costa=GREZZO + "ligure-base/costa_60.json", tessere=[41, 46, 6, 14],
-                           fini=[[[42.1, 8.0], [44.7, 11.75]], [[42.68, 10.05], [42.9, 10.47]]], box=[41.5, 45.3, 7.0, 12.9], centro=[43.4, 9.9], utile=[42.22, 44.58, 8.12, 11.63], luoghi=False))}
+                           fini=[[[42.1, 8.0], [44.7, 11.75]], [[42.68, 10.05], [42.9, 10.47]]], box=[41.5, 45.3, 7.0, 12.9], centro=[43.4, 9.9], utile=[42.22, 44.58, 8.12, 11.63], luoghi=False,
+                           # i nomi da mettere avanti (nome da scrivere, rango); le altre isolette e i golfi piccoli si vedono solo da vicino
+                           nomi={"Isola d'Elba": ["Elba", 4], "Corsica Island": ["Corsica", 4], "Isola di Capraia": ["Capraia", 3], "Isola di Gorgona": ["Gorgona", 3], "Isola del Giglio": ["Giglio", 3],
+                                 "Isola di Montecristo": ["Montecristo", 3], "Isola Pianosa": ["Pianosa", 2], "Isola di Giannutri": ["Giannutri", 2], "Punta Ala": ["Punta Ala", 3], "Punta Portofino": ["Portofino", 3],
+                                 "Golfo di Genova": ["Golfo di Genova", 3], "Golfo della Spezia": ["Golfo della Spezia", 2], "Golfo Tigullio": ["Golfo del Tigullio", 2], "Golfo di Follonica": ["Golfo di Follonica", 2],
+                                 "Golfe de Saint-Florent": ["Golfe de Saint-Florent", 2], "Golfe de Calvi": ["Golfe de Calvi", 2]}))}
 FASCE = [(0, (48, 18, 59)), (2, (66, 73, 177)), (4, (70, 125, 244)), (6, (49, 175, 245)), (8, (24, 217, 200)), (10, (56, 244, 145)), (12, (132, 255, 81)), (14, (188, 245, 52)),
          (16, (233, 213, 57)), (20, (254, 169, 51)), (24, (248, 114, 28)), (28, (223, 63, 8)), (34, (180, 27, 1)), (40, (122, 4, 3))]
 

@@ -21,3 +21,8 @@
 .dentro .zone{top:calc(38px + env(safe-area-inset-top))}
 .dentro .bott{top:calc(84px + env(safe-area-inset-top))}
 .pm button{font-size:22px;font-weight:500}
+/* in orizzontale: qui il grafico non c'e', quindi le ore stanno sotto la carta e non in una colonna vuota a destra */
+@media (orientation:landscape) and (min-width:600px){
+  body{flex-direction:column}#map{inset:0}
+  #pan{width:auto;height:auto;overflow:visible;border-radius:16px 16px 0 0;padding-top:9px;box-shadow:0 -2px 14px rgba(31,45,58,.2);display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:4px 22px;align-items:center}
+}
