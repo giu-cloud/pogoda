@@ -48,6 +48,10 @@ SPRITE = '<svg aria-hidden="true" style="position:absolute;width:0;height:0">' +
 LENTE = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2D3A" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
 TRIANGOLO = '<svg aria-hidden="true" class="i" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>'
 LEGENDA = '<div><div class="s3" style="margin-bottom:4px">Colori e frecce: il vento</div><div class="leg" aria-hidden="true">' + "".join(f'<i style="background:rgb({",".join(str(round(x * .8 + 51)) for x in c)})"></i>' for _, c in carta.FASCE[:12]) + '</div><div class="legn"><span>0</span><span>11</span><span>22</span><span>33</span><span>52 km/h</span></div></div>'
+ORE_P = 12   # la pioggia sulla carta della pagina iniziale: quella delle prossime 12 ore (un'ora sola sarebbe quasi sempre vuota)
+_leg = lambda t, ff, nn: f'<div><div class="s3" style="margin-bottom:4px">{t}</div><div class="leg" aria-hidden="true">' + "".join(f'<i style="background:rgb({",".join(str(round(x * .8 + 51)) for x in c)})"></i>' for c in ff) + '</div><div class="legn">' + "".join(f"<span>{n}</span>" for n in nn) + "</div></div>"
+LEG_T = _leg("Temperatura adesso", [c for _, c in carta.GRADI[2:15]], ("sotto 0", "9", "18", "27", "oltre 33 °C"))
+LEG_P = _leg(f"Pioggia nelle prossime {ORE_P} ore", [c for _, c in carta.MM[1:]], ("0,5", "2", "5", "10", "20", "40 mm"))
 e = html.escape
 num = R.num
 ico = lambda k, w, t="": f'<svg class="i" width="{w}" height="{w}"' + (f' role="img" aria-label="{t}"' if t else ' aria-hidden="true"') + f'><use href="#i-{k}"/></svg>'
@@ -57,7 +61,7 @@ VER = {}
 
 def testata(titolo, descr, r, casa=False):
     cerca = f'<div class="cerca" role="search"><label for="cerca" class="{"s2" if casa else "vh"}">Cerca il tuo comune o la tua frazione</label><div class="campo">{LENTE}<input id="cerca" type="search" autocomplete="off" placeholder="{"Per esempio: " + AR["esempio"] if casa else "Cerca un comune o una frazione"}"></div><div id="trova" class="trova" hidden></div></div>'
-    nav = f'<nav aria-label="Sito"><a class="qui" href="{r}">Paesi</a><a href="{r}carta/">Mare</a><a class="largo" href="{r}come-funziona/">Come funziona</a></nav>'
+    nav = f'<nav aria-label="Sito"><a href="{r}carta/">Carta</a><a class="largo" href="{r}come-funziona/">Come funziona</a></nav>'
     return f'''<!doctype html>
 <html lang="it" data-r="{r}" data-area="{carta.SITI[AR["carta"]]["memoria"]}" data-fuori="{AR["fuori"]}">
 <head>
@@ -78,7 +82,7 @@ def testata(titolo, descr, r, casa=False):
 
 def piede(r):
     return f'''<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="{bollettino.UFFICIALE}">Protezione Civile</a>.<br>
-Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
+Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM.<br>Per chi va in mare c’è <a href="{r}../mare/{"sicilia" if AR["carta"] == "sicilia" else "mar-ligure"}/">Phoenician Mare</a>. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
 <script src="{r}sito.js?{VER["sito.js"]}" defer></script>
 </body>
 </html>
@@ -213,7 +217,7 @@ class Sito:
         q = f"c={l['la']:.4f},{l['lo']:.4f}&z=10.4&n={html.escape(l['n']).replace(' ', '%20')}"
         img = f"c/{l['a'].replace('/', '--')}.webp"
         self.riquadro(l, img)
-        ma = f'''<section class="mappa"><div class="riga"><h2>Il vento qui intorno</h2><span class="s3">ore {self.adesso.hour}</span></div>
+        ma = f'''<section class="mappa"><div class="riga"><h2>La carta qui intorno</h2><span class="s3">ore {self.adesso.hour}</span></div>
 <a class="fm" href="{r}carta/?{q}" data-viva="{r}carta/?{q}&in=1" aria-label="Apri la carta del vento"><img src="{r}{img}" alt="Carta del vento attorno a {e(l["n"])}" width="720" height="540" loading="lazy"><span class="pin"><span>{e(l["n"])}</span></span><span class="ap">Apri e ingrandisci</span></a>{LEGENDA}</section>'''
         dati = json.dumps(dict(t0=int(o["t"].timestamp()), corsa=int(self.corsa.replace(tzinfo=dt.timezone.utc).timestamp()),
                                o=[[num(x["T"]), num(x["P"]), "Calma" if x["w"] < 3 else maiuscola(R.vento_nome(x["dir"])), num(x["w"]), num(x["g"]), R.icona(x)] for x in oo[i0:i0 + 40]]), ensure_ascii=False, separators=(",", ":"))
@@ -284,6 +288,10 @@ class Sito:
     def home(self):
         riq = AR["riq"]
         w, h = carta.disegna(os.path.join(self.usc, "c/area.webp"), self.campi, self.terre, riq, 1080, 60, 62)
+        mi = (self.s.ore_utc[self.i0] - sr.E0).total_seconds() / 60
+        P = [p for p in self.s.pezzi.values() if p.m and p.t[0] <= mi <= p.t[-1]]
+        carta.disegna(os.path.join(self.usc, "c/area-t.webp"), [x for x in (carta.scalare(p, mi, "tem") for p in P) if x], self.terre, riq, 1080, 60, 62, carta.GRADI)
+        carta.disegna(os.path.join(self.usc, "c/area-p.webp"), [x for x in (carta.scalare(p, mi, "pio", ORE_P) for p in P) if x], self.terre, riq, 1080, 60, 62, carta.MM)
         A = {l["a"]: i for i, l in enumerate(self.L)}
         citta = AR["citta"]
         pin = ""
@@ -291,7 +299,8 @@ class Sito:
             i = A[a]; l = self.L[i]; o = self.ore[i][self.i0]
             col = lambda v, s: next(c for t, c in s if v < t)
             v = f'{num(o["w"])}|{col(o["w"], ((20, "#CFE8DC"), (39, "#F3E3B4"), (62, "#F3CDA6"), (999, "#EDB3A6")))}'
-            p = f'{num(o["pio"], 1) if o["pio"] >= .1 else "·"}|{"#B9D4F0" if o["pio"] >= .1 else "#fff"}'
+            mm = sum(x["pio"] for x in self.ore[i][self.i0 + 1:self.i0 + 1 + ORE_P])
+            p = f'{num(mm) if mm >= .95 else "<1" if mm >= .2 else "0"}|{"#B9D4F0" if mm >= .2 else "#fff"}'
             t = f'{num(o["T"])}°|{col(o["T"], ((5, "#CFDCF3"), (12, "#DCEAF0"), (18, "#E2EFD9"), (25, "#F6E7B8"), (32, "#F5CFA0"), (99, "#EDB3A6")))}'
             x, y = (l["lo"] - riq[2]) / (riq[3] - riq[2]) * 100, (riq[1] - l["la"]) / (riq[1] - riq[0]) * 100
             pin += f'<a href="{l["a"]}/" style="left:{max(x, 5.5):.1f}%;top:{y:.1f}%;background:{t.split("|")[1]}" data-t="{t}" data-v="{v}" data-p="{p}" aria-label="{e(l["n"])}"><em>{e(l["n"].split(" del")[0])}</em><span>{t.split("|")[0]}</span></a>'
@@ -305,23 +314,23 @@ class Sito:
                 uff = f'<section class="uff" aria-label="Allerta ufficiale"><div class="b l{m}">{TRIANGOLO}<div><b>Protezione Civile: allerta {["", "gialla", "arancione", "rossa"][m]}</b> oggi in {sum(a[0] == m for _, a in su)} zone su {len(z)}, per {R.lista(ris)}. <a href="{bollettino.UFFICIALE}">Guarda le zone</a></div></div></section>'
             elif any(a for _, a in z):
                 uff = f'<section class="uff"><div class="s3">Protezione Civile: nessuna allerta oggi {AR["in_"]} (bollettino del {em.day}/{em.month}, ore {em:%H:%M}). <a href="{bollettino.UFFICIALE}">Guarda</a></div></section>'
-        testa, cerca = testata(f"{AR['nome']}: il tempo, paese per paese · Phoenician Forecast", f"Il meteo di tutti i comuni {AR['in_']}, ora per ora, con il vento calcolato a 1 km.", "./", True)
+        testa, cerca = testata(f"Il tempo {AR['in_']} · Phoenician Forecast", f"Il meteo di tutti i comuni {AR['in_']}, ora per ora, con il vento calcolato a 1 km.", "./", True)
         open(os.path.join(self.usc, "c", "ora.txt"), "w").write(str(self.adesso.hour))
         zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.SITI[AR["carta"]]["zone"].items() if k != AR["carta"])
         cat = "".join(f'<div class="carta"><span class="chi" style="margin:0">{t}</span><b>{e(n)}</b><span class="s3">{e(d)}</span></div>' for t, n, d, _ in self.categorie())
         self.scrivi("", f'''{testa}
 <main id="c" class="h">
-<section class="testa"><div><h1>Il tempo, paese per paese</h1><p class="s2" style="margin:6px 0 0">{AR["tutta"]}, con il vento calcolato a 1 km. {AR["nota"]}</p></div>
+<section class="testa"><div><h1>Il tempo {AR["in_"]}</h1><p class="s2" style="margin:6px 0 0">{AR["tutta"]}. {AR["nota"]}</p></div>
 {cerca}
 <button class="bot p" id="qui"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span>Usa la mia posizione</span></button></section>
 <section id="posti" hidden><h2>I tuoi posti</h2><div class="pillole"></div></section>
-<section class="isola1"><div class="riga"><h2>Adesso {AR["in_"]}</h2><span class="s3">ore {self.adesso.hour}</span></div>
+<section class="isola1"><div class="riga"><h2>Adesso</h2><span class="s3">ore {self.adesso.hour}</span></div>
 <p class="frase">{e(self.isola())}</p>
-<div class="seg" role="group" aria-label="Che cosa mostrare sulle città"><button data-c="t" aria-pressed="true">Temperatura</button><button data-c="v" aria-pressed="false">Vento</button><button data-c="p" aria-pressed="false">Pioggia</button></div>
-<div class="isola"><img src="c/area.webp" width="{w}" height="{h}" alt="Carta del vento {AR["in_"]}">{pin}</div>
-{LEGENDA}
+<div class="seg" role="group" aria-label="Che cosa mostrare sulla carta"><button data-c="t" aria-pressed="true">Temperatura</button><button data-c="v" aria-pressed="false">Vento</button><button data-c="p" aria-pressed="false">Pioggia</button></div>
+<div class="isola"><img id="area" src="c/area-t.webp" data-t="c/area-t.webp" data-v="c/area.webp" data-p="c/area-p.webp" width="{w}" height="{h}" alt="Carta {AR["in_"]}">{pin}</div>
+<div data-l="t">{LEG_T}</div><div data-l="v" hidden>{LEGENDA}</div><div data-l="p" hidden>{LEG_P}</div>
 <div class="pillole" role="group" aria-label="Carta per zona">{zone}</div>
-<a class="bot" href="carta/">Apri la carta grande</a></section>
+<a class="bot" id="grande" href="carta/?campo=temperatura">Apri la carta grande</a></section>
 {uff}
 <section><div class="riga"><h2>Da sapere {"stanotte e domani" if self.sera else "oggi"}</h2><span class="s3">stime nostre</span></div><div class="quattro">{cat}</div></section>
 </main>

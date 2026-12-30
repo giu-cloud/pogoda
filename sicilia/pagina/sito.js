@@ -46,5 +46,5 @@
   }
   // carta viva al posto di quella ferma dove c'e' spazio
   const fm = Q(".fm[data-viva]"); if (fm) { const mq = matchMedia("(min-width:700px)"), v = () => { if (!mq.matches || fm.querySelector("iframe")) return; const f = el("iframe"); f.title = "Carta del vento"; f.src = fm.dataset.viva; f.onload = () => fm.classList.add("viva"); fm.append(f); fm.removeAttribute("href"); }; v(); mq.addEventListener("change", v); }
-  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); document.querySelectorAll(".isola a").forEach(a => { const [v, c] = a.dataset[b.dataset.c].split("|"); a.lastChild.textContent = v; a.style.background = c; }); });
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); document.querySelectorAll(".isola a").forEach(a => { const [v, c] = a.dataset[b.dataset.c].split("|"); a.lastChild.textContent = v; a.style.background = c; }); const k = b.dataset.c, i = Q("#area"); if (i) { i.src = i.dataset[k]; document.querySelectorAll("[data-l]").forEach(x => x.hidden = x.dataset.l !== k); Q("#grande").href = "carta/?campo=" + {t: "temperatura", v: "vento", p: "pioggia"}[k]; } });
 })();

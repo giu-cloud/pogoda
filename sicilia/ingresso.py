@@ -1,5 +1,7 @@
-"""L'ingresso di Phoenician Forecast (forecast/): per ogni area due facce, «Paese per paese» e «Mare».   python3 sicilia/ingresso.py _site
-Le aree sono in aree.py e carta.SITI: una nuova si aggiunge li' e in AREE qui sotto. Le figure sono quelle delle pagine «Paesi»."""
+"""Gli ingressi dei due siti, tenuti separati (Giano, 30/12 sera), e le carte del secondo.   python3 sicilia/ingresso.py _site
+  forecast/  Phoenician Forecast: il tempo, per tutti. Le aree sono sicilia/ e mar-ligure/ (pagine scritte dal giro "sicilia").
+  mare/      Phoenician Mare: vento e onde, in nodi. Le carte sono mare/sicilia/ e mare/mar-ligure/.
+Un'area nuova si aggiunge in aree.py, carta.SITI, carta.MARE e in AREE qui sotto."""
 import hashlib
 import os
 import shutil
@@ -9,48 +11,55 @@ import carta
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sito = sys.argv[1]
-u = os.path.join(sito, "forecast")
-os.makedirs(u, exist_ok=True)
-css = open(os.path.join(QUI, "pagina", "stile.css"), "rb").read()
-open(os.path.join(u, "stile.css"), "wb").write(css)
-for f in ("garamond.woff2", "garamond-i.woff2"):
-    shutil.copy(os.path.join(carta.PAG, f), u)
+md5 = lambda f: hashlib.md5(open(f, "rb").read()).hexdigest()[:8]
+for k, d in carta.MARE:
+    carta.monta(os.path.join(sito, "mare", d), k, "mare")
 
-AREE = [("sicilia", "sicilia", "Sicilia", "Tutti i 391 comuni, le Eolie, le Egadi, Ustica e Pantelleria.", "Tutti i comuni dell’isola"),
-        ("ligure", "mar-ligure", "Mar Ligure", "Liguria e Toscana, l’Elba, la Corsica del nord.", "Tutti gli 856 comuni dell’area")]
-schede = ""
-for k, d, n, descr, paesi in AREE:
-    if not os.path.exists(os.path.join(sito, d, "index.html")):
-        print("ingresso: manca", d); continue
-    fig = ""
-    try:
-        shutil.copy(os.path.join(sito, d, "c", "area.webp"), os.path.join(u, k + ".webp"))
-        ora = open(os.path.join(sito, d, "c", "ora.txt")).read().strip()
-        fig = f'<a class="fig" href="../{d}/carta/" tabindex="-1" aria-hidden="true"><img src="{k}.webp?{hashlib.md5(open(os.path.join(u, k + ".webp"), "rb").read()).hexdigest()[:8]}" alt="" width="1080" height="820"><span>Vento, ore {ora}</span></a>'
-    except OSError as x:
-        print("ingresso: figura di", n, x)
-    schede += (f'<section class="aria">{fig}<div class="tx"><h2>{n}</h2><p class="s2">{descr}</p><div class="due"><a href="../{d}/"><b>Paese per paese</b><span>{paesi}, ora per ora</span></a>'
-               f'<a class="ma" href="../{d}/carta/"><b>Mare</b><span>La carta del vento e delle onde, in nodi</span></a></div></div></section>')
-descr = "Il vento a un chilometro di dettaglio, ora per ora: Sicilia e Mar Ligure."
-open(os.path.join(u, "index.html"), "w", encoding="utf-8").write(f'''<!doctype html>
+# area, cartella, nome nel sito del tempo e sua riga, nome nel sito del mare e sua riga
+AREE = [("sicilia", "sicilia", "Sicilia", "391 comuni, con le Eolie, le Egadi, Ustica e Pantelleria.", "Sicilia", "Con le Eolie, le Egadi, Ustica e Pantelleria."),
+        ("ligure", "mar-ligure", "Liguria e Toscana", "856 comuni, con l’Elba e la Corsica del nord.", "Mar Ligure", "Da Savona all’Argentario, con l’Elba e la Corsica del nord.")]
+SITI = [("forecast", "Phoenician Forecast", "Che tempo fa", "Ora per ora, in ogni comune. Scegli dove.", "area-t.webp", "Temperatura", lambda d: f"../{d}/", 'Per chi va in mare c’è <a href="../mare/">Phoenician Mare</a>.'),
+        ("mare", "Phoenician Mare", "Vento e onde, ora per ora", "In nodi, con il vento calcolato a un chilometro.", "area.webp", "Vento", lambda d: f"{d}/", 'Il tempo nei comuni è su <a href="../forecast/">Phoenician Forecast</a>.')]
+for cart, nome, h1, sotto, figura, che, link, altro in SITI:
+    u = os.path.join(sito, cart)
+    os.makedirs(u, exist_ok=True)
+    shutil.copy(os.path.join(QUI, "pagina", "stile.css"), u)
+    for f in ("garamond.woff2", "garamond-i.woff2"):
+        shutil.copy(os.path.join(carta.PAG, f), u)
+    schede = ""
+    for k, d, nt, rt, nm, rm in AREE:
+        n, riga = (nm, rm) if cart == "mare" else (nt, rt)
+        if not os.path.exists(os.path.join(sito, d, "index.html")):
+            print("ingresso: manca", d); continue
+        fig = ""
+        try:
+            dest = os.path.join(u, k + ".webp")
+            shutil.copy(os.path.join(sito, d, "c", figura), dest)
+            ora = open(os.path.join(sito, d, "c", "ora.txt")).read().strip()
+            fig = f'<span class="fig"><img src="{k}.webp?{md5(dest)}" alt="" width="1080" height="820"><span>{che}, ore {ora}</span></span>'
+        except OSError as x:
+            print("ingresso: figura di", n, x)
+        schede += f'<a class="aria" href="{link(d)}">{fig}<span class="tx"><b>{n}</b><span class="s2">{riga}</span></span></a>'
+    descr = f"{h1}: Sicilia, {'Mar Ligure' if cart == 'mare' else 'Liguria e Toscana'}. {sotto}"
+    open(os.path.join(u, "index.html"), "w", encoding="utf-8").write(f'''<!doctype html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Phoenician Forecast</title>
+<title>{nome}</title>
 <meta name="description" content="{descr}">
-<meta property="og:title" content="Phoenician Forecast"><meta property="og:description" content="{descr}"><meta property="og:locale" content="it_IT">
+<meta property="og:title" content="{nome}"><meta property="og:description" content="{descr}"><meta property="og:locale" content="it_IT">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FBF8F1">
-<link rel="stylesheet" href="stile.css?{hashlib.md5(css).hexdigest()[:8]}">
+<link rel="stylesheet" href="stile.css?{md5(os.path.join(u, "stile.css"))}">
 </head>
 <body class="home">
-<header class="t"><span class="nome">Phoenician Forecast</span></header>
+<header class="t"><span class="nome">{nome}</span></header>
 <main id="c" style="max-width:980px;margin:0 auto">
-<section style="padding-top:6px"><h1>Il vento, a un chilometro</h1><p class="s2" style="margin:6px 0 0">Scegli l’area, e poi se ti serve il tempo in un paese o il vento in mare.</p></section>
+<section style="padding-top:6px"><h1>{h1}</h1><p class="s2" style="margin:6px 0 0">{sotto}</p></section>
 <div class="arie">{schede}</div>
 </main>
-<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="https://mappe.protezionecivile.gov.it/it/mappe-rischi/bollettino-di-criticita/">Protezione Civile</a>. Dati di partenza: ECMWF (CC BY 4.0).</footer>
+<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="https://mappe.protezionecivile.gov.it/it/mappe-rischi/bollettino-di-criticita/">Protezione Civile</a>. Dati di partenza: ECMWF (CC BY 4.0).<br>{altro}</footer>
 </body>
 </html>''')
-print("ingresso: fatto")
+    print("ingresso:", nome)

@@ -25,13 +25,16 @@
     e.innerHTML = "<span></span>"; e.firstChild.textContent = n ? "Nessun temporale previsto a quest'ora." : "Nessun temporale previsto nei prossimi giorni.";
     if (n) { const b = document.createElement("button"); b.textContent = ["", "Possibili ", "Probabili ", "Forti "][n[1]] + f.replace(/,? (alle )?(ore )?(\d\d)$/, ", ore $3"); b.onclick = () => vai(n[0]); e.append(b); }
   };
+  /* sito del tempo: i pulsanti in alto dicono che cosa colorare */
+  PF.campi = () => document.querySelectorAll("#campi button").forEach(b => { const si = b.dataset.k === S.campo; b.setAttribute("aria-pressed", si); });
   PF.parti = () => {
-    const c0 = campo; campo = k => { c0(k); PF.tempo(); }; const v0 = vai; vai = (...a) => { v0(...a); PF.tempo(); }; setTimeout(PF.tempo, 0);
+    const c0 = campo; campo = k => { c0(k); if (PF.modello) PF.modello(); PF.tempo(); PF.campi(); }; const v0 = vai; vai = (...a) => { v0(...a); PF.tempo(); }; setTimeout(PF.tempo, 0);
+    if (PF.faccia === "tempo") { S.campo = CAMPI[U.get("campo")] ? U.get("campo") : "vento"; const c = CAMPI[S.campo]; if (c[1] === "a" && !IDX.modelli[mod].gruppi.a?.includes(c[2])) mod = istanti("icon", t) ? "icon" : "ecmwf"; document.querySelectorAll("#campi button").forEach(b => b.onclick = () => campo(b.dataset.k)); PF.campi(); }
     if (cent) {
       map.setView(cent, +U.get("z") || 10.2, {animate: false});
       if (U.get("n")) L.marker(cent, {interactive: false, keyboard: false, icon: L.divIcon({className: "", iconSize: [0, 0], html: `<div class="qua"></div>`})}).addTo(map).getElement().firstChild.textContent = U.get("n");
     } else { inquadra(PF.zona); accesa(PF.zona); }
-    map.on("moveend", PF.modello); map.on("click", e => vicino(e.latlng.lat, e.latlng.lng));
+    map.on("moveend", PF.modello); if (PF.faccia === "tempo") map.on("click", e => vicino(e.latlng.lat, e.latlng.lng));
   };
   let luoghi = null;
   async function vicino(la, lo) {

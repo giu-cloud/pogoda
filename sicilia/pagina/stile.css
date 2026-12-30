@@ -20,12 +20,10 @@ header.t nav a:hover{background:#F3EEE2}header.t nav a.qui{color:var(--por)}
 @media(max-width:699px){header.t nav a.largo{display:none}}
 @media(max-width:389px){header.t{padding-left:12px;padding-right:8px}.nome{font-size:19px}header.t nav a{padding:0 8px}}
 .arie{display:grid;gap:18px;margin-top:14px}@media(min-width:760px){.arie{grid-template-columns:1fr 1fr}}
-.arie{padding:0 12px}main .arie section.aria{display:block;padding:0;margin:0;max-width:none;width:auto}main:has(.arie)+footer{margin-top:28px}
-section.aria{background:#fff;border:1px solid var(--filo);border-radius:18px;overflow:hidden;padding:0;margin:0}.aria .fig{display:block;position:relative}.aria img{display:block;width:100%;height:auto;aspect-ratio:13/9;object-fit:cover;background:#CFE3EC}
+.arie{padding:0 12px}main:has(.arie)+footer{margin-top:28px}
+a.aria{display:block;background:#fff;border:1px solid var(--filo);border-radius:18px;overflow:hidden;color:var(--ink);text-decoration:none}a.aria:hover,a.aria:focus-visible{border-color:var(--ink)}.aria .fig{display:block;position:relative}.aria img{display:block;width:100%;height:auto;aspect-ratio:13/9;object-fit:cover;background:#CFE3EC}
 .aria .fig span{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.94);border-radius:9px;padding:4px 9px;font-size:12.5px;color:var(--ink)}
-.aria .tx{padding:13px 16px 16px}.aria h2{font:600 26px/1.2 var(--gar);margin:0}.aria p{margin:3px 0 12px}
-.due{display:grid;grid-template-columns:1fr 1fr;gap:10px}.due a{display:block;border:1.5px solid var(--por);border-radius:14px;padding:11px 12px;color:var(--ink);text-decoration:none}.due a b{display:block;font-size:16px;color:var(--por)}.due a span{display:block;font-size:12.5px;line-height:1.35;color:var(--sec,#51606E);margin-top:3px}
-.due a.ma{background:var(--por);color:#fff}.due a.ma b,.due a.ma span{color:#fff}.due a:focus-visible{outline:3px solid #1F2D3A;outline-offset:2px}
+.aria .tx{display:block;padding:13px 16px 16px}.aria b{display:block;font:600 26px/1.2 var(--gar)}.aria .tx .s2{display:block;margin-top:3px}
 .cerca{position:relative;padding:0 16px 6px}
 .campo{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:0 14px;height:48px}
 .campo:focus-within{outline:2.5px solid var(--por);outline-offset:2px}

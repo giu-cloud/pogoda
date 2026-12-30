@@ -20,13 +20,16 @@ ZONE = {   # chiave: (nome, sud, nord, ovest, est)
 ZONE_L = {
     "ligure": ("Tutto", 42.22, 44.58, 8.12, 11.63), "genova": ("Golfo di Genova", 43.95, 44.5, 8.2, 9.5), "spezia": ("Spezia e Versilia", 43.45, 44.2, 9.5, 10.4),
     "elba": ("Elba", 42.55, 43.1, 9.9, 10.95), "corsica": ("Corsica del nord", 42.25, 43.1, 8.5, 9.7), "argentario": ("Argentario", 42.22, 42.65, 10.75, 11.6)}
-# in mare si leggono i nodi, dentro le pagine dei paesi i km/h; si cambia da «Strati» e resta nel telefono
-UNITA = ' { const K = /[?&](in|n)=/.test(location.search) ? "pfup" : "pfum"; let v = null; try { v = localStorage[K]; } catch (e) {} PF.kmh = v ? v === "kmh" : K === "pfup"; PF.f = PF.kmh ? 1.852 : 1; PF.unita = () => { try { localStorage[K] = PF.kmh ? "nodi" : "kmh"; } catch (e) {} location.reload(); }; }'
+# Due siti separati (Giano, 30/12 sera): «tempo» = Phoenician Forecast, per tutti, in km/h, si sceglie che cosa colorare;
+# «mare» = Phoenician Mare, in nodi, si sceglie la zona. L'unita' si cambia da «Strati» e resta nel telefono.
+UNITA = ' { const K = "pfu-" + PF.faccia; let v = null; try { v = localStorage[K]; } catch (e) {} PF.kmh = v ? v === "kmh" : PF.faccia === "tempo"; PF.f = PF.kmh ? 1.852 : 1; PF.unita = () => { try { localStorage[K] = PF.kmh ? "nodi" : "kmh"; } catch (e) {} location.reload(); }; }'
+SITO = {"tempo": "Phoenician Forecast", "mare": "Phoenician Mare"}
+CAMPI_T = [("vento", "Vento"), ("temperatura", "Temperatura"), ("pioggia", "Pioggia"), ("nubi", "Nuvole"), ("temporali", "Temporali")]
 # le aree del sito Phoenician Forecast: ramo della base e dei dati, zone, tessere di costa da leggere per le carte ferme
 SITI = {
-    "sicilia": dict(nome="Sicilia", base="phoenician-base/", dati="phoenician/", zone=ZONE, su="../../", tess=(35, 39, 11, 16), pf={}, memoria="pfsic",
+    "sicilia": dict(nome="Sicilia", in_="in Sicilia", base="phoenician-base/", dati="phoenician/", zone=ZONE, tess=(35, 39, 11, 16), pf={}, memoria="pfsic",
                     titolo="Mare e vento in Sicilia", descr="Il vento sulla Sicilia a 1 km di dettaglio, ora per ora: si ingrandisce e si tocca."),
-    "ligure": dict(nome="Mar Ligure", base="ligure-base/", dati="ligure/", zone=ZONE_L, su="../../", tess=(41, 46, 7, 13), memoria="pflig",
+    "ligure": dict(nome="Mar Ligure", in_="in Liguria e Toscana", base="ligure-base/", dati="ligure/", zone=ZONE_L, tess=(41, 46, 7, 13), memoria="pflig",
                    titolo="Mare e vento nel Mar Ligure", descr="Il vento da Savona all'Argentario, con l'Elba e la Corsica del nord, a 1 km di dettaglio: si ingrandisce e si tocca.",
                    pf=dict(limiti=[[41.4, 6.9], [45.4, 13.0]], fuori=[[40.6, 5.6], [46.0, 14.2]], costa=GREZZO + "ligure-base/costa_60.json", tessere=[41, 46, 6, 14],
                            fini=[[[42.1, 8.0], [44.7, 11.75]], [[42.68, 10.05], [42.9, 10.47]]], box=[41.5, 45.3, 7.0, 12.9], centro=[43.4, 9.9], utile=[42.22, 44.58, 8.12, 11.63],
@@ -35,8 +38,13 @@ SITI = {
                                  "Isola di Montecristo": ["Montecristo", 3], "Isola Pianosa": ["Pianosa", 2], "Isola di Giannutri": ["Giannutri", 2], "Punta Ala": ["Punta Ala", 3], "Punta Portofino": ["Portofino", 3],
                                  "Golfo di Genova": ["Golfo di Genova", 3], "Golfo della Spezia": ["Golfo della Spezia", 2], "Golfo Tigullio": ["Golfo del Tigullio", 2], "Golfo di Follonica": ["Golfo di Follonica", 2],
                                  "Golfe de Saint-Florent": ["Golfe de Saint-Florent", 2], "Golfe de Calvi": ["Golfe de Calvi", 2]}))}
+MARE = [("sicilia", "sicilia"), ("ligure", "mar-ligure")]   # area, cartella dentro mare/
 FASCE = [(0, (48, 18, 59)), (2, (66, 73, 177)), (4, (70, 125, 244)), (6, (49, 175, 245)), (8, (24, 217, 200)), (10, (56, 244, 145)), (12, (132, 255, 81)), (14, (188, 245, 52)),
          (16, (233, 213, 57)), (20, (254, 169, 51)), (24, (248, 114, 28)), (28, (223, 63, 8)), (34, (180, 27, 1)), (40, (122, 4, 3))]
+
+GRADI = [(-99, (98, 82, 163)), (-6, (86, 110, 190)), (-3, (84, 140, 210)), (0, (96, 170, 222)), (3, (118, 196, 224)), (6, (140, 212, 205)), (9, (160, 218, 170)), (12, (190, 226, 140)), (15, (225, 232, 125)),
+         (18, (248, 224, 110)), (21, (252, 200, 88)), (24, (250, 170, 72)), (27, (244, 136, 62)), (30, (230, 98, 56)), (33, (206, 62, 54)), (36, (166, 34, 56)), (40, (118, 16, 60))]
+MM = [(-1, None), (.5, (190, 219, 240)), (2, (138, 188, 228)), (5, (84, 148, 212)), (10, (48, 104, 186)), (20, (88, 72, 170)), (40, (140, 48, 140))]
 
 
 def cambia(s, *coppie):
@@ -47,19 +55,16 @@ def cambia(s, *coppie):
     return s
 
 
-def facce(qui):
-    """le due facce di un'area, in testa alla carta: i paesi (per tutti) e il mare"""
-    return '<span class="aree"><a href="../" target="_top">Paesi</a><a href="./" target="_top" aria-current="true">Mare</a></span>'
-
-
-def monta(usc, area="sicilia"):
-    A = SITI[area]; ZONE = A["zone"]
+def monta(usc, area="sicilia", faccia="tempo"):
+    """faccia tempo: sta in <area>/carta/; faccia mare: in mare/<area>/"""
+    A = SITI[area]; ZONE = A["zone"]; mare = faccia == "mare"; sito = SITO[faccia]
+    titolo = A["titolo"] if mare else f"La carta del tempo {A['in_']}"
     os.makedirs(usc, exist_ok=True)
     for f in ("leaflet.js", "leaflet.css", "fflate.js", "costa_60.json", "garamond.woff2", "garamond-i.woff2", "leaflet-LICENZA.txt"):
         shutil.copy(os.path.join(PAG, f), usc)
     leggi = lambda f, d=PAG: open(os.path.join(d, f), encoding="utf-8").read()
     carta = cambia(leggi("carta.js"), ("carta: true, fondali: true", "carta: false, fondali: true"), ('stile: "particelle", isobare: false, fasce: false', 'stile: "frecce", isobare: false, fasce: true'))
-    app = cambia(leggi("app.js"), ("localStorage.pf2", "localStorage." + A["memoria"]), ('const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"]', 'const ORDINE = ["ph1", "icon", "ecmwf"]'),
+    app = cambia(leggi("app.js"), ("localStorage.pf2", "localStorage." + A["memoria"] + faccia), ('const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"]', 'const ORDINE = ["ph1", "icon", "ecmwf"]'),
                  ('vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"]', 'vento: PF.kmh ? [[0, 10, 20, 30, 40, 50, 65], "km/h"] : [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: PF.kmh ? [[0, 10, 20, 30, 40, 50, 65], "km/h"] : [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"]'),
                  ('const n = typeof x === "string" ? i + 1 : x,', 'const n = typeof x === "string" ? i + 1 : S.campo === "vento" || S.campo === "raffica" ? x / PF.f + .01 : x,'),
                  # attorno al riquadro a 1 km la carta continua con ICON-2I (o ECMWF): niente mare vuoto
@@ -77,12 +82,16 @@ def monta(usc, area="sicilia"):
         open(os.path.join(usc, n), "w", encoding="utf-8").write(x)
     h = leggi("index.html")
     a, b = h.index('  <header class="marchio">'), h.index("  </header>") + len("  </header>\n")
-    h = h[:a] + ('  <header class="marchio"><div class="alto"><a href="' + A["su"] + 'forecast/" target="_top" class="nome">Phoenician Forecast</a>' + facce(area) + '</div><div class="scala" id="scala"></div></header>\n  <nav class="zone" id="zone" aria-label="Zone">'
-                 + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items())
-                 + "".join(f'<a class="altra" href="{A["su"]}{d}/carta/" target="_top">{SITI[k]["nome"]} →</a>' for k, d in (("sicilia", "sicilia"), ("ligure", "mar-ligure")) if k != area) + "</nav>\n") + h[b:]
+    if mare:
+        testa = ('<a href="../" target="_top" class="nome">' + sito + '</a><span class="aree">' + "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) + "</span>")
+        riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>"
+    else:
+        testa = '<a href="../" target="_top" class="nome">' + sito + "</a>"
+        riga = '<nav class="zone" id="campi" aria-label="Che cosa colorare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_T) + "</nav>"
+    h = h[:a] + '  <header class="marchio"><div class="alto">' + testa + '</div><div class="scala" id="scala"></div></header>\n  ' + riga + "\n" + h[b:]
     i = h.index('<title>'); j = h.index('<link rel="stylesheet" href="leaflet.css">')
-    h = h[:i] + f'<title>{A["titolo"]} · Phoenician Forecast</title>\n<meta name="description" content="{A["descr"]}">\n' + '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
-    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', zona: "{area}"}};' + UNITA),
+    h = h[:i] + f'<title>{titolo} · {sito}</title>\n<meta name="description" content="{A["descr"]}">\n' + '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
+    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', faccia: "{faccia}", zona: "{area}"}};' + UNITA),
                ('<link rel="stylesheet" href="app.css">', '<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="sicilia.css">'), ('<script src="carta.js"></script>', '<script src="sicilia.js"></script>\n<script src="carta.js"></script>'))
     for x in ("app.css", "app.js", "carta.js", "leaflet.js", "leaflet.css", "sicilia.js", "sicilia.css"):
         v = hashlib.md5(open(os.path.join(usc, x), "rb").read()).hexdigest()[:8]
@@ -92,7 +101,7 @@ def monta(usc, area="sicilia"):
         if k != area:
             os.makedirs(os.path.join(usc, k), exist_ok=True)
             open(os.path.join(usc, k, "index.html"), "w", encoding="utf-8").write(
-                h.replace("<meta charset=\"utf-8\">", '<meta charset="utf-8">\n<base href="../">').replace(f'zona: "{area}"', f'zona: "{k}"').replace(A["titolo"], f"Carta del vento, {v[0]}"))
+                h.replace("<meta charset=\"utf-8\">", '<meta charset="utf-8">\n<base href="../">').replace(f'zona: "{area}"', f'zona: "{k}"').replace(titolo, f"{'Mare e vento' if mare else 'La carta del tempo'}, {v[0]}"))
 
 
 # ------------------------------------------------------------------ carte ferme
@@ -128,8 +137,23 @@ def campo(pezzi, ora_utc):
     return dict(la=la, lo=lo, u=d["u"], v=d["v"])
 
 
-def disegna(file, campi, terre, riq, w, frecce=46, q=62):
-    """campi: dal piu' fine al piu' grosso; riq = sud, nord, ovest, est"""
+def scalare(pezzi, ora_utc, nome, ore=0):
+    """temperatura all'istante piu' vicino, o pioggia caduta nelle prossime «ore» (mm)"""
+    if "a" not in pezzi.m["gruppi"] or nome not in pezzi.m["gruppi"]["a"]:
+        return None
+    L = pezzi.L
+    if ore:
+        kk = [k for k, t in enumerate(pezzi.t) if ora_utc < t <= ora_utc + ore * 60]
+        if not kk or pezzi.t[-1] < ora_utc + ore * 60:
+            return None
+        z = sum(np.nan_to_num(pezzi.strato(k, "a")[nome]) * (pezzi.t[k] - pezzi.t[k - 1] if k else 60) / 60 for k in kk)
+    else:
+        z = pezzi.strato(int(np.abs(pezzi.t - ora_utc).argmin()), "a")[nome]
+    return dict(la=L["lat0"] + np.arange(L["nj"]) * L["dlat"], lo=L["lon0"] + np.arange(L["ni"]) * L["dlon"], z=z)
+
+
+def disegna(file, campi, terre, riq, w, frecce=46, q=62, fasce=None):
+    """campi: dal piu' fine al piu' grosso; riq = sud, nord, ovest, est. Senza fasce e' il vento con le frecce, con fasce un campo solo (GRADI, MM)"""
     from PIL import Image, ImageDraw
     from scipy.ndimage import map_coordinates
     S, N, O, E = riq
@@ -138,11 +162,12 @@ def disegna(file, campi, terre, riq, w, frecce=46, q=62):
     U = np.full((h, w), np.nan); V = U.copy()
     for c in campi:
         jj, ii = np.meshgrid((lat - c["la"][0]) / (c["la"][1] - c["la"][0]), (lon - c["lo"][0]) / (c["lo"][1] - c["lo"][0]), indexing="ij")
-        for A, k in ((U, "u"), (V, "v")):
+        for A, k in ((U, "z"),) if fasce else ((U, "u"), (V, "v")):
             z = map_coordinates(c[k], [jj, ii], order=1, mode="constant", cval=np.nan)
             b = np.isnan(A); A[b] = z[b]
-    sp = np.hypot(U, V)
-    B, C = [f[0] for f in FASCE], np.array([f[1] for f in FASCE], float)
+    sp = U if fasce else np.hypot(U, V)
+    FF = fasce or FASCE
+    B, C = [f[0] for f in FF], np.array([f[1] or (207, 227, 236) for f in FF], float)
     img = C[np.clip(np.searchsorted(B, np.nan_to_num(sp), side="right") - 1, 0, len(B) - 1)] * .8 + 51
     m = Image.new("L", (w, h)); dm = ImageDraw.Draw(m)
     vicine = [x for x in terre if x[2][0] < N and x[3][0] > S and x[2][1] < E and x[3][1] > O]
@@ -151,12 +176,15 @@ def disegna(file, campi, terre, riq, w, frecce=46, q=62):
         if t == 0 and len(a) > 2:
             dm.polygon(px(a), fill=255)
     t = np.array(m) > 127
-    img[t] = img[t] * .42 + np.array([241, 234, 215]) * .58
+    vuoto = np.nan_to_num(sp) < .5 if fasce is MM else np.zeros_like(t)
+    velo = .75 if fasce else .42   # il vento si vela sulla terra; temperatura e pioggia servono proprio li'
+    img[t] = img[t] * velo + np.array([241, 234, 215]) * (1 - velo)
+    img[vuoto] = [214, 230, 238]; img[t & vuoto] = [243, 237, 221]
     im = Image.fromarray(img.astype(np.uint8)); dr = ImageDraw.Draw(im)
     for t, a, _, _ in vicine:
         if t == 1 and len(a) > 1:
             dr.line(px(a), fill=(31, 45, 58), width=2)
-    for b in range(frecce // 2, h, frecce):
+    for b in range(frecce // 2, 0 if fasce else h, frecce):
         for a in range(frecce // 2, w, frecce):
             n = sp[b, a]
             if not n >= 1:

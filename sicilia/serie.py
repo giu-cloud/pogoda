@@ -83,7 +83,7 @@ class Pezzi:
 
 
     def strato(self, k, g="v"):
-        """un istante intero del gruppo: {variabile: (nj, ni)} (vento in nodi)"""
+        """un istante intero del gruppo: {variabile: (nj, ni)} (vento in nodi, il resto nelle sue unita')"""
         L, m, TS, TC = self.L, self.m, self.m["ts"], self.m["tc"]
         vv, tc = m["gruppi"][g], k // TC
         A = np.full((len(vv), L["nj"], L["ni"]), np.nan, np.float32)
@@ -92,7 +92,17 @@ class Pezzi:
             for ti in range(-(-L["ni"] // TS)):
                 nj, ni = min(TS, L["nj"] - tj * TS), min(TS, L["ni"] - ti * TS)
                 f = os.path.join(self.cart, self.k, m["corsa"], g, f"0_{tj}_{ti}_{tc}.bin")
-                d = np.frombuffer(gzip.decompress(open(f, "rb").read()), np.uint8).astype(np.int64).reshape(len(vv), n, nj, ni)[:, k % TC].copy()
+                b = np.frombuffer(gzip.decompress(open(f, "rb").read()), np.uint8).astype(np.int64)
+                if g != "v":   # due byte: prima i bassi poi gli alti
+                    b = b[:len(b) // 2] + 256 * b[len(b) // 2:]
+                    d = b.reshape(len(vv), n, nj, ni)[:, k % TC].copy()
+                    d[..., 0] = np.cumsum(d[..., 0], axis=-1)
+                    d = np.cumsum(d, axis=-1) % 65536
+                    for w, q in enumerate(vv):
+                        x = np.where(d[w] > 32767, d[w] - 65536, d[w]); s, o = self.scale[q]
+                        A[w, tj * TS:tj * TS + nj, ti * TS:ti * TS + ni] = np.where(x == MANCA, np.nan, x / s + o)
+                    continue
+                d = b.reshape(len(vv), n, nj, ni)[:, k % TC].copy()
                 d[..., 0] = np.cumsum(d[..., 0], axis=-1)
                 d = np.cumsum(d, axis=-1) % 256
                 for w, q in enumerate(vv):
