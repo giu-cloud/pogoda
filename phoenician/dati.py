@@ -361,6 +361,38 @@ def gh(*a):
     return subprocess.run(["gh", *a], check=True, capture_output=True, text=True).stdout
 
 
+def cuci(T, da, altro, C, mezza=120):
+    """Le giunte fra i pezzi (ogni pezzo parte per conto suo da ECMWF, quindi dove si danno il cambio il vento salta: Giano lo ha visto nel filmato, 30/12).
+    All'ora del cambio ci sono tutti e due i valori: la differenza si distribuisce su «mezza» minuti prima e dopo, meta' per parte.
+    E' un aggiusto per la carta e le pagine: i due pezzi restano diversi, non si guadagna precisione. C = {nome: (istanti, righe, colonne)}, modificato sul posto."""
+    cambi = [i for i in range(1, len(T)) if da[T[i]] != da[T[i - 1]] and da[T[i - 1]] in altro.get(T[i], {})]
+    dU = []
+    for n, i in enumerate(cambi):   # prima tutte le differenze sui valori di partenza, poi le correzioni
+        v = altro[T[i]][da[T[i - 1]]]
+        dU.append({k: v[k] - C[k][i] for k in C if k in v})
+        dU[-1]["s"] = np.hypot(v["u"], v["v"]) - np.hypot(C["u"][i], C["v"][i])
+    corr = {}
+    for n, i in enumerate(cambi):
+        t0 = T[i]; m = lambda j: (T[j] - t0).total_seconds() / 60
+        for verso in (-1, 1):
+            vicino = [abs(m(j)) for j in cambi if (j - i) * verso > 0]
+            H = min([mezza] + [x / 2 for x in vicino])
+            j = i if verso > 0 else i - 1
+            while 0 <= j < len(T) and abs(m(j)) < H and da[T[j]] == da[T[i if verso > 0 else i - 1]]:
+                corr.setdefault(j, []).append((verso * .5 * (1 - abs(m(j)) / H), n))
+                j += verso
+    for j, ww in corr.items():
+        s = np.hypot(C["u"][j], C["v"][j])
+        for k in C:
+            agg = sum(w * dU[n][k] for w, n in ww if k in dU[n])
+            C[k][j] = np.where(np.isfinite(agg), C[k][j] + agg, C[k][j])
+        # l'intensita' si media come numero: la media dei vettori inventerebbe calme dove i due pezzi hanno direzioni diverse
+        s = np.maximum(s + sum(w * dU[n]["s"] for w, n in ww), 0); r = np.hypot(C["u"][j], C["v"][j])
+        f = np.where((r > .05) & np.isfinite(s), s / np.maximum(r, .05), 1)
+        C["u"][j] *= f; C["v"][j] *= f
+    return len(cambi)
+
+
 def nostri(cart, vecchi, tmp):
     rid = gh("api", f"repos/{RIF}/releases/tags/{REL}", "--jq", ".id").strip()
     nomi = gh("api", "--paginate", f"repos/{RIF}/releases/{rid}/assets?per_page=100", "--jq", '.[] | .name + " " + .updated_at').splitlines()
@@ -379,14 +411,15 @@ def nostri(cart, vecchi, tmp):
             if not usati:
                 raise IOError("nessun file")
             import hashlib
-            firma = hashlib.md5("|".join(n + nomi[n] for _, _, n in usati).encode()).hexdigest()[:6]
+            firma = hashlib.md5("|".join(n + nomi[n] for _, _, n in usati).encode() + b"cuci1").hexdigest()[:6]
             cid = f"{corse[-1]}_{firma}"
             if vecchi.get(k, {}).get("corsa") == cid:
                 fuori[k] = vecchi[k]
                 continue
             q = os.path.join(tmp, k)
             os.makedirs(q, exist_ok=True)
-            ist, griglia, da = {}, None, {}
+            ist, griglia, da, altro = {}, None, {}, {}   # altro: quello che i pezzi piu' recenti hanno coperto (serve alle giunte)
+            NZ = {(2, 2): "u", (2, 3): "v", (2, 22): "g", (3, 1): "p", (0, 0): "t2"}
             for c, h, n in usati:   # dalla corsa piu' vecchia: le piu' recenti prendono il posto
                 gh("release", "download", REL, "-R", RIF, "-p", n, "-D", q, "--clobber")
                 for m, la, lo, x in messaggi(open(os.path.join(q, n), "rb").read()):
@@ -395,8 +428,11 @@ def nostri(cart, vecchi, tmp):
                         continue
                     if griglia is None or c == corse[-1] and griglia[2] != c:
                         griglia = (la, lo, c)
-                    ist.setdefault(t, {})[(m["cat"], m["num"])] = (c, x, la.shape + lo.shape)
-                    da[t] = c
+                    z = (m["cat"], m["num"])
+                    if t in ist and da[t] != (c, h):
+                        altro.setdefault(t, {})[da[t]] = {NZ[q]: w[1] for q, w in ist[t].items() if q in NZ and w[2] == la.shape + lo.shape}
+                    ist.setdefault(t, {})[z] = (c, x, la.shape + lo.shape)
+                    da[t] = (c, h)
                 os.remove(os.path.join(q, n))
             la, lo, _ = griglia
             forma = la.shape + lo.shape
@@ -407,8 +443,10 @@ def nostri(cart, vecchi, tmp):
             S = lambda z: np.stack([ist[t][z][1] if z in ist[t] and ist[t][z][2] == forma else np.full((len(la), len(lo)), np.nan, np.float32) for t in T])
             u, v, g, p, t2 = (S(z) for z in ((2, 2), (2, 3), (2, 22), (3, 1), (0, 0)))
             g = np.fmax(g, np.hypot(u, v))
+            ng = cuci(T, da, altro, dict(u=u, v=v, g=g, p=p, t2=t2))
+            g = np.fmax(g, np.hypot(u, v)); print(nome, "giunte cucite:", ng, flush=True)
             fuori[k] = scrivi(cart, k, cid, la, lo, T, {"v": dict(u=u, v=v, g=g), "a": dict(pre=p / 100, tem=t2 - 273.15)}, nome,
-                              maglia=maglia, corse=[da[t] for t in T])
+                              maglia=maglia, corse=[da[t][0] for t in T])
         except Exception as e:
             print(nome, "NON aggiornato:", type(e).__name__, e, flush=True)
             if k in vecchi:
