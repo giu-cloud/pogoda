@@ -274,7 +274,7 @@ class Sito:
                 out.append((t, "Niente da segnalare", "nelle prossime 24 ore", 0)); continue
             q = max(c.values(), key=lambda v: (max(x[0] for x in v), len(v)))
             liv = max(x[0] for x in q); a = next(x[2] for x in q if x[0] == liv)
-            nome = {"vento": "Raffiche forti", "pioggia": "Pioggia forte", "temporali": ["", "Temporali possibili", "Temporali probabili", "Temporali forti"][liv], "neve": "Neve possibile", "ghiaccio": "Ghiaccio sulle strade", "nebbia": "Foschia o nebbia nella notte",
+            nome = {"vento": "Raffiche forti", "pioggia": "Pioggia forte", "temporali": " ".join(a["t"].split()[:2]), "neve": "Neve possibile", "ghiaccio": "Ghiaccio sulle strade", "nebbia": "Foschia o nebbia nella notte",
                     "caldo": "Caldo intenso", "secco": "Vento caldo e secco", "gelo": "Gelate", "brina": "Possibile brina", "onda": R.maiusc(R.stato_mare([0, 1.3, 2.6, 4.1][liv])), "raffica_mare": f"In mare raffiche sopra i {[0, 22, 28, 34][liv]} nodi", "salto": "Salti di vento", "bestiame": "Caldo per gli animali"}[a["k"]]
             pr = collections.Counter(self.com[self.L[x[1]]["c"]][1] for x in q).most_common(2)
             n = len(q)
