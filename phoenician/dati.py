@@ -447,7 +447,13 @@ def cuci(T, da, altro, C, mezza=120):
 
 
 def nostri(cart, vecchi, tmp):
-    rid = gh("api", f"repos/{RIF}/releases/tags/{REL}", "--jq", ".id").strip()
+    try:
+        rid = gh("api", f"repos/{RIF}/releases/tags/{REL}", "--jq", ".id").strip()
+    except subprocess.CalledProcessError:
+        if not Z:
+            raise
+        print("release", REL, "non c'e' ancora: area nuova, prima della prima previsione", flush=True)
+        return {k: v for k, v in vecchi.items() if k in ("ph1", "kot")}
     nomi = gh("api", "--paginate", f"repos/{RIF}/releases/{rid}/assets?per_page=100", "--jq", '.[] | .name + " " + .updated_at').splitlines()
     nomi = dict(x.split(" ") for x in nomi if " " in x)
     fuori = {}
