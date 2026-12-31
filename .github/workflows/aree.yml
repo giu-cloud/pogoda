@@ -1,0 +1,100 @@
+name: aree
+# Le aree della «fabbrica» di shift-wrf dentro «vento e mare», da sole (31/12). Un'area accesa (accendi.yml in shift-wrf) entra qui al giro dopo:
+# base (costa, rilievo, nomi: una volta sola, ramo area-<nome>-base), dati (ramo area-<nome>), poi la riga nell'elenco (ramo aree) che legge il sito.
+# Un'area spenta esce dall'elenco. Sicilia e Mar Ligure non passano di qui. Lo lancia il battito.
+on:
+  schedule:
+    - cron: "37 1-23/3 * * *"   # riserva: di solito lo lancia il battito
+  workflow_dispatch:
+    inputs:
+      prova: {description: "un'area da preparare senza metterla sul sito", default: ""}
+      rifai_base: {description: "rifare la base: no | si", default: "no"}
+permissions:
+  contents: write
+concurrency: aree
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  elenco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      aree: ${{ steps.e.outputs.aree }}
+      tutte: ${{ steps.e.outputs.tutte }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - id: e
+        env: {PROVA: "${{ inputs.prova }}"}
+        run: |
+          a=$(python3 phoenician/zone.py elenco); echo "aree=$a" >> "$GITHUB_OUTPUT"
+          t=$(A="$a" python3 -c "import json,os; a=json.loads(os.environ['A']); p=os.environ['PROVA'].strip(); print(json.dumps([p] if p else a))"); echo "tutte=$t" >> "$GITHUB_OUTPUT"; echo "$a $t"
+  area:
+    needs: elenco
+    if: needs.elenco.outputs.tutte != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        area: ${{ fromJSON(needs.elenco.outputs.tutte) }}
+    env:
+      ZONA: ${{ matrix.area }}
+      RAMI: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy eccodes pillow rasterio scikit-image
+      - name: base, se manca o se il riquadro è cambiato
+        run: |
+          B="$RUNNER_TEMP/base"
+          python3 -c "import sys; sys.path.insert(0,'phoenician'); import zone,os,json; print(json.dumps(zone.zona(os.environ['ZONA'])['riquadro']))" > r.txt
+          git clone -q --depth 1 -b "area-$ZONA-base" "$RAMI" "$B" 2>/dev/null || true
+          if [ "${{ inputs.rifai_base }}" != si ] && cmp -s r.txt "$B/riquadro.txt"; then echo "base già fatta"; exit 0; fi
+          rm -rf "$B"; mkdir -p "$B"
+          python3 phoenician/base.py "$B" terra nomi
+          cp r.txt "$B/riquadro.txt"; cd "$B"; du -sh *
+          git init -q -b b && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Base della carta, $ZONA" && git push -q -f "$RAMI" "b:area-$ZONA-base"
+      - name: dati e figura
+        run: |
+          D="$RUNNER_TEMP/dati"
+          git clone -q --depth 1 -b "area-$ZONA" "$RAMI" "$D" 2>/dev/null || mkdir -p "$D"
+          rm -rf "$D/.git"
+          python3 phoenician/dati.py "$D"
+          python3 phoenician/zone.py figura "$D" "$RUNNER_TEMP/base"
+          du -sh "$D"/*; cd "$D"
+          git init -q -b b && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Dati $(date -u +%Y-%m-%dT%H:%MZ)" && git push -q -f "$RAMI" "b:area-$ZONA"
+  pubblica:
+    # la riga sul sito solo per le aree accese che hanno gia' una previsione nostra: niente carte vuote
+    needs: [elenco, area]
+    if: ${{ !cancelled() && needs.elenco.result == 'success' && !inputs.prova }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env:
+          AREE: ${{ needs.elenco.outputs.aree }}
+          RAMI: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          mkdir e && python3 - <<'P'
+          import json, os, urllib.request
+          G = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/"
+          h = lambda u: json.loads(urllib.request.urlopen(G + u, timeout=60).read())
+          fuori = []
+          for a in json.loads(os.environ["AREE"]):
+              try:
+                  if "ph1" in h(f"area-{a}/indice.json")["modelli"]:
+                      fuori.append(h(f"area-{a}/area.json"))
+                  else:
+                      print(a, "accesa, ma la prima previsione non c'e' ancora")
+              except Exception as e:
+                  print(a, "non pronta:", e)
+          json.dump(fuori, open("e/elenco.json", "w"), ensure_ascii=False)
+          print([x["nome"] for x in fuori])
+          P
+          cd e && git init -q -b aree && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Aree di vento e mare $(date -u +%Y-%m-%dT%H:%MZ)" && git push -q -f "$RAMI" aree:aree

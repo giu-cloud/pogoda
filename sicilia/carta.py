@@ -6,6 +6,7 @@ import json
 import math
 import os
 import shutil
+import sys
 import urllib.request
 
 import numpy as np
@@ -40,6 +41,24 @@ SITI = {
                                  "Golfo di Genova": ["Golfo di Genova", 3], "Golfo della Spezia": ["Golfo della Spezia", 2], "Golfo Tigullio": ["Golfo del Tigullio", 2], "Golfo di Follonica": ["Golfo di Follonica", 2],
                                  "Golfe de Saint-Florent": ["Golfe de Saint-Florent", 2], "Golfe de Calvi": ["Golfe de Calvi", 2]}))}
 MARE = [("sicilia", "sicilia"), ("ligure", "mar-ligure")]   # area, cartella dentro mare/
+
+
+def aree_nuove():
+    """le aree della fabbrica accese, dal ramo «aree» (le scrive il giro aree.yml): entrano da sole in vento e mare. Se il ramo manca, restano le due di sempre."""
+    sys.path.insert(0, os.path.join(QUI, "..", "phoenician"))
+    import zone
+    try:
+        f = os.environ.get("AREE_NUOVE")
+        L = json.load(open(f)) if f else json.loads(urllib.request.urlopen(GREZZO + "aree/elenco.json", timeout=30).read())
+        for z in L:
+            if z["nome"] not in SITI:
+                SITI[z["nome"]] = zone.per_carta(z); MARE.append((z["nome"], z["nome"]))
+    except Exception as e:
+        print("aree nuove:", type(e).__name__, e)
+
+
+def nome_tess(la, lo):
+    return f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}"
 FASCE = [(0, (48, 18, 59)), (2, (66, 73, 177)), (4, (70, 125, 244)), (6, (49, 175, 245)), (8, (24, 217, 200)), (10, (56, 244, 145)), (12, (132, 255, 81)), (14, (188, 245, 52)),
          (16, (233, 213, 57)), (20, (254, 169, 51)), (24, (248, 114, 28)), (28, (223, 63, 8)), (34, (180, 27, 1)), (40, (122, 4, 3))]
 
@@ -78,14 +97,20 @@ def monta(usc, area="sicilia", faccia="tempo"):
                  ('const k = b.dataset.s; if (k === "scie")', 'const k = b.dataset.s; if (k === "kmh") return PF.unita(); if (k === "scie")'),
                  ("function avvisa() {\n", "function avvisa() {\n  if (IDX) { Q('avviso').classList.remove('on'); return; }\n"),
                  ("  righe(); scala(); vai(t);", "  if (prima) PF.parti(); righe(); scala(); vai(t);"))
+    if "maglie" in A:   # area della fabbrica: i nomi dei modelli con la sua maglia, e la maglia fina davanti
+        import zone
+        n = [zone.etichetta(k) for k in A["maglie"]]
+        app = cambia(app, ('const ORDINE = ["ph1",', 'const ORDINE = ["kot", "ph1",'), ('n: "Phoen. 1 km", l: "Phoenician 1 km"', f'n: "Phoen. {n[0]}", l: "Phoenician {n[0]}"'), ('n: "Kothon", l: "Kothon 333 m"', f'n: "Phoen. {n[-1]}", l: "Phoenician {n[-1]}"'))
     css = leggi("app.css")
     for n, x in (("carta.js", carta), ("app.js", app), ("app.css", css), ("sicilia.js", leggi("carta.js", os.path.join(QUI, "pagina"))), ("sicilia.css", leggi("carta.css", os.path.join(QUI, "pagina")))):
         open(os.path.join(usc, n), "w", encoding="utf-8").write(x)
     h = leggi("index.html")
     a, b = h.index('  <header class="marchio">'), h.index("  </header>") + len("  </header>\n")
     if mare:
-        testa = ('<a href="../" target="_top" class="nome">Phoenician Forecast <i>vento e mare</i></a><span class="aree">' + "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) + "</span>")
-        riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>"
+        # con due aree si passa dall'una all'altra; da tre in su la riga non basta e si torna all'ingresso
+        vie = "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) if len(MARE) < 3 else f'<a href="./" aria-current="true">{A["nome"]}</a><a href="../" target="_top">Altre aree</a>'
+        testa = ('<a href="../" target="_top" class="nome">Phoenician Forecast <i>vento e mare</i></a><span class="aree">' + vie + "</span>")
+        riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>" if len(ZONE) > 1 else ""
         riga += '\n  <nav class="zone" id="campi" aria-label="Che cosa guardare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_M) + "</nav>"
     else:
         testa = '<a href="../" target="_top" class="nome">' + sito + "</a>"
@@ -93,7 +118,7 @@ def monta(usc, area="sicilia", faccia="tempo"):
     h = h[:a] + '  <header class="marchio"><div class="alto">' + testa + '</div><div class="scala" id="scala"></div></header>\n  ' + riga + "\n" + h[b:]
     i = h.index('<title>'); j = h.index('<link rel="stylesheet" href="leaflet.css">')
     h = h[:i] + f'<title>{titolo} · {sito}</title>\n<meta name="description" content="{A["descr"]}">\n' + '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#FBF8F1">\n' + h[j:]
-    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', faccia: "{faccia}", zona: "{area}", onde: true}};' + (' document.documentElement.classList.add("mare");' if mare else "") + UNITA),
+    h = cambia(h, ('window.PF = {base: "base/", dati: "dati/"};', 'window.PF = {base: "' + GREZZO + A["base"] + '", dati: "' + GREZZO + A["dati"] + '", zone: ' + json.dumps({k: v[1:] for k, v in ZONE.items()}) + "".join(f", {k}: {json.dumps(v)}" for k, v in A["pf"].items()) + f', faccia: "{faccia}", zona: "{area}", onde: true}};' + (' document.documentElement.classList.add("mare"' + ('' if len(ZONE) > 1 else ', "una"') + ');' if mare else "") + UNITA),
                ('<link rel="stylesheet" href="app.css">', '<link rel="stylesheet" href="app.css">\n<link rel="stylesheet" href="sicilia.css">'), ('<script src="carta.js"></script>', '<script src="sicilia.js"></script>\n<script src="carta.js"></script>'))
     for x in ("app.css", "app.js", "carta.js", "leaflet.js", "leaflet.css", "sicilia.js", "sicilia.css"):
         v = hashlib.md5(open(os.path.join(usc, x), "rb").read()).hexdigest()[:8]
@@ -113,10 +138,10 @@ def coste(cart, A=SITI["sicilia"]):
     out = []
     for la in range(*A["tess"][:2]):
         for lo in range(*A["tess"][2:]):
-            f = os.path.join(cart, f"N{la:02d}E{lo:03d}.json")
+            f = os.path.join(cart, nome_tess(la, lo) + ".json")
             if not os.path.exists(f):
                 try:
-                    d = urllib.request.urlopen(f"{GREZZO}{A['base']}costa/N{la:02d}E{lo:03d}.json", timeout=60).read()
+                    d = urllib.request.urlopen(f"{GREZZO}{A['base']}costa/{nome_tess(la, lo)}.json", timeout=60).read()
                 except Exception as e:
                     if getattr(e, "code", 0) != 404:
                         raise

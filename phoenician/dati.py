@@ -24,13 +24,16 @@ import urllib.request
 import numpy as np
 
 ZONA = os.environ.get("ZONA", "")   # "" = sud Italia (la pagina di sempre); "ligure" = Mar Ligure, Elba e Corsica del nord
-BOX = {"ligure": (41.5, 45.3, 7.0, 12.9)}.get(ZONA, (35.0, 41.9, 7.7, 19.1))  # sud, nord, ovest, est: di serie da Lampedusa a Gaeta e Bari
+# ogni altra ZONA e' un'area della fabbrica: riquadro, release e maglie si ricavano dalla sua scheda (zone.py)
+import zone
+Z = zone.zona(ZONA) if ZONA and ZONA != "ligure" else None
+BOX = tuple(Z["box"]) if Z else {"ligure": (41.5, 45.3, 7.0, 12.9)}.get(ZONA, (35.0, 41.9, 7.7, 19.1))  # sud, nord, ovest, est: di serie da Lampedusa a Gaeta e Bari
 NODI = 1.943844
 TS, TC = 64, 12
 UA = {"User-Agent": "Mozilla/5.0 (meteo; uso personale)"}
 MAX_ORE = 24 * 8 + 6
 MANCA = -32768
-RIF, REL = "Phoenician-Meteo/shift-wrf", {"ligure": "alto-tirreno"}.get(ZONA, "prove-grib")
+RIF, REL = "Phoenician-Meteo/shift-wrf", Z["release"] if Z else {"ligure": "alto-tirreno"}.get(ZONA, "prove-grib")
 
 
 def http(u, testa=None, prove=4, t=120):
@@ -149,7 +152,7 @@ def quant(k, x):
 # ---------------------------------------------------------------- temporali (stima, soglie nostre non tarate)
 def riepilogo(la, lo, z):
     """per ogni istante il livello piu' alto dentro l'area del sito (Sicilia o Mar Ligure): la carta dice quando sono i prossimi"""
-    s, n, o, e = {"ligure": (42.2, 44.75, 7.5, 12.4)}.get(ZONA, (36.4, 38.95, 11.7, 15.9))
+    s, n, o, e = Z["riquadro"] if Z else {"ligure": (42.2, 44.75, 7.5, 12.4)}.get(ZONA, (36.4, 38.95, 11.7, 15.9))
     la, lo = np.asarray(la), np.asarray(lo)
     return [int(x) for x in z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)].max(axis=(1, 2))]
 
@@ -369,6 +372,8 @@ def icon(cart, prima):
     with cf.ThreadPoolExecutor(2) as ex:
         d = dict(ex.map(var, IC_FILE))
     lat, lon, U = d["U_10M"]
+    if Z and not (len(lat) and len(lon) and lat[0] < Z["riquadro"][0] and lat[-1] > Z["riquadro"][1] and lon[0] < Z["riquadro"][2] and lon[-1] > Z["riquadro"][3]):
+        raise IOError("ICON-2I non copre tutta l'area")
     T = sorted(t for t in U if t in d["V_10M"][2] and t.minute == 0)
 
     def S(v, riempi=0):
@@ -399,6 +404,10 @@ NOSTRI = [  # chiave, area dei file, maglia nel nome, nome, minuti fra gli istan
 
 if ZONA == "ligure":
     NOSTRI = [("ph1", "alto-tirreno", "1km", "Phoenician 1 km", 30, 12, "1 km")]
+
+
+if Z:   # la maglia larga nostra e, se c'e', quella sotto il chilometro
+    NOSTRI = [(k, re.escape(ZONA), zone.ris(km), "Phoenician " + zone.etichetta(km), mi, 12, zone.etichetta(km)) for k, km, mi in zip(("ph1", "kot"), Z["maglie"], Z["minuti"])]
 
 
 def gh(*a):

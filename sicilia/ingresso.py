@@ -6,18 +6,22 @@ import hashlib
 import os
 import shutil
 import sys
+import urllib.request
 
 import carta
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sito = sys.argv[1]
 md5 = lambda f: hashlib.md5(open(f, "rb").read()).hexdigest()[:8]
+carta.aree_nuove()
 for k, d in carta.MARE:
     carta.monta(os.path.join(sito, "mare", d), k, "mare")
 
 # area, cartella, nome nel sito del tempo e sua riga, nome nel sito del mare e sua riga
 AREE = [("sicilia", "sicilia", "Sicilia", "391 comuni, con le Eolie, le Egadi, Ustica e Pantelleria.", "Sicilia", "Con le Eolie, le Egadi, Ustica e Pantelleria."),
         ("ligure", "mar-ligure", "Liguria e Toscana", "856 comuni, con l’Elba e la Corsica del nord.", "Mar Ligure", "Da Savona all’Argentario, con l’Elba e la Corsica del nord.")]
+# le aree della fabbrica: solo vento e mare (le pagine dei comuni si fanno a mano, vedi il manuale)
+NUOVE = [(k, d, None, None, carta.SITI[k]["nome"], carta.SITI[k]["riga"]) for k, d in carta.MARE if "maglie" in carta.SITI[k]]
 SITI = [("forecast", "Phoenician Forecast", "Che tempo fa", "Ora per ora, in ogni comune. Scegli dove.", "area-t.webp", "Temperatura", lambda d: f"../{d}/", 'Per chi va in mare: <a href="../mare/">vento e mare</a>.'),
         ("mare", "Phoenician Forecast, vento e mare", "Vento e onde, ora per ora", "In nodi, con il vento calcolato a un chilometro.", "area.webp", "Vento", lambda d: f"{d}/", 'Per la terraferma: <a href="../forecast/">il tempo nei comuni</a>.')]
 for cart, nome, h1, sotto, figura, che, link, altro in SITI:
@@ -27,8 +31,19 @@ for cart, nome, h1, sotto, figura, che, link, altro in SITI:
     for f in ("garamond.woff2", "garamond-i.woff2"):
         shutil.copy(os.path.join(carta.PAG, f), u)
     schede = ""
-    for k, d, nt, rt, nm, rm in AREE:
+    for k, d, nt, rt, nm, rm in AREE + (NUOVE if cart == "mare" else []):
         n, riga = (nm, rm) if cart == "mare" else (nt, rt)
+        if nt is None:   # figura fatta dal giro aree, nel ramo dei dati
+            fig = ""
+            try:
+                p = lambda f: urllib.request.urlopen(f"{carta.GREZZO}area-{k}/fig/{f}", timeout=30).read()
+                x, ora = p("area.webp"), p("ora.txt").decode()
+                open(os.path.join(u, k + ".webp"), "wb").write(x)
+                fig = f'<span class="fig"><img src="{k}.webp?{hashlib.md5(x).hexdigest()[:8]}" alt="" width="1080" height="820"><span>{che}, ore {ora}</span></span>'
+            except Exception as e:
+                print("ingresso: figura di", n, e)
+            schede += f'<a class="aria" href="{link(d)}">{fig}<span class="tx"><b>{n}</b><span class="s2">{riga}</span></span></a>'
+            continue
         if not os.path.exists(os.path.join(sito, d, "index.html")):
             print("ingresso: manca", d); continue
         fig = ""

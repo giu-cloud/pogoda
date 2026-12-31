@@ -6,6 +6,7 @@ name: battito
 #   - pistrice e pietro (Lens, due volte al giorno): se l'ultimo giro riuscito e' piu' vecchio di 13 ore
 #   - sicilia (sito della Sicilia, prova): se l'ultimo giro e' piu' vecchio di 55 minuti
 #   - ligure (carta del Mar Ligure): se l'ultimo giro e' piu' vecchio di 100 minuti
+#   - aree (aree nuove della fabbrica di shift-wrf): se l'ultimo giro e' piu' vecchio di 100 minuti
 #   - phoenician (pagina di Phoenician Forecast): se l'ultimo giro e' piu' vecchio di 100 minuti
 # Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
@@ -54,6 +55,8 @@ jobs:
             [ "$(eta sicilia)" -gt 55 ] && rilancia sicilia
             # carta del Mar Ligure
             [ "$(eta ligure)" -gt 100 ] && rilancia ligure
+            # le aree della fabbrica di shift-wrf in vento e mare
+            [ "$(eta aree)" -gt 100 ] && rilancia aree
             sleep 300
           done
       - name: rilancia il battito
