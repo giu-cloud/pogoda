@@ -284,6 +284,10 @@ def onde_med(cart, prima):
     import io
     from scipy.ndimage import distance_transform_edt
     U = f"https://github.com/{RIF}/releases/download/onde/onde_med."
+    if Z:   # un'area fuori dal riquadro italiano ha un file suo; se non c'e' ancora, quello di tutti basta solo se la copre
+        q = Z["riquadro"]
+        if not (q[0] - .7 >= 35 and q[1] + .7 <= 45.3 and q[2] - .95 >= 7 and q[3] + .95 <= 19.1):
+            U = f"https://github.com/{RIF}/releases/download/onde/onde_{ZONA}."
     info = json.loads(http(U + "json"))
     ora = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     fatto = dt.datetime.strptime(info["fatto"], "%Y-%m-%dT%H:%MZ")
