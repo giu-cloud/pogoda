@@ -51,7 +51,7 @@ jobs:
       - name: base, se manca o se il riquadro è cambiato
         run: |
           B="$RUNNER_TEMP/base"
-          python3 -c "import sys; sys.path.insert(0,'phoenician'); import zone,os,json; print(json.dumps(zone.zona(os.environ['ZONA'])['riquadro']))" > r.txt
+          python3 -c "import sys; sys.path.insert(0,'phoenician'); import zone,os,json; z=zone.zona(os.environ['ZONA']); print(json.dumps(z['riquadro']+z['base']))" > r.txt
           git clone -q --depth 1 -b "area-$ZONA-base" "$RAMI" "$B" 2>/dev/null || true
           if [ "${{ inputs.rifai_base }}" != si ] && cmp -s r.txt "$B/riquadro.txt"; then echo "base già fatta"; exit 0; fi
           rm -rf "$B"; mkdir -p "$B"

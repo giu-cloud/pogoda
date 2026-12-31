@@ -38,7 +38,8 @@ def da_scheda(s):
     D = [d for i, d in enumerate(s["domini"], 1) if i in fini]
     S, N, W, E = D[0]["riquadro"]                       # la maglia larga delle nostre, di solito 1-1,2 km
     pic = D[-1]["riquadro"] if len(D) > 1 else None
-    kx = math.cos(math.radians((S + N) / 2)); m = .7; mx = m / kx
+    kx = math.cos(math.radians((S + N) / 2)); mx = .7 / kx
+    m = min(1.8, max(.7, (1.9 * (E - W) * kx - (N - S)) / 2))   # sul telefono, in verticale, attorno a un'area larga si vede molto mare sopra e sotto: lo riempiono gli altri modelli
     box = [r1(math.floor((S - m) * 10) / 10), r1(math.ceil((N + m) * 10) / 10), r1(math.floor((W - mx) * 10) / 10), r1(math.ceil((E + mx) * 10) / 10)]
     base = [math.floor(box[0]), math.ceil(box[1]), math.floor(box[2]), math.ceil(box[3])]
     cy, cx = ((pic[0] + pic[1]) / 2, (pic[2] + pic[3]) / 2) if pic else ((S + N) / 2, (W + E) / 2)
@@ -69,7 +70,7 @@ def per_carta(z):
     b, S = z["base"], z["riquadro"]
     n = z["titolo"]; v = {z["nome"]: ("Tutto", *S), **{k: (k2[0], *k2[1:]) for k, k2 in z["zone"].items()}}
     G = f"https://raw.githubusercontent.com/giu-cloud/pogoda/area-{z['nome']}-base/"
-    return dict(nome=n, in_="", base=f"area-{z['nome']}-base/", dati=f"area-{z['nome']}/", zone=v, tess=(b[0], b[1], b[2], b[3]), memoria="pf-" + z["nome"], titolo=f"Vento e mare, {n}",
+    return dict(nome=n, in_="", base=f"area-{z['nome']}-base/", dati=f"area-{z['nome']}/", zone=v, tess=(b[0], b[1], b[2], b[3]), memoria="pf_" + z["nome"].replace("-", "_"), titolo=f"Vento e mare, {n}",
                 descr=f"{n}: il vento a {etichetta(z['maglie'][-1])} di dettaglio e le onde, ora per ora.", riga=z["riga"], maglie=z["maglie"],
                 pf=dict(limiti=q(b), fuori=[[b[0] - .5, b[2] - .7], [b[1] + .5, b[3] + .7]], costa=G + "costa_60.json", tessere=b, fini=[q(z["f11"]), q(z["f12"])], box=z["box"], centro=z["centro"], utile=S))
 
