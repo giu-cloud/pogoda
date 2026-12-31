@@ -422,15 +422,25 @@ def cuci(T, da, altro, C, mezza=120):
     """Le giunte fra i pezzi (ogni pezzo parte per conto suo da ECMWF, quindi dove si danno il cambio il vento salta: Giano lo ha visto nel filmato, 30/12).
     All'ora del cambio ci sono tutti e due i valori: la differenza si distribuisce su «mezza» minuti prima e dopo, meta' per parte.
     E' un aggiusto per la carta e le pagine: i due pezzi restano diversi, non si guadagna precisione. C = {nome: (istanti, righe, colonne)}, modificato sul posto."""
-    cambi = [i for i in range(1, len(T)) if da[T[i]] != da[T[i - 1]] and da[T[i - 1]] in altro.get(T[i], {})]
+    # (i, istante della giunta): di solito il pezzo vecchio arriva fino al primo istante del nuovo; dove finisce la corsa di oggi e continua
+    # quella di ieri e' il contrario, i due si toccano nell'ultimo istante di oggi (31/12: sabato alle 5 il salto era rimasto scoperto)
+    cambi, perno = [], []
+    for i in range(1, len(T)):
+        a, b = da[T[i - 1]], da[T[i]]
+        if a != b and a in altro.get(T[i], {}):
+            cambi.append(i); perno.append((T[i], altro[T[i]][a], None))
+        elif a != b and b in altro.get(T[i - 1], {}):
+            cambi.append(i); perno.append((T[i - 1], None, altro[T[i - 1]][b]))
     dU = []
     for n, i in enumerate(cambi):   # prima tutte le differenze sui valori di partenza, poi le correzioni
-        v = altro[T[i]][da[T[i - 1]]]
-        dU.append({k: v[k] - C[k][i] for k in C if k in v})
-        dU[-1]["s"] = np.hypot(v["u"], v["v"]) - np.hypot(C["u"][i], C["v"][i])
+        qui = i if perno[n][2] is None else i - 1
+        att = {k: C[k][qui] for k in C}
+        prima, dopo = perno[n][1] or att, perno[n][2] or att
+        dU.append({k: prima[k] - dopo[k] for k in C if k in prima and k in dopo})
+        dU[-1]["s"] = np.hypot(prima["u"], prima["v"]) - np.hypot(dopo["u"], dopo["v"])
     corr = {}
     for n, i in enumerate(cambi):
-        t0 = T[i]; m = lambda j: (T[j] - t0).total_seconds() / 60
+        t0 = perno[n][0]; m = lambda j, t0=t0: (T[j] - t0).total_seconds() / 60
         for verso in (-1, 1):
             vicino = [abs(m(j)) for j in cambi if (j - i) * verso > 0]
             H = min([mezza] + [x / 2 for x in vicino])
@@ -448,6 +458,23 @@ def cuci(T, da, altro, C, mezza=120):
         f = np.where((r > .05) & np.isfinite(s), s / np.maximum(r, .05), 1)
         C["u"][j] *= f; C["v"][j] *= f
     return len(cambi)
+
+
+def svelti(T, ist, ogni, soglia=1.9):
+    """Un istante ogni «ogni» minuti basta quasi sempre; dove il vento cambia in fretta (un fronte) la media fra due istanti fa sparire e ricomparire
+    le figure nello stesso posto (Giano, 31/12: «succede qualcosa di strano» alle 14:40). Li' si tiene anche il quarto d'ora: quando la media
+    dei due vicini sbaglia piu' di «soglia» nodi in un punto su venti."""
+    tieni, piu = [], 0
+    for t in T:
+        if t.minute % ogni == 0:
+            tieni.append(t); continue
+        a, b = t - dt.timedelta(minutes=15), t + dt.timedelta(minutes=15)
+        if a in ist and b in ist:
+            x = [ist[t][z][1] - (ist[a][z][1] + ist[b][z][1]) / 2 for z in ((2, 2), (2, 3)) if ist[a][z][2] == ist[b][z][2] == ist[t][z][2]]
+            if len(x) == 2 and np.nanpercentile(np.hypot(*x), 95) * 1.943844 > soglia:
+                tieni.append(t); piu += 1
+    print("quarti d'ora tenuti:", piu, flush=True)
+    return tieni
 
 
 def nostri(cart, vecchi, tmp):
@@ -474,7 +501,7 @@ def nostri(cart, vecchi, tmp):
             if not usati:
                 raise IOError("nessun file")
             import hashlib
-            firma = hashlib.md5("|".join(n + nomi[n] for _, _, n in usati).encode() + b"cuci1").hexdigest()[:6]
+            firma = hashlib.md5("|".join(n + nomi[n] for _, _, n in usati).encode() + b"cuci3").hexdigest()[:6]
             cid = f"{corse[-1]}_{firma}"
             if vecchi.get(k, {}).get("corsa") == cid:
                 fuori[k] = vecchi[k]
@@ -487,7 +514,7 @@ def nostri(cart, vecchi, tmp):
                 gh("release", "download", REL, "-R", RIF, "-p", n, "-D", q, "--clobber")
                 for m, la, lo, x in messaggi(open(os.path.join(q, n), "rb").read()):
                     t = m["rif"] + dt.timedelta(minutes=int(m["minuti"]) * (60 if m["unita"] == 1 else 1))
-                    if t.minute % ogni:
+                    if t.minute % min(ogni, 15 if k == "ph1" else ogni):
                         continue
                     if griglia is None or c == corse[-1] and griglia[2] != c:
                         griglia = (la, lo, c)
@@ -503,6 +530,8 @@ def nostri(cart, vecchi, tmp):
             T = [t for t in sorted(ist) if t >= ora and all(z in ist[t] and ist[t][z][2] == forma for z in ((2, 2), (2, 3)))]
             if not T:
                 raise IOError("nessun istante ancora valido")
+            if k == "ph1" and ogni > 15:
+                T = svelti(T, ist, ogni)
             S = lambda z: np.stack([ist[t][z][1] if z in ist[t] and ist[t][z][2] == forma else np.full((len(la), len(lo)), np.nan, np.float32) for t in T])
             u, v, g, p, t2 = (S(z) for z in ((2, 2), (2, 3), (2, 22), (3, 1), (0, 0)))
             g = np.fmax(g, np.hypot(u, v))

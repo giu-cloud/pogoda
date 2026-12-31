@@ -273,10 +273,10 @@ async function bolla() {
   const onde = eOnda(), k = onde ? "onde" : mod, id = k + IDX.modelli[k].corsa + punto.lat + "," + punto.lon;
   if (SB.k !== id) { SB = {k: id, s: null}; const s = await serie(k, onde ? "o" : "v", punto.lat, punto.lon); if (SB.k !== id) return; if (s && onde && PF.onde && IDX.modelli[k].gruppi.m) { const m = await serie(k, "m", punto.lat, punto.lon); if (SB.k !== id) return; Object.assign(s, m); } if (s) s.buchi = k === "kot"; SB.s = s; }
   const e = segno && segno.getElement(); if (!e) return; const s = SB.s;
-  const vv = s && valoreIn(s, t); let h = "<i></i>";
+  const vv = s && valoreIn(s, t), raf = S.campo === "raffica"; let h = "<i></i>";
   if (vv && onde && PF.onde) h += bollaOnda(vv, s);
   else if (vv) h += onde ? `<div class="bolla"><div class="q"><b>${vv.hs.toFixed(1)}</b><small>metri</small></div><div class="d"><em>da ${verso(vv.dir)}</em><b>${FR(vv.dir)} ${Math.round(vv.dir)}°</b><small>${vv.per.toFixed(0)} s</small></div></div>`
-    : `<div class="bolla"><div class="q"><b>${Math.round(vv.f)}</b><small>raff. ${Math.round(vv.g)}</small></div><div class="d"><em>da ${verso(vv.d)}</em><b>${FR(vv.d)}</b><small>${Math.round(vv.d)}°</small></div>` + [60, 120, 180].map(q => { const z = valoreIn(s, t + q); return z ? `<div class="d"><em>+${q / 60} h</em><b>${Math.round(z.f)}</b><small>${FR(z.d)} ${Math.round(z.d)}°</small></div>` : ""; }).join("") + "</div>";
+    : `<div class="bolla"><div class="q"><b>${Math.round(raf ? vv.g : vv.f)}</b><small>${raf ? "raffica" : `raff. ${Math.round(vv.g)}`}</small></div>${raf ? `<div class="d"><em>vento</em><b>${Math.round(vv.f)}</b></div>` : ""}<div class="d"><em>da ${verso(vv.d)}</em><b>${FR(vv.d)}</b><small>${Math.round(vv.d)}°</small></div>` + [60, 120, 180].map(q => { const z = valoreIn(s, t + q); return z ? `<div class="d"><em>+${q / 60} h</em><b>${Math.round(raf ? z.g : z.f)}</b><small>${FR(z.d)} ${Math.round(z.d)}°</small></div>` : ""; }).join("") + "</div>";
   else if (s === null) h += `<div class="bolla"><div>${MOD[mod]?.l || "Onde"} qui non arriva</div></div>`;
   if (e._h !== h) { e.innerHTML = e._h = h; const p = map.latLngToContainerPoint([punto.lat, punto.lon]); const b = e.querySelector(".bolla"); if (b) { b.classList.toggle("sotto", p.y < (b.classList.contains("onda") ? 330 : 150)); const w = b.offsetWidth / 2, W = map.getSize().x, dx = p.x < w + 6 ? w + 6 - p.x : p.x > W - w - 70 ? W - w - 70 - p.x : 0; b.style.marginLeft = Math.max(-w + 14, Math.min(w - 14, dx)) + "px"; } }
 }
@@ -285,7 +285,11 @@ function segna(lat, lon) {
   if (segno) segno.setLatLng([punto.lat, punto.lon]); else segno = L.marker([punto.lat, punto.lon], {interactive: false, keyboard: false, icon: L.divIcon({className: "punto", iconSize: [0, 0]})}).addTo(map);
   segno.getElement()._h = ""; bolla(); grafico();
 }
+/* un tocco sul riquadro lo chiude */
+function togli() { segnato = false; if (segno) { segno.remove(); segno = null; } SB = {k: "", s: null}; grafico(); salva(); }
 map.on("click", e => {
+  const bo = segno?.getElement()?.querySelector(".bolla")?.getBoundingClientRect(), {clientX: X, clientY: Y} = e.originalEvent;
+  if (bo && X >= bo.left - 4 && X <= bo.right + 4 && Y >= bo.top - 4 && Y <= bo.bottom + 4) return togli();
   const m = tocco(e.containerPoint), z = zoneIn(e.latlng.lat, e.latlng.lng);
   if (m) return scheda(NOMI_S[m[0]] ?? "Segnalamento", m[3], [m[5] && "Luce: " + m[5], m[4] && /lateral|cardinal/.test(m[0]) && {port: "rosso, da lasciare a sinistra entrando", starboard: "verde, da lasciare a dritta entrando", north: "cardinale nord", south: "cardinale sud", east: "cardinale est", west: "cardinale ovest"}[m[4]]]);
   if (z.length) scheda(ZONA[z[0].c], z[0].nome, [z[0].reg]); else Q("scheda").hidden = true;

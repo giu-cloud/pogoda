@@ -75,6 +75,20 @@ def cambia(s, *coppie):
     return s
 
 
+SFUMA = """function sfuma(F) {
+  const G = F.sotto, o = F.out, L = F.L; if (!G || F.sfumata) return; F.sfumata = true;
+  const kj = 15 / (Math.abs(L.dlat) * 111.2), ki = 15 / (L.dlon * 111.2 * Math.cos((L.lat0 + L.nj * L.dlat / 2) * Math.PI / 180)), nomi = Object.keys(o).filter(n => G.out[n] && !VICINO[n]);
+  for (let b = 0, q = 0; b < F.NJ; b++) { const j = F.j0 + b, dj = Math.min(j, L.nj - 1 - j) / kj; for (let a = 0; a < F.NI; a++, q++) {
+    const i = F.i0 + a, e = Math.min(dj, Math.min(i, L.ni - 1 - i) / ki); if (e >= 1) continue;
+    const w = e * e * (3 - 2 * e), la = L.lat0 + j * L.dlat, lo = L.lon0 + i * L.dlon, s0 = o.u ? Math.hypot(o.u[q], o.v[q]) : 0; let s1 = 0;
+    if (o.u && G.out.u) { s1 = Math.hypot(leggi(G, "u", la, lo), leggi(G, "v", la, lo)); if (!(s1 === s1)) continue; }
+    for (const n of nomi) { const z = leggi(G, n, la, lo); if (z === z) o[n][q] = w * o[n][q] + (1 - w) * z; }
+    if (o.u && G.out.u) { const r = Math.hypot(o.u[q], o.v[q]), f = r > .1 ? (w * s0 + (1 - w) * s1) / r : 1; o.u[q] *= f; o.v[q] *= f; }   // l'intensita' si media come numero
+  } }
+}
+"""
+
+
 def monta(usc, area="sicilia", faccia="tempo"):
     """faccia tempo: sta in <area>/carta/; faccia mare: in mare/<area>/"""
     A = SITI[area]; ZONE = A["zone"]; mare = faccia == "mare"; sito = SITO[faccia]
@@ -89,9 +103,11 @@ def monta(usc, area="sicilia", faccia="tempo"):
                  ('const n = typeof x === "string" ? i + 1 : x,', 'const n = typeof x === "string" ? i + 1 : S.campo === "vento" || S.campo === "raffica" ? x / PF.f + .01 : x,'),
                  # attorno al riquadro a 1 km la carta continua con ICON-2I (o ECMWF): niente mare vuoto
                  ("if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return NaN;", "if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return F.sotto ? leggi(F.sotto, n, lat, lon) : NaN;"),
-                 ("  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)", "  if (mod === 'ph1' && FV && !eOnda()) { const z = istanti('icon', t) ? 'icon' : 'ecmwf'; FV.sotto = finestraVista(z, 'v', v, t); if (F !== FV && k === 'ph1') F.sotto = finestraVista(z, g, v, t); }\n  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)"),
+                 ("  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)", "  if (mod === 'ph1' && FV && !eOnda()) { const z = istanti('icon', t) ? 'icon' : 'ecmwf'; FV.sotto = finestraVista(z, 'v', v, t); if (F !== FV && k === 'ph1') F.sotto = finestraVista(z, g, v, t); sfuma(FV); if (F !== FV) sfuma(F); }\n  const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P)"),
                  ("  fuori.width = w; fuori.height = h;", "  if (F.sotto) for (let b = 0, p = 0; b < h; b++) { const la = v.latDi((b + .5) * P); for (let a = 0; a < w; a++, p += 4) { if (d[p + 3]) continue; const lo = v.lonDi((a + .5) * P), z = g === 'v' && !raf ? Math.hypot(leggi(F.sotto, 'u', la, lo), leggi(F.sotto, 'v', la, lo)) : leggi(F.sotto, raf ? 'g' : nome, la, lo); if (!(z === z)) continue; const e = Math.max(0, Math.min(l.n - 1, (z - l.min) * sx | 0)) * 4; d[p] = l.a[e]; d[p + 1] = l.a[e + 1]; d[p + 2] = l.a[e + 2]; d[p + 3] = l.a[e + 3]; } }\n  fuori.width = w; fuori.height = h;"),
-                 ("fasce() ? .2 : S.rilievo", "fasce() ? .58 : S.rilievo"), ("Math.round(vv.f)", "Math.round(vv.f * PF.f)"), ("Math.round(vv.g)", "Math.round(vv.g * PF.f)"), ("Math.round(z.f)", "Math.round(z.f * PF.f)"),
+                 # sul bordo del riquadro i due modelli si passano la mano in 15 km (Giano, 31/12: una striscia di vento tagliata di netto a est della Corsica, venerdi' alle 14:40)
+                 ("tela.campo = new Tela(", SFUMA + "tela.campo = new Tela("),
+                 ("fasce() ? .2 : S.rilievo", "fasce() ? .58 : S.rilievo"), ("Math.round(vv.f)", "Math.round(vv.f * PF.f)"), ("Math.round(vv.g)", "Math.round(vv.g * PF.f)"), ("Math.round(raf ? z.g : z.f)", "Math.round((raf ? z.g : z.f) * PF.f)"), ("Math.round(raf ? vv.g : vv.f)", "Math.round((raf ? vv.g : vv.f) * PF.f)"),
                  ("t = Math.max(T0, Math.min(T1, tt)); if", "t = Math.max(T0, Math.min(T1, tt)); PF.modello(); if"),
                  ('${sw("isobare", "Isobare", S.isobare)}', '${sw("isobare", "Isobare", S.isobare)}${sw("kmh", "Vento in km/h", PF.kmh, false, "se no in nodi")}'),
                  ('const k = b.dataset.s; if (k === "scie")', 'const k = b.dataset.s; if (k === "kmh") return PF.unita(); if (k === "scie")'),
