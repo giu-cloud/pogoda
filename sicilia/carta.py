@@ -21,9 +21,9 @@ ZONE_L = {
     "ligure": ("Tutto", 42.22, 44.58, 8.12, 11.63), "genova": ("Golfo di Genova", 43.95, 44.5, 8.2, 9.5), "spezia": ("Spezia e Versilia", 43.45, 44.2, 9.5, 10.4),
     "elba": ("Elba", 42.55, 43.1, 9.9, 10.95), "corsica": ("Corsica del nord", 42.25, 43.1, 8.5, 9.7), "argentario": ("Argentario", 42.22, 42.65, 10.75, 11.6)}
 # Due siti separati (Giano, 30/12 sera): «tempo» = Phoenician Forecast, per tutti, in km/h, si sceglie che cosa colorare;
-# «mare» = Phoenician Mare, in nodi, si sceglie la zona. L'unita' si cambia da «Strati» e resta nel telefono.
+# «mare» = Phoenician Forecast, vento e mare (nome deciso da Giano il 31/12), in nodi, si sceglie la zona. L'unita' si cambia da «Strati» e resta nel telefono.
 UNITA = ' { const K = "pfu-" + PF.faccia; let v = null; try { v = localStorage[K]; } catch (e) {} PF.kmh = v ? v === "kmh" : PF.faccia === "tempo"; PF.f = PF.kmh ? 1.852 : 1; PF.unita = () => { try { localStorage[K] = PF.kmh ? "nodi" : "kmh"; } catch (e) {} location.reload(); }; }'
-SITO = {"tempo": "Phoenician Forecast", "mare": "Phoenician Mare"}
+SITO = {"tempo": "Phoenician Forecast", "mare": "Phoenician Forecast, vento e mare"}
 CAMPI_M = [("vento", "Vento"), ("raffica", "Raffica"), ("onde", "Onde"), ("vivo", "Mare vivo"), ("lungo", "Mare lungo"), ("periodo", "Periodo")]
 CAMPI_T = [("vento", "Vento"), ("temperatura", "Temperatura"), ("pioggia", "Pioggia"), ("nubi", "Nuvole"), ("temporali", "Temporali")]
 # le aree del sito Phoenician Forecast: ramo della base e dei dati, zone, tessere di costa da leggere per le carte ferme
@@ -84,7 +84,7 @@ def monta(usc, area="sicilia", faccia="tempo"):
     h = leggi("index.html")
     a, b = h.index('  <header class="marchio">'), h.index("  </header>") + len("  </header>\n")
     if mare:
-        testa = ('<a href="../" target="_top" class="nome">' + sito + '</a><span class="aree">' + "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) + "</span>")
+        testa = ('<a href="../" target="_top" class="nome">Phoenician Forecast <i>vento e mare</i></a><span class="aree">' + "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) + "</span>")
         riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>"
         riga += '\n  <nav class="zone" id="campi" aria-label="Che cosa guardare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_M) + "</nav>"
     else:

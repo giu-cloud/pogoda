@@ -82,7 +82,7 @@ def testata(titolo, descr, r, casa=False):
 
 def piede(r):
     return f'''<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="{bollettino.UFFICIALE}">Protezione Civile</a>.<br>
-Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM.<br>Per chi va in mare c’è <a href="{r}../mare/{"sicilia" if AR["carta"] == "sicilia" else "mar-ligure"}/">Phoenician Mare</a>. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
+Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM.<br>Per chi va in mare: <a href="{r}../mare/{"sicilia" if AR["carta"] == "sicilia" else "mar-ligure"}/">vento e mare</a>. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
 <script src="{r}sito.js?{VER["sito.js"]}" defer></script>
 </body>
 </html>

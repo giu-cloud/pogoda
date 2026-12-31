@@ -1,6 +1,6 @@
 """Gli ingressi dei due siti, tenuti separati (Giano, 30/12 sera), e le carte del secondo.   python3 sicilia/ingresso.py _site
   forecast/  Phoenician Forecast: il tempo, per tutti. Le aree sono sicilia/ e mar-ligure/ (pagine scritte dal giro "sicilia").
-  mare/      Phoenician Mare: vento e onde, in nodi. Le carte sono mare/sicilia/ e mare/mar-ligure/.
+  mare/      Phoenician Forecast, vento e mare: vento e onde, in nodi. Le carte sono mare/sicilia/ e mare/mar-ligure/.
 Un'area nuova si aggiunge in aree.py, carta.SITI, carta.MARE e in AREE qui sotto."""
 import hashlib
 import os
@@ -18,8 +18,8 @@ for k, d in carta.MARE:
 # area, cartella, nome nel sito del tempo e sua riga, nome nel sito del mare e sua riga
 AREE = [("sicilia", "sicilia", "Sicilia", "391 comuni, con le Eolie, le Egadi, Ustica e Pantelleria.", "Sicilia", "Con le Eolie, le Egadi, Ustica e Pantelleria."),
         ("ligure", "mar-ligure", "Liguria e Toscana", "856 comuni, con l’Elba e la Corsica del nord.", "Mar Ligure", "Da Savona all’Argentario, con l’Elba e la Corsica del nord.")]
-SITI = [("forecast", "Phoenician Forecast", "Che tempo fa", "Ora per ora, in ogni comune. Scegli dove.", "area-t.webp", "Temperatura", lambda d: f"../{d}/", 'Per chi va in mare c’è <a href="../mare/">Phoenician Mare</a>.'),
-        ("mare", "Phoenician Mare", "Vento e onde, ora per ora", "In nodi, con il vento calcolato a un chilometro.", "area.webp", "Vento", lambda d: f"{d}/", 'Il tempo nei comuni è su <a href="../forecast/">Phoenician Forecast</a>.')]
+SITI = [("forecast", "Phoenician Forecast", "Che tempo fa", "Ora per ora, in ogni comune. Scegli dove.", "area-t.webp", "Temperatura", lambda d: f"../{d}/", 'Per chi va in mare: <a href="../mare/">vento e mare</a>.'),
+        ("mare", "Phoenician Forecast, vento e mare", "Vento e onde, ora per ora", "In nodi, con il vento calcolato a un chilometro.", "area.webp", "Vento", lambda d: f"{d}/", 'Per la terraferma: <a href="../forecast/">il tempo nei comuni</a>.')]
 for cart, nome, h1, sotto, figura, che, link, altro in SITI:
     u = os.path.join(sito, cart)
     os.makedirs(u, exist_ok=True)
@@ -54,7 +54,7 @@ for cart, nome, h1, sotto, figura, che, link, altro in SITI:
 <link rel="stylesheet" href="stile.css?{md5(os.path.join(u, "stile.css"))}">
 </head>
 <body class="home">
-<header class="t"><span class="nome">{nome}</span></header>
+<header class="t"><span class="nome">{nome.replace(", vento e mare", " <i>vento e mare</i>")}</span></header>
 <main id="c" style="max-width:980px;margin:0 auto">
 <section style="padding-top:6px"><h1>{h1}</h1><p class="s2" style="margin:6px 0 0">{sotto}</p></section>
 <div class="arie">{schede}</div>
