@@ -40,6 +40,7 @@ class Terreno:
     """pend, espo in radianti (espo = verso dove scende, da nord in senso orario); oriz[36, ...] altezza dell'orizzonte in radianti; cielo = quota di cielo visibile."""
     def __init__(s, z, pend, espo, oriz, cielo):
         s.z, s.pend, s.espo, s.oriz, s.cielo = (np.asarray(a, F) for a in (z, pend, espo, oriz, cielo))
+        s.profondo, s.aria = 8.0, .95    # temperatura del terreno a tre metri (C) e densita' dell'aria rispetto al livello del mare: di serie le colline della Polonia
 
     def fattore(s, lat, lon, t, passi=4):
         """Per l'ora che finisce in t: (rapporto tra luce diretta sul versante e in piano, seno medio dell'altezza del sole)."""
@@ -119,7 +120,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, n
         neve, pioggia = neve_mm, np.maximum(prec - neve_mm, 0)
     fresca = neve * cm_per_mm(T) / 100                       # metri di neve fresca nell'ora
     U = np.maximum(vento, .5)
-    rho = 1.293 * 273.15 / TK * 0.95
+    rho, hpa = 1.293 * 273.15 / TK * terr.aria, 1000 * terr.aria
     dts = dt_s / sub
     for _ in range(sub):
         # neve che si posa: piu' bianca quanto piu' copre
@@ -152,7 +153,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, n
             Ri = G * 2 * (T - X) / (TK * U ** 2)
             fs = np.where(Ri >= 0, 1 / (1 + 10 * np.clip(Ri, 0, 5)), np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
             c = rho * ch0 * fs * U
-            lat = np.where(X >= 0, LV, LS) * .622 / 950 * umido
+            lat = np.where(X >= 0, LV, LS) * .622 / hpa * umido
             e0 = es(X)
             de = e0 * np.where(X >= 0, 17.62 * 243.12 / (243.12 + X) ** 2, 22.46 * 272.62 / (272.62 + X) ** 2)
             XK = X + 273.15
@@ -164,7 +165,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, n
         Ri = G * 2 * (T - X) / (TK * U ** 2)
         fs = np.where(Ri >= 0, 1 / (1 + 10 * np.clip(Ri, 0, 5)), np.minimum((1 - 16 * np.clip(Ri, -5, 0)) ** .75, 3))
         c = rho * ch0 * fs * U
-        vap = c * .622 / 950 * umido * (ea - es(X))            # kg/m2/s (positivo = brina)
+        vap = c * .622 / hpa * umido * (ea - es(X))            # kg/m2/s (positivo = brina)
         netto = assorbe + .98 * (lw_in - SB * (X + 273.15) ** 4) + c * CP * (T - X) + np.where(X >= 0, LV, LS) * vap
         giu = cond * (X - sotto)                                # calore che entra in cio' che sta sotto
         avanza = np.where(ce & (X >= 0), np.maximum(netto - giu, 0), 0)
@@ -204,7 +205,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, n
         # terreno
         g01, g12 = (Tg[0] - Tg[1]) * KG / ((DZ[0] + DZ[1]) / 2), (Tg[1] - Tg[2]) * KG / ((DZ[1] + DZ[2]) / 2)
         entra = np.where(ce, sole_suolo - dal_suolo, giu) + resto / dts
-        fondo = (8.0 - Tg[2]) * KG / 2.0                        # a tre metri circa la media dell'anno
+        fondo = (terr.profondo - Tg[2]) * KG / 2.0                        # a tre metri circa la media dell'anno
         H = np.stack([H[0] + dts * (entra - g01) / DZ[0], H[1] + dts * (g01 - g12) / DZ[1], H[2] + dts * (g12 + fondo) / DZ[2]])
         H = np.clip(H, h_suolo(np.array(-25.0)), h_suolo(np.array(40.0)))
     for k, v in (("I", I), ("L", L), ("d", d), ("Ts", Ts), ("alb", alb), ("H", H), ("Tsup", Tsup)):
