@@ -271,6 +271,13 @@ def sole_di_oggi(B, k, giorno):
     return ore, tot / max(piano, 1e-6)
 
 
+def ombreggiatura(B):
+    """Chiaroscuro dei versanti (luce da nord-ovest, come il rilievo della carta), 100 = terreno piano: da' forma alla neve sulla carta."""
+    h = math.radians(45)
+    v = np.cos(B.pend) * math.sin(h) + np.sin(B.pend) * math.cos(h) * np.cos(B.espo - math.radians(315))
+    return np.clip(np.round(100 * (.38 + .62 * v / math.sin(h))), 30, 135).astype(np.int32)[None]
+
+
 # ---------------------------------------------------------------- memoria
 def salva_stato(f, t, S, calcolate):
     d = {c: S[c].astype(np.float32 if c == "H" else np.float16) for c in CHIAVI}
@@ -400,7 +407,8 @@ def main():
     D = dict(sno=X["sno"], tsu=np.where(ok, X["tsu"].astype(np.int32), MANCA), nev=np.stack(nev))
     F_ = dict(quo=np.round(B.z)[None], pen=np.round(np.degrees(B.pend))[None], esp=np.round(np.degrees(B.espo))[None], ore=np.round(ore * 10)[None], rap=np.round(rap * 100)[None])
     F_ = {k: np.where(B.z >= QUOTA_MIN, v, MANCA).astype(np.int32) for k, v in F_.items()}
-    pieni = scrivi(usc, sigla, B, {"s": (["sno"], D, (1, 3, 9), 0), "g": (["tsu"], D, (1,), MANCA), "n": (["nev"], D, (1,), 0), "f": (["quo", "pen", "esp", "ore", "rap"], F_, (1,), MANCA)})
+    D["omb"] = ombreggiatura(B)
+    pieni = scrivi(usc, sigla, B, {"h": (["omb"], D, (1, 3, 9), 0), "s": (["sno"], D, (1, 3, 9), 0), "g": (["tsu"], D, (1,), MANCA), "n": (["nev"], D, (1,), 0), "f": (["quo", "pen", "esp", "ore", "rap"], F_, (1,), MANCA)})
     luoghi(B, dict(sno=X["sno"], tsu=X["tsu"], nev=np.stack(nev)), ok, usc, quadri, tf, sigla)
     cm = X["sno"] / 4
     mass = [int(round(float(c.max()))) for c in cm]
@@ -409,7 +417,7 @@ def main():
     for d in vecchie[:-1]:                                     # la penultima resta: per qualche minuto c'e' chi legge ancora l'indice vecchio
         shutil.rmtree(os.path.join(usc, d))
     json.dump(dict(fatto=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), corsa=sigla, icon=icon.corsa, ecmwf=fonti[1].corsa if len(fonti) > 1 else "", ts=TS, tc=TC,
-                   fino_icon=int(icon.t[-1]), livelli=[livello(f) for f in (1, 3, 9)], scale=dict(sno=4, tsu=2, nev=10, quo=1, pen=1, esp=1, ore=10, rap=100),
+                   fino_icon=int(icon.t[-1]), livelli=[livello(f) for f in (1, 3, 9)], scale=dict(omb=100, sno=4, tsu=2, nev=10, quo=1, pen=1, esp=1, ore=10, rap=100),
                    s=[minuti(t) for t in quadri], n=[minuti(t) for t in tf], giorno=f"{ora:%Y-%m-%d}", massimo=mass, km2=km2, pieni=pieni, quota_min=QUOTA_MIN),
               open(os.path.join(usc, "indice.json"), "w"), separators=(",", ":"))
     for t, c, q in zip(quadri, mass, km2):

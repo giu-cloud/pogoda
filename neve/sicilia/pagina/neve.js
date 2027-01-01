@@ -4,17 +4,17 @@
    Se i dati della neve non arrivano il pulsante sparisce e la carta resta com'era. */
 (() => {
   const BN = PF.neve || "https://raw.githubusercontent.com/giu-cloud/pogoda/neve-sicilia/";
-  let N = null, posto = null, lungo = false, rilievo0 = null; const pz = new Map(); let inRete = 0;
+  let N = null, posto = null, lungo = null, rilievo0 = null, era = false; const pz = new Map(); let inRete = 0;
   CAMPI.neve = ["Neve al suolo", "s", "sno"];
-  LUT.neve = mk([[0, [205, 226, 248], 0], [.5, [205, 226, 248], 0], [1, [196, 221, 248], .8], [5, [160, 200, 242], .92], [15, [112, 160, 228]], [30, [84, 112, 206]], [60, [92, 70, 184]], [120, [112, 40, 146]], [200, [78, 14, 100]]], 1001, 200);
-  SCALE.neve = [[1, 5, 15, 30, 60, 120, 200], "cm"];
-  const GR = {s: 1, g: 1, n: 1, f: 5}, acceso = () => S.campo === "neve";
+  LUT.neve = mk([[0, [255, 255, 255], 0], [.4, [255, 255, 255], 0], [1, [250, 253, 255], .86], [3, [238, 246, 255], .95], [8, [204, 226, 252]], [20, [146, 188, 244]], [40, [98, 138, 228]], [80, [96, 82, 198]], [140, [122, 48, 160]], [200, [104, 18, 112]]], 2001, 200);
+  SCALE.neve = [[1, 5, 10, 20, 40, 80, 150], "cm"];
+  const GR = {s: 1, g: 1, n: 1, h: 1, f: 5}, acceso = () => S.campo === "neve";
   const num = (v, n = 0) => v.toFixed(n).replace(".", ","), cm = v => !(v === v) ? "–" : v < .25 ? "0" : v < 1 ? "meno di 1" : num(v, v < 9.5 && v % 1 > .05 ? 1 : 0);
   const fL = o => new Intl.DateTimeFormat("it-IT", {timeZone: FUSO, ...o}), fQ = fL({weekday: "long", hour: "2-digit"}), fB = fL({weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
   const quando = x => fQ.format(x * MIN).replace(/,? (alle )?(ore )?(\d\d)$/, " alle $3");
 
   /* ---- pezzetti */
-  const tempi = g => g === "f" ? [0] : g === "n" ? N.n : N.s;
+  const tempi = g => g === "f" || g === "h" ? [0] : g === "n" ? N.n : N.s;
   function pezzoN(g, lev, tj, ti, tc) {
     const chi = lev + "_" + tj + "_" + ti, id = g + chi + "_" + tc, L0 = N.livelli[lev]; let p = pz.get(id); if (p) { pz.delete(id); pz.set(id, p); return p; }
     const nj = Math.min(N.ts, L0.nj - tj * N.ts), ni = Math.min(N.ts, L0.ni - ti * N.ts), nt = Math.min(N.tc, tempi(g).length - tc * N.tc);
@@ -40,17 +40,18 @@
     let lev = v.mpp <= 75 ? 0 : v.mpp <= 230 ? 1 : 2, L0, j0, j1, i0, i1;
     for (; ; lev++) { L0 = N.livelli[lev]; j0 = Math.max(0, Math.floor((v.su - L0.lat0) / L0.dlat) - 1); j1 = Math.min(L0.nj - 1, Math.ceil((v.n - L0.lat0) / L0.dlat) + 1); i0 = Math.max(0, Math.floor((v.o - L0.lon0) / L0.dlon) - 1); i1 = Math.min(L0.ni - 1, Math.ceil((v.e - L0.lon0) / L0.dlon) + 1); if (lev === 2 || (j1 - j0) * (i1 - i0) < 380000) break; }
     const NJ = j1 - j0 + 1, NI = i1 - i0 + 1; if (NJ < 2 || NI < 2) return;
-    const X = new Float32Array(NJ * NI), [a, b, w] = traN(N.s, t), ts = N.ts, sc = 1 / N.scale.sno; let qualcosa = false;
-    for (let tj = Math.floor(j0 / ts); tj <= Math.floor(j1 / ts); tj++) for (let ti = Math.floor(i0 / ts); ti <= Math.floor(i1 / ts); ti++) for (const [q, k] of w ? [[a, 1 - w], [b, w]] : [[a, 1]]) {
-      const P = pezzoN("s", lev, tj, ti, Math.floor(q / N.tc)); if (!P.v) continue; qualcosa = true; const S0 = P.nj * P.ni, o = q % N.tc * S0, f = k * sc;
+    const X = new Float32Array(NJ * NI), O = new Float32Array(NJ * NI).fill(1), [a, b, w] = traN(N.s, t), ts = N.ts, sc = 1 / N.scale.sno; let qualcosa = false;
+    for (let tj = Math.floor(j0 / ts); tj <= Math.floor(j1 / ts); tj++) for (let ti = Math.floor(i0 / ts); ti <= Math.floor(i1 / ts); ti++) { let neve = false; for (const [q, k] of w ? [[a, 1 - w], [b, w]] : [[a, 1]]) {
+      const P = pezzoN("s", lev, tj, ti, Math.floor(q / N.tc)); if (!P.v) continue; neve = qualcosa = true; const S0 = P.nj * P.ni, o = q % N.tc * S0, f = k * sc;
       const ja = Math.max(j0, tj * ts), jb = Math.min(j1, tj * ts + P.nj - 1), ia = Math.max(i0, ti * ts), ib = Math.min(i1, ti * ts + P.ni - 1);
       for (let j = ja; j <= jb; j++) { let x = o + (j - tj * ts) * P.ni + ia - ti * ts, y = (j - j0) * NI + ia - i0; for (let i = ia; i <= ib; i++, x++, y++) X[y] += P.v[x] * f; }
     }
+    if (neve) { const P = pezzoN("h", lev, tj, ti, 0); if (P.v) { const ja = Math.max(j0, tj * ts), jb = Math.min(j1, tj * ts + P.nj - 1), ia = Math.max(i0, ti * ts), ib = Math.min(i1, ti * ts + P.ni - 1); for (let j = ja; j <= jb; j++) { let x = (j - tj * ts) * P.ni + ia - ti * ts, y = (j - j0) * NI + ia - i0; for (let i = ia; i <= ib; i++, x++, y++) if (P.v[x]) O[y] = P.v[x] / 100; } } } }
     if (!qualcosa) return;
     const P = 2, W = Math.ceil(v.W / P), H = Math.ceil(v.H / P), im = new ImageData(W, H), d = im.data, l = LUT.neve, k = (l.n - 1) / l.max, ci = new Int16Array(W), ca = new Float32Array(W);
     for (let x = 0; x < W; x++) { const f = (v.lonDi((x + .5) * P) - L0.lon0) / L0.dlon - i0; ci[x] = f < 0 || f > NI - 1 ? -1 : Math.min(NI - 2, Math.floor(f)); ca[x] = f - ci[x]; }
     for (let y = 0; y < H; y++) { const f = (v.latDi((y + .5) * P) - L0.lat0) / L0.dlat - j0; if (f < 0 || f > NJ - 1) continue; const j = Math.min(NJ - 2, Math.floor(f)), u = f - j;
-      for (let x = 0, p = y * W * 4; x < W; x++, p += 4) { const i = ci[x]; if (i < 0) continue; const q = j * NI + i, c = ca[x], z = (1 - u) * ((1 - c) * X[q] + c * X[q + 1]) + u * ((1 - c) * X[q + NI] + c * X[q + NI + 1]); if (z < .5) continue; const e = Math.min(l.n - 1, z * k | 0) * 4; d[p] = l.a[e]; d[p + 1] = l.a[e + 1]; d[p + 2] = l.a[e + 2]; d[p + 3] = l.a[e + 3]; } }
+      for (let x = 0, p = y * W * 4; x < W; x++, p += 4) { const i = ci[x]; if (i < 0) continue; const q = j * NI + i, c = ca[x], z = (1 - u) * ((1 - c) * X[q] + c * X[q + 1]) + u * ((1 - c) * X[q + NI] + c * X[q + NI + 1]); if (z < .4) continue; const e = Math.min(l.n - 1, z * k | 0) * 4, m = (1 - u) * ((1 - c) * O[q] + c * O[q + 1]) + u * ((1 - c) * O[q + NI] + c * O[q + NI + 1]), n = Math.min(1, m), r = m > 1 ? (m - 1) * 120 : 0; d[p] = l.a[e] * n * (.94 + .06 * n) + r; d[p + 1] = l.a[e + 1] * n * (.97 + .03 * n) + r; d[p + 2] = l.a[e + 2] * (.35 + .65 * n) + r; d[p + 3] = l.a[e + 3]; } }
     tl.width = W; tl.height = H; tl.getContext("2d").putImageData(im, 0, 0); v.x.imageSmoothingEnabled = true; v.x.imageSmoothingQuality = "high"; v.x.globalAlpha = 1; v.x.drawImage(tl, 0, 0, W * P, H * P);
   }
 
@@ -70,8 +71,8 @@
   }
   /* due versanti veri alla stessa quota, qui intorno: uno al sole e uno in ombra */
   async function confronto(f) {
-    const R = 28, ts = N.ts, pp = {}; for (const a of [f.j - R, f.j + R]) for (const b of [f.i - R, f.i + R]) { const tj = a / ts | 0, ti = b / ts | 0; if (a < 0 || b < 0 || !N.pieni.f["0_" + tj + "_" + ti]) continue; pp[tj + "_" + ti] = await arriva(pezzoN("f", 0, tj, ti, 0)); }
-    let su = null, giu = null; for (let j = f.j - R; j <= f.j + R; j++) for (let i = f.i - R; i <= f.i + R; i++) { const P = pp[(j / ts | 0) + "_" + (i / ts | 0)]; if (!P || !P.v) continue; const q = legge(P, 0, 0, j, i), pen = legge(P, 1, 0, j, i); if (q === -32768 || Math.abs(q - f.quo) > 60 || pen < 9 || pen > 38) continue; const r = legge(P, 4, 0, j, i) / 100; if (!su || r > su.rap) su = {j, i, rap: r, pen, esp: legge(P, 2, 0, j, i)}; if (!giu || r < giu.rap) giu = {j, i, rap: r, pen, esp: legge(P, 2, 0, j, i)}; }
+    const R = 20, ts = N.ts, pp = {}; for (const a of [f.j - R, f.j + R]) for (const b of [f.i - R, f.i + R]) { const tj = a / ts | 0, ti = b / ts | 0; if (a < 0 || b < 0 || !N.pieni.f["0_" + tj + "_" + ti]) continue; pp[tj + "_" + ti] = await arriva(pezzoN("f", 0, tj, ti, 0)); }
+    let su = null, giu = null; for (let j = f.j - R; j <= f.j + R; j++) for (let i = f.i - R; i <= f.i + R; i++) { const P = pp[(j / ts | 0) + "_" + (i / ts | 0)]; if (!P || !P.v) continue; const q = legge(P, 0, 0, j, i), pen = legge(P, 1, 0, j, i); if (q === -32768 || Math.abs(q - f.quo) > 50 || pen < 9 || pen > 38) continue; const r = legge(P, 4, 0, j, i) / 100, lon = Math.hypot(j - f.j, i - f.i) * .018 + Math.abs(q - f.quo) * .006; if (!su || r - lon > su.v) su = {j, i, rap: r, v: r - lon, pen, esp: legge(P, 2, 0, j, i)}; if (!giu || r + lon < giu.v) giu = {j, i, rap: r, v: r + lon, pen, esp: legge(P, 2, 0, j, i)}; }
     if (!su || !giu || su.rap - giu.rap < .5) return null; [su.sno, giu.sno] = await Promise.all([serieN("s", su.j, su.i), serieN("s", giu.j, giu.i)]); return {su, giu};
   }
   const bolla0 = bolla;
@@ -85,16 +86,17 @@
   const segna0 = segna; segna = (la, lo) => { segna0(la, lo); if (acceso() && !Q("neve").hidden) foglio(); };
 
   /* ---- scritte: da che modello viene, e quando arriva la neve se adesso non ce n'e' */
-  const ora0 = oraTesto; oraTesto = () => { ora0(); if (!acceso() || !N) return; const c = t <= N.fino_icon ? N.icon : N.ecmwf; Q("sotto").textContent = `Neve, stima nostra da ${t <= N.fino_icon ? "ICON-2I" : "ECMWF"} del ${+c.slice(6, 8)}/${+c.slice(4, 6)}`; avviso(); };
+  const ora0 = oraTesto; oraTesto = () => { ora0(); if (!acceso() || !N) return; const c = t <= N.fino_icon ? N.icon : N.ecmwf; Q("sotto").textContent = `Stima da ${t <= N.fino_icon ? "ICON-2I" : "ECMWF"} · ${+c.slice(6, 8)}/${+c.slice(4, 6)} ore ${oraLoc(Date.UTC(+c.slice(0, 4), c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(9, 11)) / MIN)}`; avviso(); };
   function avviso() {
     let e = document.querySelector(".quando.nv"); const k = acceso() && N ? traN(N.s, t)[0] : -1; if (k < 0 || N.massimo[k] >= 1 && N.km2[k] >= 1 || gioca) { e && e.remove(); return; }
     const q = N.s.findIndex((x, i) => x > t && N.km2[i] >= 1); if (!e) { e = document.createElement("div"); e.className = "quando nv"; Q("vista").append(e); } if (e._q === q) return; e._q = q;
     e.innerHTML = `<span>${q < 0 ? "Nei prossimi giorni niente neve a terra in Sicilia." : "A quest'ora niente neve a terra."}</span>`; if (q >= 0) { const b = document.createElement("button"); b.textContent = "Arriva " + quando(N.s[q]); b.onclick = () => vai(N.s[q]); e.append(b); }
   }
-  const campo0 = campo; campo = k => { const era = acceso(); campo0(k); modo(era); };
-  function modo(era) {
-    const si = acceso(); document.documentElement.classList.toggle("neve", si); map.getPane("campo").style.mixBlendMode = si ? "multiply" : "";
+  const campo0 = campo; campo = k => { campo0(k); modo(); };
+  function modo() {
+    const si = acceso(); document.documentElement.classList.toggle("neve", si);
     if (si && !era) { rilievo0 = S.rilievo; if (!S.rilievo) { S.rilievo = true; accendi(); Q("b-rilievo").setAttribute("aria-pressed", true); } } else if (!si && era && rilievo0 === false) { S.rilievo = false; accendi(); Q("b-rilievo").setAttribute("aria-pressed", false); }
+    if (si && !era) mostraTasto(); era = si;
     Q("b-neve").hidden = !si; if (segno && segno.getElement()) segno.getElement()._h = ""; avviso(); bolla();
   }
 
@@ -118,7 +120,8 @@
   const nota = () => `<details class="nota"><summary>Come si calcola e quanto fidarsi</summary><p>Per ogni quadretto di circa 120 metri si fa il conto ora per ora: neve che cade, sole sul versante con l'ombra dei monti intorno, aria, vento, pioggia, calore che sale dal terreno. Fino a tre giorni il tempo viene da ICON-2I, poi da ECMWF, che è più grossolano.</p><p>È una stima sperimentale per terreno aperto: non vede boschi, strade, neve spostata dal vento, e sulle cime ventose sbaglia di più. Non vale per le valanghe né per decidere se mettersi in viaggio: per quello ci sono i bollettini ufficiali.</p></details>`;
   const passoA = m => { for (const p of [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100]) if (m / p <= 4) return p; return 200; };
   function disegnaF(C, f) {
-    const ora = Date.now() / MIN, W = Math.max(300, Math.min(900, (C.clientWidth || innerWidth - 32))), X0 = 30, X1 = W - 8, a0 = Math.max(N.s[0], ora - 360), a1 = Math.min(N.s[N.s.length - 1], lungo ? a0 + 7.25 * 1440 : a0 + 54 * 60), X = x => X0 + (x - a0) / (a1 - a0) * (X1 - X0);
+    const ora = Date.now() / MIN; if (lungo === null) { const s = (q, V) => V.reduce((a, v, i) => a + (N.n[i] > ora && N.n[i] <= ora + q ? v : 0), 0); lungo = s(2880, f.nev) < 2 && s(10080, f.nev) >= 2; }
+    const W = Math.max(300, Math.min(900, (C.clientWidth || innerWidth - 32))), X0 = 30, X1 = W - 8, a0 = Math.max(N.s[0], ora - 360), a1 = Math.min(N.s[N.s.length - 1], lungo ? a0 + 7.25 * 1440 : a0 + 54 * 60), X = x => X0 + (x - a0) / (a1 - a0) * (X1 - X0);
     let y = 0, g = "", sf = ""; const pan = [], tit = (s, u) => { g += `<text class="nt" x="0" y="${y + 12}">${s} <tspan>${u}</tspan></text>`; y += 20; };
     const asse = (mx, mi, h) => { const p = passoA(mx - mi), Y = v => y + h - (v - mi) / (mx - mi) * h; for (let v = Math.ceil(mi / p) * p; v <= mx + 1e-6; v += p) g += `<path class="gr" d="M${X0} ${Y(v).toFixed(1)}H${X1}"/><text x="${X0 - 5}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${num(v, p < 1 ? 1 : 0)}</text>`; return Y; };
     const B = N.n.map((x, i) => [i ? N.n[i - 1] : x - 60, x, f.nev[i]]).filter(b => b[1] > a0 && b[0] < a1), somma = (p, q) => B0.reduce((s, b) => b[0] >= p - 1 && b[1] <= q + 1 ? s + b[2] : s, 0), B0 = N.n.map((x, i) => [i ? N.n[i - 1] : x - 60, x, f.nev[i]]);
@@ -152,11 +155,13 @@
   }
   let larg = 0; addEventListener("resize", () => { if (!FN.hidden && innerWidth !== larg) { larg = innerWidth; foglio(); } });
 
+  const mostraTasto = () => { const b = document.querySelector('#campi [data-k="neve"]'), r = Q("campi"); if (b && r && !b.hidden) r.scrollLeft = b.offsetLeft - 90; };
+
   /* ---- partenza: l'indice della neve; senza, niente pulsante */
   const tasti = si => document.querySelectorAll('#campi [data-k="neve"]').forEach(b => b.hidden = !si);
   async function caricaN() {
     const r = await fetch(BN + "indice.json?" + Math.floor(Date.now() / 3e5), {cache: "no-store"}); if (!r.ok) throw r.status; const d = await r.json(); if (N && N.corsa === d.corsa) return;
-    if (d.s[d.s.length - 1] < Date.now() / MIN) throw "vecchio"; N = d; pz.clear(); posto = null; paesi = null; tasti(true); if (IDX && acceso()) { oraTesto(); ridisegna(true); bolla(); if (!FN.hidden) foglio(); }
+    if (d.s[d.s.length - 1] < Date.now() / MIN) throw "vecchio"; N = d; pz.clear(); posto = null; paesi = null; tasti(true); if (acceso()) mostraTasto(); if (IDX && acceso()) { oraTesto(); ridisegna(true); bolla(); if (!FN.hidden) foglio(); }
   }
   caricaN().catch(() => { if (!N) { tasti(false); delete CAMPI.neve; if (acceso()) campo("vento"); } });
   setInterval(() => { if (!document.hidden) caricaN().catch(() => {}); }, 20 * MIN);
