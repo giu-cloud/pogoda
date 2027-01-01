@@ -44,3 +44,4 @@
 @media(max-width:599px){.mare .marchio{flex-flow:row wrap;align-items:center;justify-content:space-between;right:8px;gap:1px 6px}.mare .alto{display:contents}.mare .marchio .nome{flex:0 0 100%;white-space:nowrap}.mare .marchio .scala{order:2;margin:0}.mare .aree{order:3;margin-right:-4px;gap:2px}.mare .aree a{padding:7px 8px}}
 
 .leaflet-tooltip.riq{background:#08264D;color:#FBFBF8;border:0;border-radius:10px;padding:6px 11px;font-weight:600;font-size:13px;pointer-events:auto;cursor:pointer}.leaflet-tooltip.riq:before{display:none}
+@media(max-width:599px){.mare .marchio:has(.aree a:nth-child(3)) .scala em{display:none}.mare .marchio:has(.aree a:nth-child(3)) .scala span{min-width:0;padding:0 3px}.mare .aree:has(a:nth-child(3)){gap:0}.mare .aree:has(a:nth-child(3)) a{padding:7px 5px;font-size:12.5px}}
