@@ -97,7 +97,7 @@ def stato_nuovo(forma, Tsuolo=(6.0, 8.0, 9.0)):
     return {"I": z(), "L": z(), "d": z(), "Ts": z(), "alb": z(ALB_NUOVA), "H": np.stack([np.full(forma, float(h_suolo(np.array(t))), F) for t in Tsuolo]), "Tsup": z(Tsuolo[0])}
 
 
-def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, neve_mm=None):
+def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, neve_mm=None, cm_mm=None):
     """Avanza lo stato di un'ora. T aria (C), ur (%), prec (mm/h), vento (m/s), sw globale in piano (W/m2), kt_h = (clearness, seno del sole),
     fatt = luce diretta sul versante / in piano, nuvE = copertura efficace (0-1). Restituisce i centimetri di neve fresca caduti nell'ora."""
     I, L, d, Ts, alb, H, Tsup = (S[k] for k in ("I", "L", "d", "Ts", "alb", "H", "Tsup"))
@@ -118,7 +118,7 @@ def passo(S, T, ur, prec, vento, sw, kt_h, fatt, nuvE, terr, dt_s=3600, sub=4, n
     neve, pioggia = prec * fn, prec * (1 - fn)
     if neve_mm is not None:                                  # neve gia' decisa da chi chiama (mediana dei modelli)
         neve, pioggia = neve_mm, np.maximum(prec - neve_mm, 0)
-    fresca = neve * cm_per_mm(T) / 100                       # metri di neve fresca nell'ora
+    fresca = neve * (cm_per_mm(T) if cm_mm is None else cm_mm) / 100                       # metri di neve fresca nell'ora
     U = np.maximum(vento, .5)
     rho, hpa = 1.293 * 273.15 / TK * terr.aria, 1000 * terr.aria
     dts = dt_s / sub

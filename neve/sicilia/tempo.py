@@ -56,11 +56,21 @@ def salva(f, la, lo, z, T, c, **altro):
 
 # ---------------------------------------------------------------- ICON-2I
 IC = dict(T_2M="heightAboveGround-2", TD_2M="heightAboveGround-2", TOT_PREC="surface-0", CLCL="isobaricLayer-800", CLCT="surface-0", U_10M="heightAboveGround-10",
-          V_10M="heightAboveGround-10", ASWDIR_S="surface-0", ASWDIFD_S="surface-0", H_SNOW="surface-0")
+          V_10M="heightAboveGround-10", ASWDIR_S="surface-0", ASWDIFD_S="surface-0", H_SNOW="surface-0", SNOW_GSP="surface-0", GRAU_GSP="surface-0")
 
 
 def ic_url(c, v, liv):
     return f"{ph.IC}/{c:%Y%m%d%H}/{v}/ICON_2I_SURFACE_PRESSURE_LEVELS_{c:%Y%m%d%H}_{liv}.grib"
+
+
+TONDA = .4      # quota di neve tonda dove il modello non la dice (ECMWF, archivio della stagione): circa quella media di ICON-2I sui monti
+
+
+def quota_graupel(ne, gr):
+    """Parte tonda della precipitazione solida, su tre ore e circa 6 km; dove non cade niente di solido vale TONDA."""
+    from scipy.ndimage import uniform_filter
+    a, b = uniform_filter(ne, (3, 3, 3)), uniform_filter(gr, (3, 3, 3))
+    return np.where(a + b > .05, b / np.maximum(a + b, .05), TONDA)
 
 
 def ricorda_passato(cart, c):
@@ -77,7 +87,7 @@ def ricorda_passato(cart, c):
     t = np.concatenate([a[k] for a, _, k in pezzi])
     if not len(t):
         return
-    np.savez_compressed(g, la=v["la"], lo=v["lo"], z=v["z"], t=t, corsa=f"passato_{c:%Y%m%d_%H}", ore=np.ones(len(t), np.float32), **{k: np.concatenate([d[k][u] for _, d, u in pezzi]) for k in CAMPI})
+    np.savez_compressed(g, la=v["la"], lo=v["lo"], z=v["z"], t=t, corsa=f"passato_{c:%Y%m%d_%H}", ore=np.ones(len(t), np.float32), **{k: np.concatenate([d[k][u] for _, d, u in pezzi]) for k in CAMPI}, gr=np.concatenate([(d["gr"] if "gr" in d else np.full(d["T"].shape, TONDA, np.float16))[u] for _, d, u in pezzi]))
     print("passato:", len(t), "ore fino a", c)
 
 
@@ -102,7 +112,7 @@ def icon(cart):
         c -= dt.timedelta(hours=12)
     else:
         raise IOError("nessuna corsa ICON-2I")
-    if os.path.exists(f) and str(np.load(f)["corsa"]) == f"{c:%Y%m%d_%H}":
+    if os.path.exists(f) and str(np.load(f)["corsa"]) == f"{c:%Y%m%d_%H}" and "gr" in np.load(f):
         print("ICON-2I: gia' la corsa", c)
         return False
 
@@ -123,10 +133,13 @@ def icon(cart):
     sw = np.maximum(np.diff(sw, axis=0, prepend=sw[:1]), 0)
     tp = np.nan_to_num(S["TOT_PREC"])
     pr = np.maximum(np.diff(tp, axis=0, prepend=tp[:1]), 0)
+    # quanta della precipitazione solida e' neve tonda (graupel): in Sicilia, con l'aria fredda sul mare caldo, e' spesso piu' di meta', e fa meno centimetri
+    d1 = lambda x: np.maximum(np.diff(np.nan_to_num(x), axis=0, prepend=np.nan_to_num(x[:1])), 0)
+    gr = quota_graupel(d1(S["SNOW_GSP"]), d1(S["GRAU_GSP"]))
     k = slice(1, None)                                                            # l'istante zero non ha un'ora alle spalle
     salva(f, la, lo, z, T[1:], dict(T=S["T_2M"][k] - 273.15, Td=S["TD_2M"][k] - 273.15, pr=pr[k], low=np.clip(S["CLCL"][k], 0, 100), nuv=np.clip(S["CLCT"][k], 0, 100),
                                     ws=np.hypot(S["U_10M"], S["V_10M"])[k], kt=chiarezza(sw[k], T[1:], np.ones(len(T) - 1))),
-          corsa=f"{c:%Y%m%d_%H}", sd=(S["H_SNOW"][k][::6] * 100).astype(np.float32), ore=np.ones(len(T) - 1, np.float32))
+          corsa=f"{c:%Y%m%d_%H}", sd=(S["H_SNOW"][k][::6] * 100).astype(np.float32), ore=np.ones(len(T) - 1, np.float32), gr=gr[k].astype(np.float16))
     return True
 
 

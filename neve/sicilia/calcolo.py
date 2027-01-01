@@ -19,6 +19,7 @@ CAMPI = ("T", "Td", "pr", "low", "nuv", "ws", "kt")
 MISCELA = 6                 # ore in cui ICON-2I lascia il posto a ECMWF, per non vedere uno scalino
 QUOTA_MIN = 300             # sotto questa quota si calcola solo se e' in arrivo neve (vedi basse())
 VERSIONE = 1
+CM_TONDA = .4               # centimetri per millimetro d'acqua della neve tonda (circa 250 kg/m3); quella a fiocchi ne fa 1 o piu'
 minuti = lambda t: int((t - E0).total_seconds() // 60)
 da_minuti = lambda m: E0 + dt.timedelta(minutes=int(m))
 
@@ -50,6 +51,7 @@ class Fonte:
         s.nome, s.corsa = os.path.basename(f)[:-4], str(d["corsa"])
         s.la, s.lo, s.z, s.t = d["la"], d["lo"], d["z"].astype(np.float32), d["t"]
         s.F = {k: d[k].astype(np.float32) for k in CAMPI}
+        s.F["gr"] = d["gr"].astype(np.float32) if "gr" in d else np.full_like(s.F["T"], .4)      # parte tonda della neve (tempo.py)
         s.ore = d["ore"]
         s.gamma = np.array([pendenza(s.z, T) for T in s.F["T"]], np.float32)
 
@@ -70,8 +72,8 @@ class Fonte:
         w = 1.0 if s.t[q] == s.t[p] or m >= s.t[q] else float(np.clip((m - s.t[p]) / (s.t[q] - s.t[p]), 0, 1))
         g = float(s.gamma[p] * (1 - w) + s.gamma[q] * w)
         r = {}
-        for k in CAMPI:
-            x = s.F[k][q] if k == "pr" or w == 1.0 else s.F[k][p] * (1 - w) + s.F[k][q] * w
+        for k in CAMPI + ("gr",):
+            x = s.F[k][q] if k in ("pr", "gr") or w == 1.0 else s.F[k][p] * (1 - w) + s.F[k][q] * w
             x = x - g * s.z / 1000 if k == "T" else x + .002 * s.z if k == "Td" else x
             x = x.ravel()
             r[k] = sum(c * x[i] for i, c in W)
@@ -118,7 +120,7 @@ class Tempo:
         low, nuv = np.clip(v["low"], 0, 100), np.clip(v["nuv"], 0, 100)
         sen = float(np.mean([max(0, M.sole(*CENTRO, t - dt.timedelta(minutes=60 * (i + .5) / 4))[0]) for i in range(4)]))
         kt = np.clip(v["kt"], .02, .82)
-        return dict(T=T, ur=ur, pr=v["pr"], ws=np.maximum(v["ws"], 0), kt=kt, seno=sen, sw=kt * M.fuori_atmosfera(t) * sen,
+        return dict(T=T, ur=ur, pr=v["pr"], ws=np.maximum(v["ws"], 0), gr=np.clip(v["gr"], 0, 1), kt=kt, seno=sen, sw=kt * M.fuori_atmosfera(t) * sen,
                     nuvE=np.clip(low + .6 * np.maximum(0, nuv - low), 0, 100) / 100)
 
 
@@ -126,7 +128,7 @@ def passo(S, tempo, terr, t):
     v = tempo.ora(t)
     f, _ = terr.fattore(*CENTRO, t)
     a = lambda x: np.asarray(x, np.float32)
-    return M.passo(S, a(v["T"]), a(v["ur"]), a(v["pr"]), a(v["ws"]), a(v["sw"]), (a(v["kt"]), v["seno"]), a(f), a(v["nuvE"]), terr)
+    return M.passo(S, a(v["T"]), a(v["ur"]), a(v["pr"]), a(v["ws"]), a(v["sw"]), (a(v["kt"]), v["seno"]), a(f), a(v["nuvE"]), terr, cm_mm=a((1 - v["gr"]) * M.cm_per_mm(v["T"]) + v["gr"] * CM_TONDA))
 
 
 # ---------------------------------------------------------------- lavoro diviso fra i processori
