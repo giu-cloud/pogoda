@@ -1,0 +1,42 @@
+name: italia
+# La carta di tutta l'Italia di "vento e mare" (Giano, 1/1/2027): ICON-2I, ECMWF e onde. Base (una volta) nel ramo italia-base, dati nel ramo italia.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      rifai_base: {description: "rifare la base: no | si", default: "no"}
+permissions:
+  contents: write
+concurrency: italia
+env:
+  GH_TOKEN: ${{ github.token }}
+  ZONA: italia
+jobs:
+  giro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      RAMI: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy eccodes pillow rasterio scikit-image
+      - name: base, se manca
+        run: |
+          B="$RUNNER_TEMP/base"
+          git ls-remote --exit-code "$RAMI" italia-base >/dev/null && [ "${{ inputs.rifai_base }}" != si ] && { echo "base già fatta"; exit 0; }
+          mkdir -p "$B"; python3 phoenician/base.py "$B" terra nomi; cd "$B"; du -sh *
+          git init -q -b b && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Base della carta d'Italia" && git push -q -f "$RAMI" b:italia-base
+      - name: dati
+        run: |
+          D="$RUNNER_TEMP/dati"
+          git clone -q --depth 1 -b italia "$RAMI" "$D" 2>/dev/null || mkdir -p "$D"
+          rm -rf "$D/.git"
+          python3 phoenician/dati.py "$D"
+          du -sh "$D"/*; cd "$D"
+          git init -q -b b && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m "Dati $(date -u +%Y-%m-%dT%H:%MZ)" && git push -q -f "$RAMI" b:italia

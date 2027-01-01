@@ -42,3 +42,5 @@
 .una .zone#campi{top:calc(66px + env(safe-area-inset-top))!important}.una .bott{top:calc(112px + env(safe-area-inset-top))!important}
 /* telefono: il nome intero sulla prima riga, sotto la scala a sinistra e le aree a destra */
 @media(max-width:599px){.mare .marchio{flex-flow:row wrap;align-items:center;justify-content:space-between;right:8px;gap:1px 6px}.mare .alto{display:contents}.mare .marchio .nome{flex:0 0 100%;white-space:nowrap}.mare .marchio .scala{order:2;margin:0}.mare .aree{order:3;margin-right:-4px;gap:2px}.mare .aree a{padding:7px 8px}}
+
+.leaflet-tooltip.riq{background:#08264D;color:#FBFBF8;border:0;border-radius:10px;padding:6px 11px;font-weight:600;font-size:13px;pointer-events:auto;cursor:pointer}.leaflet-tooltip.riq:before{display:none}

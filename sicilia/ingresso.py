@@ -79,6 +79,17 @@ for cart, nome, h1, sotto, figura, che, link, altro in SITI:
 </html>''')
     print("ingresso:", nome)
 
+# la carta d'Italia: si monta solo quando i suoi dati ci sono (giro italia.yml); allora mare/ porta li'
+italia = False
+try:
+    urllib.request.urlopen(carta.GREZZO + "italia/indice.json", timeout=30).read(1)
+    urllib.request.urlopen(carta.GREZZO + "italia-base/costa_60.json", timeout=30).read(1)
+    carta.monta(os.path.join(sito, "mare", "italia"), "italia", "mare")
+    italia = True
+    print("italia: carta montata")
+except Exception as e:
+    print("italia: carta non montata:", type(e).__name__, e)
+
 # 1/1/2027 (Giano): un ingresso solo in forecast/, con Meteo e Vento e mare per ogni area. Se fallisce resta quello sopra.
 try:
     import portale
@@ -95,7 +106,7 @@ try:
             shutil.copy(os.path.join(sito, "mare", k + ".webp"), u)
             figure[k] = k + ".webp"
     if aree:
-        portale.scrivi(u, aree, figure, md5(os.path.join(u, "stile.css")))
+        portale.scrivi(u, aree, figure, md5(os.path.join(u, "stile.css")), italia)
         print("portale: scritto")
 except Exception as e:
     print("portale: non scritto:", type(e).__name__, e)

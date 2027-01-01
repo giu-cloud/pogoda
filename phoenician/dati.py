@@ -26,8 +26,8 @@ import numpy as np
 ZONA = os.environ.get("ZONA", "")   # "" = sud Italia (la pagina di sempre); "ligure" = Mar Ligure, Elba e Corsica del nord
 # ogni altra ZONA e' un'area della fabbrica: riquadro, release e maglie si ricavano dalla sua scheda (zone.py)
 import zone
-Z = zone.zona(ZONA) if ZONA and ZONA != "ligure" else None
-BOX = tuple(Z["box"]) if Z else {"ligure": (41.5, 45.3, 7.0, 12.9)}.get(ZONA, (35.0, 41.9, 7.7, 19.1))  # sud, nord, ovest, est: di serie da Lampedusa a Gaeta e Bari
+Z = zone.zona(ZONA) if ZONA not in ("", "ligure", "italia") else None
+BOX = tuple(Z["box"]) if Z else {"ligure": (41.5, 45.3, 7.0, 12.9), "italia": (35.0, 47.2, 6.0, 19.2)}.get(ZONA, (35.0, 41.9, 7.7, 19.1))  # sud, nord, ovest, est: di serie da Lampedusa a Gaeta e Bari
 NODI = 1.943844
 TS, TC = 64, 12
 UA = {"User-Agent": "Mozilla/5.0 (meteo; uso personale)"}
@@ -413,6 +413,9 @@ GRIGLIA_SIC = (np.round(np.arange(36.54, 38.9501, .01), 2), np.round(np.arange(1
 if ZONA == "ligure":
     NOSTRI = [("ph1", "alto-tirreno", "1km", "Phoenician 1 km", 30, 12, "1 km")]
 
+
+if ZONA == "italia":   # la carta di tutta l'Italia (1/1/2027): solo ICON-2I, ECMWF e onde, i riquadri portano alle aree
+    NOSTRI = []
 
 if Z:   # la maglia larga nostra e, se c'e', quella sotto il chilometro
     NOSTRI = [(k, re.escape(ZONA), zone.ris(km), "Phoenician " + zone.etichetta(km), mi, 12, zone.etichetta(km)) for k, km, mi in zip(("ph1", "kot"), Z["maglie"], Z["minuti"])]

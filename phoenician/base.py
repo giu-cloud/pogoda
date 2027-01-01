@@ -24,14 +24,16 @@ import numpy as np
 
 ZONA = os.environ.get("ZONA", "")   # "" = sud Italia; "ligure" = Mar Ligure, Elba e Corsica del nord
 import zone
-Z = zone.zona(ZONA) if ZONA and ZONA != "ligure" else None   # le altre ZONE sono aree della fabbrica (zone.py)
-S, N, W, E = Z["base"] if Z else (41.0, 46.0, 6.0, 14.0) if ZONA == "ligure" else (35.0, 42.0, 7.6, 19.2)
+Z = zone.zona(ZONA) if ZONA not in ("", "ligure", "italia") else None   # le altre ZONE sono aree della fabbrica (zone.py)
+S, N, W, E = Z["base"] if Z else (35.0, 48.0, 6.0, 20.0) if ZONA == "italia" else (41.0, 46.0, 6.0, 14.0) if ZONA == "ligure" else (35.0, 42.0, 7.6, 19.2)
 CARTE = "https://github.com/Phoenician-Meteo/shift-wrf/releases/download"
 PX = 512
 # dove si arriva piu' vicino col rilievo: (zoom delle tessere da 512 px) -> riquadro sud, nord, ovest, est
 FINI = {11: (37.4, 39.05, 11.8, 15.85), 12: (37.95, 38.32, 12.95, 13.72)}
 if ZONA == "ligure":
     FINI = {11: (42.1, 44.7, 8.0, 11.75), 12: (42.68, 42.9, 10.05, 10.47)}
+if ZONA == "italia":   # tutta Italia: il rilievo fino allo zoom 9, da vicino si passa alle aree
+    FINI = {k: (41.89, 41.91, 12.49, 12.51) for k in (10, 11, 12)}
 if Z:
     FINI = {11: tuple(Z["f11"]), 12: tuple(Z["f12"])}
 
@@ -463,7 +465,7 @@ CL = dict(CAPE=("K", 2), PT=("K", 1), PEN=("K", 3), ISL=("I", 2), ISLS=("I", 3),
 
 def nomi(usc):
     fuori = []
-    for paese in Z["paesi"] if Z else ("IT", "FR", "MC") if ZONA == "ligure" else ("IT", "MT", "TN"):
+    for paese in Z["paesi"] if Z else ("IT", "FR", "MC", "HR", "TN", "MT") if ZONA == "italia" else ("IT", "FR", "MC") if ZONA == "ligure" else ("IT", "MT", "TN"):
         z = zipfile.ZipFile(io.BytesIO(http(f"https://download.geonames.org/export/dump/{paese}.zip")))
         for r in z.read(f"{paese}.txt").decode().splitlines():
             c = r.split("\t")

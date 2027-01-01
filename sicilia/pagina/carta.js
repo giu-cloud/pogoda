@@ -52,3 +52,13 @@
     const [p, m] = b.children; p.onclick = () => map.zoomIn(1); m.onclick = () => map.zoomOut(1);
   });
 })();
+
+/* La carta d'Italia: i riquadri delle aree a circa 1 km, si toccano e si entra. */
+addEventListener("load", () => {
+  (PF.riquadri || []).forEach(([nome, s, n, o, e, via]) => {
+    const r = L.rectangle([[s, o], [n, e]], {color: "#08264D", weight: 2.5, fillColor: "#FBFBF8", fillOpacity: .08}).addTo(map);
+    r.bindTooltip(nome + " · 1 km ›", {permanent: true, direction: "center", interactive: true, className: "riq"});
+    const vai = x => { L.DomEvent.stopPropagation(x); location.href = via; };
+    r.on("click", vai); r.getTooltip().on("click", vai);
+  });
+});

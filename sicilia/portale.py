@@ -20,6 +20,8 @@ STILE = '''body.po{--blu:#08264D}
 .po .sotto{padding:22px 16px 0}.po .sotto .bot{border-color:var(--blu);color:var(--blu)}.po footer{margin-top:28px}
 '''
 
+ITALIA = '<a class="bot" href="../mare/italia/" style="margin-bottom:10px">Vento e mare: la carta di tutta l’Italia</a>'
+
 def _pagina(titolo, corpo, stile, su=""):
     return f'''<!doctype html>
 <html lang="it">
@@ -42,7 +44,7 @@ def _pagina(titolo, corpo, stile, su=""):
 </html>'''
 
 
-def scrivi(cartella, aree, figure, stile):
+def scrivi(cartella, aree, figure, stile, italia=False):
     """aree: (chiave, cartella, nome, riga, ha_meteo); figure: chiave -> nome del file già copiato in forecast/."""
     schede = ""
     for k, d, nome, riga, meteo in aree:
@@ -54,7 +56,7 @@ def scrivi(cartella, aree, figure, stile):
 <section class="intro"><p class="frase">Il tempo e il mare calcolati da un modello nostro, a circa un chilometro.</p>
 <p class="s2">Phoenician è un modello WRF che gira ogni mattina partendo dai dati del centro europeo (ECMWF, corsa delle 00 UTC) e calcola i primi tre giorni su una griglia di circa 1 km, dove coste, isole e monti cambiano il vento. Oltre i tre giorni e fuori dai riquadri si passa a ICON-2I e a ECMWF, e la pagina lo dice.</p></section>
 <div class="arie">{schede}</div>
-<section class="sotto"><a class="bot" href="routing/">Phoenician Weather Routing, l'app</a></section>
+<section class="sotto">{ITALIA if italia else ""}<a class="bot" href="routing/">Phoenician Weather Routing, l'app</a></section>
 </main>'''
     open(os.path.join(cartella, "index.html"), "w", encoding="utf-8").write(_pagina("Phoenician · Routing and Forecast", corpo, stile))
     r = '''<main><section class="intro"><h2>Phoenician Weather Routing</h2>

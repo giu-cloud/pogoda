@@ -40,6 +40,11 @@ SITI = {
                                  "Isola di Montecristo": ["Montecristo", 3], "Isola Pianosa": ["Pianosa", 2], "Isola di Giannutri": ["Giannutri", 2], "Punta Ala": ["Punta Ala", 3], "Punta Portofino": ["Portofino", 3],
                                  "Golfo di Genova": ["Golfo di Genova", 3], "Golfo della Spezia": ["Golfo della Spezia", 2], "Golfo Tigullio": ["Golfo del Tigullio", 2], "Golfo di Follonica": ["Golfo di Follonica", 2],
                                  "Golfe de Saint-Florent": ["Golfe de Saint-Florent", 2], "Golfe de Calvi": ["Golfe de Calvi", 2]}))}
+# 1/1/2027 (Giano): la carta di tutta l'Italia (ICON-2I ed ECMWF) in mare/italia/, con i riquadri delle aree precise da toccare. Dati: giro italia.yml
+SITI["italia"] = dict(nome="Italia", in_="in Italia", base="italia-base/", dati="italia/", zone={"italia": ("Italia", 36.2, 46.2, 7.2, 18.8)}, tess=(35, 48, 6, 20), memoria="pfita",
+                      titolo="Mare e vento in Italia", descr="Vento e onde su tutta l'Italia (ICON-2I ed ECMWF). Nei riquadri il modello Phoenician a circa 1 km.",
+                      pf=dict(limiti=[[35.0, 6.0], [47.2, 19.2]], fuori=[[32.5, 2.0], [49.5, 23.0]], costa=GREZZO + "italia-base/costa_60.json", tessere=[35, 48, 6, 20],
+                              fini=[[[41.89, 12.49], [41.91, 12.51]], [[41.89, 12.49], [41.91, 12.51]]], box=[35.0, 47.2, 6.0, 19.2], centro=[41.6, 12.4], utile=[36.2, 46.2, 7.2, 18.8]))
 MARE = [("sicilia", "sicilia"), ("ligure", "mar-ligure")]   # area, cartella dentro mare/
 
 
@@ -92,6 +97,8 @@ SFUMA = """function sfuma(F) {
 def monta(usc, area="sicilia", faccia="tempo"):
     """faccia tempo: sta in <area>/carta/; faccia mare: in mare/<area>/"""
     A = SITI[area]; ZONE = A["zone"]; mare = faccia == "mare"; sito = SITO[faccia]
+    if area == "italia":   # i riquadri: [nome, sud, nord, ovest, est, indirizzo]
+        A = dict(A, pf=dict(A["pf"], riquadri=[[SITI[k]["nome"], *SITI[k]["zone"][k][1:], f"../{d}/"] for k, d in MARE if k in SITI[k]["zone"]]))
     titolo = A["titolo"] if mare else f"La carta del tempo {A['in_']}"
     os.makedirs(usc, exist_ok=True)
     for f in ("leaflet.js", "leaflet.css", "fflate.js", "costa_60.json", "garamond.woff2", "garamond-i.woff2", "leaflet-LICENZA.txt"):
