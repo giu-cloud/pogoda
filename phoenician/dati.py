@@ -133,10 +133,11 @@ def scrivi(cart, chiave, corsa, lat, lon, tempi, gruppi, nome, radi=False, **ext
     return dict(nome=nome, corsa=corsa, t=[int((x - dt.datetime(1970, 1, 1)).total_seconds() // 60) for x in tempi],
                 gruppi={g: list(v) for g, v in gruppi.items()}, livelli=livelli, ts=TS, tc=TC,
                 box=[round(float(lat[0]), 4), round(float(lat[-1]), 4), round(float(lon[0]), 4), round(float(lon[-1]), 4)],
-                **({"tmpx": riepilogo(lat, lon, gruppi["a"]["tmp"])} if "tmp" in gruppi.get("a", {}) else {}), **extra)
+                **({"tmpx": riepilogo(lat, lon, gruppi["a"]["tmp"])} if "tmp" in gruppi.get("a", {}) else {}),
+                **({"nevx": riepilogo(lat, lon, np.nan_to_num(gruppi["a"]["nev"]) >= .2)} if "nev" in gruppi.get("a", {}) else {}), **extra)
 
 
-SCALE = dict(pre=(10, 1000), tem=(10, 0), pio=(20, 0), nub=(1, 0), cape=(1, 0), tmp=(1, 0), hs=(100, 0), dir=(1, 0), per=(10, 0),
+SCALE = dict(pre=(10, 1000), tem=(10, 0), pio=(20, 0), nev=(20, 0), nub=(1, 0), cape=(1, 0), tmp=(1, 0), hs=(100, 0), dir=(1, 0), per=(10, 0),
              pic=(5, 0), hx=(20, 0), hw=(20, 0), dw=(.2, 0), pw=(4, 0), h1=(20, 0), d1=(.2, 0), p1=(4, 0), h2=(20, 0), d2=(.2, 0), p2=(4, 0))
 
 
@@ -154,7 +155,7 @@ def riepilogo(la, lo, z):
     """per ogni istante il livello piu' alto dentro l'area del sito (Sicilia o Mar Ligure): la carta dice quando sono i prossimi"""
     s, n, o, e = Z["riquadro"] if Z else {"ligure": (42.2, 44.75, 7.5, 12.4)}.get(ZONA, (36.4, 38.95, 11.7, 15.9))
     la, lo = np.asarray(la), np.asarray(lo)
-    return [int(x) for x in z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)].max(axis=(1, 2))]
+    return [max(-1, int(x)) for x in z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)].max(axis=(1, 2))]   # -1 = a quell'ora il dato non c'e'
 
 
 def temporali_ecmwf(cape, pio):
@@ -179,6 +180,53 @@ def temporali_icon(lpi, pio, raf):
         z[t][(l >= 15) & (p >= 10)] = 3
         z[t][(l >= 3) & (r * NODI >= 40)] = 3
     return z
+
+
+# ---------------------------------------------------------------- pioggia, neve, nubi e temporali del modello nostro (1/1/2027)
+# Dai file meteo_phoenician_*.grb2 (shift-wrf, strumenti/meteo_grib.py), stessa griglia del vento, ore intere, "nell'ora che finisce".
+METEO = {(1, 8): "pr", (1, 15): "neve", (1, 75): "graupel", (6, 1): "nubi", (16, 5): "dbz", (2, 9): "su"}
+
+
+def temporali_nostri(dbz, su_, raf):
+    """dbz = riflettivita' massima nella colonna e nell'ora, su_ = vento verso l'alto piu' forte nell'ora (m/s), raf m/s. Soglie nostre
+    NON tarate su misure. Come per ICON si guarda il massimo entro circa 10 km."""
+    from scipy.ndimage import maximum_filter
+    yy, xx = np.ogrid[-4:5, -4:5]
+    disco = yy * yy + xx * xx <= 18   # tondo, non quadrato: le celle sulla carta non diventano piastrelle
+    d, w, r = (maximum_filter(np.nan_to_num(x), footprint=disco) for x in (dbz, su_, raf))
+    z = np.zeros(d.shape, np.int16)
+    z[(d >= 40) & (w >= 5)] = 1
+    z[(d >= 45) & (w >= 8)] = 2
+    z[((d >= 52) & (w >= 12)) | ((z >= 2) & (r * NODI >= 40))] = 3
+    return z
+
+
+def meteo_nostri(T, met, forma, raffica):
+    """i campi di pagina agli istanti T; {} se i dati del modello non coprono la maggior parte della previsione (allora restano ICON ed ECMWF)"""
+    vuoto = np.full(forma, np.nan, np.float32)
+    ora_ = lambda t: t if t.minute == 0 else t.replace(minute=0) + dt.timedelta(hours=1)
+    def S(nome):
+        return np.stack([met.get(ora_(t), {}).get(nome, vuoto) for t in T])
+    def c_e(nome):
+        a = met
+        return sum(nome in a.get(ora_(t), {}) and a[ora_(t)][nome].shape == forma for t in T) > .6 * len(T)
+    for h in met.values():
+        for k in [k for k, x in h.items() if x.shape != forma]:
+            del h[k]
+    out = {}
+    if c_e("pr"):
+        out["pio"] = S("pr")
+    if c_e("nubi"):
+        out["nub"] = S("nubi")
+    if c_e("neve"):
+        n = S("neve"); g = np.nan_to_num(S("graupel"))
+        out["nev"] = np.maximum(n - 0.6 * np.minimum(g, n), 0)   # cm nell'ora: 1 cm per mm d'acqua, la neve tonda 0,4
+    if c_e("dbz") and c_e("su"):
+        d, w = S("dbz"), S("su")
+        z = np.stack([temporali_nostri(d[i], w[i], raffica[i]) for i in range(len(T))]).astype(np.float32)
+        z[~np.isfinite(d).any(axis=(1, 2))] = np.nan
+        out["tmp"] = z
+    return out
 
 
 # ---------------------------------------------------------------- ECMWF
@@ -508,13 +556,14 @@ def nostri(cart, vecchi, tmp):
             if not usati:
                 raise IOError("nessun file")
             import hashlib
-            firma = hashlib.md5("|".join(n + nomi[n] for _, _, n in usati).encode() + b"cuci3").hexdigest()[:6]
+            firma = hashlib.md5("|".join(n + nomi[n] + nomi.get("meteo_" + n, "") for _, _, n in usati).encode() + b"cuci3meteo1").hexdigest()[:6]
             cid = f"{corse[-1]}_{firma}"
             if vecchi.get(k, {}).get("corsa") == cid:
                 fuori[k] = vecchi[k]
                 continue
             q = os.path.join(tmp, k)
             os.makedirs(q, exist_ok=True)
+            met = {}
             ist, griglia, da, altro = {}, None, {}, {}   # altro: quello che i pezzi piu' recenti hanno coperto (serve alle giunte)
             NZ = {(2, 2): "u", (2, 3): "v", (2, 22): "g", (3, 1): "p", (0, 0): "t2"}
             for c, h, n in usati:   # dalla corsa piu' vecchia: le piu' recenti prendono il posto
@@ -533,6 +582,22 @@ def nostri(cart, vecchi, tmp):
                     ist.setdefault(t, {})[z] = (c, x, la.shape + lo.shape)
                     da[t] = (c, h)
                 os.remove(os.path.join(q, n))
+                mn = "meteo_" + n
+                if mn not in nomi:
+                    continue
+                try:   # se il file meteo e' rotto il vento si pubblica lo stesso
+                    gh("release", "download", REL, "-R", RIF, "-p", mn, "-D", q, "--clobber")
+                    for m, la, lo, x in messaggi(open(os.path.join(q, mn), "rb").read()):
+                        nm = METEO.get((m["cat"], m["num"]))
+                        if not nm:
+                            continue
+                        t = m["rif"] + dt.timedelta(minutes=int(m["minuti"]) * (60 if m["unita"] == 1 else 1))
+                        if "_sic-1200_" in n:
+                            x = su(la, lo, x, *GRIGLIA_SIC).astype(np.float32)
+                        met.setdefault(t, {})[nm] = x
+                    os.remove(os.path.join(q, mn))
+                except Exception as e:
+                    print(mn, "non letto:", type(e).__name__, e, flush=True)
             la, lo, _ = griglia
             forma = la.shape + lo.shape
             ora = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(hours=9)
@@ -548,7 +613,13 @@ def nostri(cart, vecchi, tmp):
             g = np.fmax(g, np.hypot(u, v)); print(nome, "giunte cucite:", ng, flush=True)
             if any("_sic-1200_" in n for c, _, n in usati if c == corse[-1]):
                 nome, maglia = "Phoenician 1,2 km", "1,2 km"
-            fuori[k] = scrivi(cart, k, cid, la, lo, T, {"v": dict(u=u, v=v, g=g), "a": dict(pre=p / 100, tem=t2 - 273.15)}, nome,
+            altri = {}
+            try:
+                altri = meteo_nostri(T, met, forma, g)
+            except Exception as e:
+                print(nome, "campi meteo non usati:", type(e).__name__, e, flush=True)
+            print(nome, "campi meteo:", ", ".join(altri) or "nessuno", flush=True)
+            fuori[k] = scrivi(cart, k, cid, la, lo, T, {"v": dict(u=u, v=v, g=g), "a": dict(pre=p / 100, tem=t2 - 273.15, **altri)}, nome,
                               maglia=maglia, corse=[da[t][0] for t in T])
         except Exception as e:
             print(nome, "NON aggiornato:", type(e).__name__, e, flush=True)

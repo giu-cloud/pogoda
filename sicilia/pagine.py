@@ -179,7 +179,7 @@ class Sito:
         mm = lambda m: f"{m // 60}:{m % 60:02d}"
         testa, cerca = testata(f"{l['n']}: meteo ora per ora · Phoenician Forecast", f"{l['n']}, {num(o['T'])}°. {fr}", r)
         m1, m2 = MODELLI[o["src"]], MODELLI["icon"]
-        fonte = m1 if o["src"] != "ph1" else f"{m1} per vento e temperatura, ICON-2I per pioggia e nuvole"
+        fonte = m1 if o["src"] != "ph1" or self.s.fonte_pioggia[i0][i] == "ph1" else f"{m1} per vento e temperatura, ICON-2I per pioggia e nuvole"
         sx = f'''<section class="adesso" id="c">
 <div class="riga" style="align-items:flex-start"><div><h1>{e(l["n"])}</h1><div class="s2" style="margin-top:4px">{e(self.prov(l))} · {l["q"]} m sul mare · {data_lunga(self.adesso)}</div></div>
 <button class="tondo" id="stella" data-n="{e(l["n"])}" data-a="{l["a"]}" aria-pressed="false" aria-label="Aggiungi ai tuoi posti"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7B2D5B" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button></div>
@@ -343,8 +343,8 @@ class Sito:
         self.scrivi("come-funziona", f'''{testa}
 <main id="c" style="max-width:680px;margin:0 auto">
 <section style="padding-top:10px"><h1>Come funziona</h1>
-<p><b>Il vento e la temperatura</b> dei primi giorni vengono da Phoenician, un modello meteorologico che gira ogni giorno con una maglia di circa 1 km su due aree, la Sicilia e il Mar Ligure, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
-<p><b>Pioggia, nuvole, umidità e temporali</b> per ora vengono da ICON-2I, il modello italiano a 2 km (72 ore). Dal terzo o quarto giorno tutto viene da ECMWF, che ha meno dettaglio. In fondo a ogni pagina, in «Tutti i numeri», c’è scritto il modello usato ora per ora.</p>
+<p><b>Vento, temperatura, pioggia, neve, nuvole e temporali</b> dei primi giorni vengono da Phoenician, un modello meteorologico che gira ogni giorno con una maglia di circa 1 km su due aree, la Sicilia e il Mar Ligure, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
+<p><b>Umidità e sole</b> vengono da ICON-2I, il modello italiano a 2 km (72 ore), che subentra anche dove Phoenician non arriva. Dal terzo o quarto giorno tutto viene da ECMWF, che ha meno dettaglio. In fondo a ogni pagina, in «Tutti i numeri», c’è scritto il modello usato ora per ora.</p>
 <p><b>La temperatura</b> è corretta per la quota vera del paese: 6,5 gradi ogni 1.000 metri di differenza con la quota del modello.</p>
 <p><b>Le frasi e i consigli</b> li scrive un motore di regole, sempre uguale, non un’intelligenza artificiale che improvvisa. I consigli sono stime: chi va in mare o in montagna guardi anche i bollettini ufficiali.</p></section>
 <section><h2>Le soglie</h2><p class="s2" style="margin:0">Quando un valore supera una di queste soglie compare in «Da sapere oggi», con una, due o tre tacche. Sono scelte nostre, ancora da tarare.</p>

@@ -3,7 +3,7 @@
 const ORDINE = ["kot", "ph1", "ph3", "icon", "ecmwf"];
 const MOD = {kot: {n: "Kothon", l: "Kothon 333 m", c: "#e8b04f"}, ph1: {n: "Phoen. 1 km", l: "Phoenician 1 km", c: "#6fb583"}, ph3: {n: "Phoen. 3 km", l: "Phoenician 3 km", c: "#82b4d6"},
   icon: {n: "ICON-2I", l: "ICON-2I", c: "#d98f7a"}, ecmwf: {n: "ECMWF", l: "ECMWF", c: "#a79cc4"}};
-const CAMPI = {vento: ["Vento", "v"], raffica: ["Raffica", "v"], pioggia: ["Pioggia", "a", "pio"], temporali: ["Temporali", "a", "tmp"], temperatura: ["Temperatura", "a", "tem"], nubi: ["Nuvole", "a", "nub"], onde: ["Onde", "o"]};
+const CAMPI = {vento: ["Vento", "v"], raffica: ["Raffica", "v"], pioggia: ["Pioggia", "a", "pio"], nevica: ["Neve che cade", "a", "nev"], temporali: ["Temporali", "a", "tmp"], temperatura: ["Temperatura", "a", "tem"], nubi: ["Nuvole", "a", "nub"], onde: ["Onde", "o"]};
 /* le onde: altezza, direzione, periodo di quello che si guarda. Mare vivo, mare lungo e creste in movimento solo dove la pagina li chiede (PF.onde) */
 const ONDA = {onde: ["hs", "dir", "per"], vivo: ["hw", "dw", "pw"], lungo: ["h1", "d1", "p1"], periodo: ["hs", "dir", "per"]};
 if (PF.onde) Object.assign(CAMPI, {vivo: ["Mare vivo", "m", "hw"], lungo: ["Mare lungo", "m", "h1"], periodo: ["Periodo dell'onda", "o", "per"]});
@@ -27,6 +27,7 @@ const WINDY = [[0, [98, 113, 183]], [1, [57, 97, 159]], [3, [74, 148, 169]], [5,
 const LUT = {
   vento: mk(WINDY, 512, 70),
   pioggia: mk([[0, [120, 170, 220], 0], [.1, [120, 170, 220], 0], [.3, [128, 180, 226], .75], [1, [84, 144, 212]], [3, [46, 96, 190]], [8, [58, 52, 160]], [15, [130, 44, 160]], [30, [200, 40, 110]]], 600, 30),
+  nevica: mk([[0, [170, 150, 230], 0], [.05, [170, 150, 230], 0], [.15, [196, 180, 240], .8], [.5, [160, 136, 224]], [1, [126, 96, 204]], [2, [104, 64, 180]], [5, [150, 40, 150]], [10, [196, 32, 110]]], 600, 10),
   temporali: mk([[0, [240, 200, 60], 0], [.5, [240, 200, 60], 0], [1, [243, 205, 78], .75], [2, [235, 130, 40], .92], [3, [190, 28, 48]]], 128, 3),
   nubi: mk([[0, [255, 255, 255], 0], [10, [250, 250, 250], .05], [60, [232, 236, 240], .75], [100, [178, 188, 198], .92]], 128, 100),
   onde: mk([[0, [122, 178, 214]], [.5, [84, 158, 186]], [1, [70, 150, 120]], [1.5, [106, 172, 84]], [2.2, [196, 176, 70]], [3, [206, 122, 56]], [4, [182, 62, 70]], [6, [128, 50, 128]]], 256, 6),
@@ -42,7 +43,7 @@ LUT.fasce = (() => { const n = 701, a = new Uint8ClampedArray(n * 4); for (let i
 const fasce = () => S.fasce && (S.campo === "vento" || S.campo === "raffica");
 const lut = () => LUT[fasce() ? "fasce" : S.campo === "raffica" ? "vento" : S.campo];
 const colore = (l, v) => { const i = Math.max(0, Math.min(l.n - 1, Math.round((v - l.min) / l.max * (l.n - 1)))) * 4; return `rgb(${l.a[i]},${l.a[i + 1]},${l.a[i + 2]})`; };
-const SCALE = {vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], pioggia: [[.5, 1, 3, 8, 15, 30], "mm/h"], onde: [[.5, 1, 1.5, 2, 3, 4], "m"], temperatura: [[0, 5, 10, 15, 20, 25, 30], "°C"], nubi: [[25, 50, 75, 100], "%"], temporali: [["possibili", "probabili", "forti"], ""]};
+const SCALE = {vento: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], raffica: [[0, 5, 10, 15, 20, 25, 30, 40], "nodi"], pioggia: [[.5, 1, 3, 8, 15, 30], "mm/h"], nevica: [[.2, .5, 1, 2, 5], "cm/h"], onde: [[.5, 1, 1.5, 2, 3, 4], "m"], temperatura: [[0, 5, 10, 15, 20, 25, 30], "°C"], nubi: [[25, 50, 75, 100], "%"], temporali: [["possibili", "probabili", "forti"], ""]};
 
 if (PF.onde) Object.assign(SCALE, {onde: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], vivo: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], lungo: [[.5, 1, 1.5, 2, 3, 4, 6], "m"], periodo: [[3, 5, 7, 9, 11, 13], "s"]});
 
@@ -96,6 +97,7 @@ function leggi(F, n, lat, lon) {   // bilineare; NaN fuori
   const fj = (lat - F.L.lat0) / F.L.dlat - F.j0, fi = (lon - F.L.lon0) / F.L.dlon - F.i0;
   if (fj < -.5 || fi < -.5 || fj > F.NJ - .5 || fi > F.NI - .5) return NaN;
   const j = Math.max(0, Math.min(F.NJ - 2, Math.floor(fj))), i = Math.max(0, Math.min(F.NI - 2, Math.floor(fi))), b = Math.max(0, Math.min(1, fj - j)), a = Math.max(0, Math.min(1, fi - i)), o = F.out[n], q = j * F.NI + i;
+  if (!o) return NaN;   // la finestra di questo modello non ha il campo chiesto
   return VICINO[n] ? o[(b > .5 ? q + F.NI : q) + (a > .5 ? 1 : 0)] : (1 - b) * ((1 - a) * o[q] + a * o[q + 1]) + b * ((1 - a) * o[q + F.NI] + a * o[q + F.NI + 1]);
 }
 function finestraVista(k, g, v, tt) {
@@ -118,6 +120,7 @@ tela.campo = new Tela("campo", v => {
   if (g === "v") FV = F; else if (g === "a") FV = finestraVista(mod, "v", v, t); else { FV = F; FV.onda = ONDA[S.campo]; }
   const P = fasce() ? 2 : 4, w = Math.ceil(v.W / P), h = Math.ceil(v.H / P), im = new ImageData(w, h), d = im.data, l = lut(), sx = (l.n - 1) / l.max;
   const ci = new Int16Array(w), ca = new Float32Array(w), {NI, NJ, out} = F, U = out.u, V = out.v, X = g === "v" ? out.g : out[nome || "hs"], raf = S.campo === "raffica";
+  if (!X) return;   // il modello scelto non ha questo campo
   for (let a = 0; a < w; a++) { const f = (v.lonDi((a + .5) * P) - F.L.lon0) / F.L.dlon - F.i0; if (f < -.5 || f > NI - .5) { ci[a] = -1; continue; } ci[a] = Math.max(0, Math.min(NI - 2, Math.floor(f))); ca[a] = Math.max(0, Math.min(1, f - ci[a])); }
   for (let b = 0; b < h; b++) {
     const f = (v.latDi((b + .5) * P) - F.L.lat0) / F.L.dlat - F.j0; if (f < -.5 || f > NJ - .5) continue;
@@ -433,7 +436,7 @@ Q("b-graf").onclick = () => { const a = Q("pan").classList.toggle("aperto"); Q("
 let PRIMA = {}, partita = false, scelto = null; try { PRIMA = JSON.parse(localStorage.pf2 || "{}") || {}; } catch (e) {}
 const salva = () => { if (!partita) return; const c = map.getCenter(); try { localStorage.pf2 = JSON.stringify({campo: S.campo, mod: scelto, gmod, c: [+c.lat.toFixed(4), +c.lng.toFixed(4)], z: +map.getZoom().toFixed(2), p: segnato ? [+punto.lat.toFixed(4), +punto.lon.toFixed(4)] : null, t: Math.abs(t - Date.now() / MIN) > 30 ? Math.round(t) : 0, quando: Date.now(), rilievo: S.rilievo, carta: S.carta, fondali: S.fondali, fari: S.fari, rotte: S.rotte, zone: S.zone, stile: S.stile, isobare: S.isobare, fasce: S.fasce, onda: S.onda, extra: [...extra]}); } catch (e) {} };
 function strati() {
-  const ha = k => ONDA[k] ? !!IDX.modelli.onde?.gruppi[CAMPI[k][1]] : true;
+  const ha = k => ONDA[k] ? !!IDX.modelli.onde?.gruppi[CAMPI[k][1]] : k !== "nevica" || Object.values(IDX.modelli).some(m => m.gruppi.a?.includes("nev"));
   const sw = (k, n, on, dis, sub) => `<button class="voce" role="switch" data-s="${k}" aria-checked="${!!on}" ${dis ? "disabled" : ""}><span>${n}${sub ? `<small>${sub}</small>` : ""}</span><i></i></button>`;
   Q("strati-c").innerHTML = `<h3>Colore sulla carta</h3><div class="campi" role="radiogroup">${Object.keys(CAMPI).filter(ha).map(k => `<button role="radio" data-c="${k}" aria-checked="${k === S.campo}">${CAMPI[k][0]}</button>`).join("")}</div>
   ${PF.onde ? `<h3>Onde</h3>${sw("creste", "Onde in movimento", S.onda === "creste", false, "se no frecce ferme")}` : ""}<h3>Vento</h3>${sw("fasce", "Fasce di colore", S.fasce, S.campo !== "vento" && S.campo !== "raffica", "colori netti, anche sulla terra")}${sw("scie", "Scie animate", S.stile === "particelle")}${sw("frecce", "Frecce", S.stile === "frecce")}${sw("isobare", "Isobare", S.isobare)}
@@ -443,7 +446,7 @@ function strati() {
 }
 function campo(k) {
   S.campo = k; const c = CAMPI[k];
-  if (c[1] === "a" && !IDX.modelli[mod].gruppi.a?.includes(c[2])) { const z = ["icon", "ecmwf"].find(q => IDX.modelli[q] && istanti(q, t)) || "ecmwf"; const n = mod; scegli(z, true); S.campo = k; const a = Q("avviso"); scala(); oraTesto(); ridisegna(true); a.innerHTML = `<span>${c[0]}: ${MOD[n].l} non ce l'ha, vedi ${MOD[z].l}</span>`; a.classList.add("on"); setTimeout(avvisa, 4500); return; }
+  if (c[1] === "a" && !IDX.modelli[mod].gruppi.a?.includes(c[2])) { const ce = q => IDX.modelli[q]?.gruppi.a?.includes(c[2]), z = ["ph1", "icon", "ecmwf"].find(q => ce(q) && istanti(q, t)) || ["ph1", "icon", "ecmwf"].find(ce) || "ecmwf"; const n = mod; scegli(z, true); S.campo = k; const a = Q("avviso"); scala(); oraTesto(); ridisegna(true); a.innerHTML = `<span>${c[0]}: ${MOD[n].l} non ce l'ha, vedi ${MOD[z].l}</span>`; a.classList.add("on"); setTimeout(avvisa, 4500); return; }
   scala(); oraTesto(); ridisegna(true); pulisciScie(); avvisa(); SB.k = "";
 }
 function aggiorna() { Q("b-rilievo").setAttribute("aria-pressed", S.rilievo); Q("b-carta").setAttribute("aria-pressed", S.carta); accendi(); pulisciScie(); ridisegna(true); if (!S.carta) Q("scheda").hidden = true; salva(); }
@@ -453,7 +456,7 @@ Q("b-strati").onclick = () => { strati(); apri("strati", true); };
 Q("b-info").onclick = () => {
   Q("info-c").innerHTML = `<img src="logo.png" alt="Pistrice Sailing"><p><b>Phoenician e Kothon sono modelli sperimentali</b>, calcolati partendo da ECMWF. Vanno confrontati con gli altri e con quello che si vede in mare: non sostituiscono i bollettini ufficiali.</p>
   <p>La carta nautica è un ausilio, non una carta ufficiale: i segnalamenti vengono da volontari e possono mancare o essere vecchi.</p>
-  <p>I temporali sono una stima ricavata da ECMWF (energia dell'aria e pioggia) e da ICON-2I (indice dei fulmini), con soglie nostre non ancora tarate.</p>
+  <p>I temporali sono una stima ricavata dal modello che si guarda: Phoenician (intensità della nube e vento verso l'alto), ICON-2I (indice dei fulmini) o ECMWF (energia dell'aria e pioggia), con soglie nostre non ancora tarate. La neve che cade è solo di Phoenician.</p>
   <p>Vento in nodi a 10 metri; direzione da cui viene. Ore italiane. Vicino a terra le onde valgono per il largo.</p>
   <p><b>Fonti.</b> ECMWF dati aperti (CC BY 4.0). Onde: E.U. Copernicus Marine Service Information, modello del Mediterraneo a 4 km. ICON-2I: Agenzia ItaliaMeteo e Arpae, via MeteoHub (CC BY 4.0). Fondali: EMODnet Bathymetry (CC BY 4.0). Segnalamenti, traghetti e zone: © OpenStreetMap contributors (ODbL). Rilievo: Copernicus DEM GLO-30, © DLR e Airbus, fornito da Unione europea ed ESA. Costa: GSHHG e Copernicus DEM. Nomi: GeoNames (CC BY 4.0). Mappa: Leaflet.</p>
   <p>Dati letti ${fO.format(new Date(IDX.fatto))}.</p><p class="motto">I like the shape of the sail</p><p>Crafted by Giuseppe Ferrarella</p>`; apri("info", true);

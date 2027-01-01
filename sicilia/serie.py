@@ -4,7 +4,7 @@
   python3 sicilia/serie.py CARTELLA_DATI EXTRA.npz       scarica umidita', sole e neve che nei pezzetti non ci sono (solo a corsa nuova)
 
 Riga h (ora italiana): temperatura, vento e nuvole alle h; pioggia, raffica e temporali fra le h e le h+1.
-Vento, raffica e temperatura: Phoenician 1 km finche' c'e', poi ICON-2I, poi ECMWF. Pioggia, nuvole, umidita', sole, temporali: ICON-2I poi ECMWF."""
+Vento, raffica e temperatura: Phoenician 1 km finche' c'e', poi ICON-2I, poi ECMWF. Pioggia, nuvole, temporali: Phoenician finche' ha i suoi file meteo (dal 2/1/2027), poi ICON-2I, poi ECMWF. Umidita' e sole: ICON-2I poi ECMWF."""
 import datetime as dt
 import gzip
 import json
@@ -251,6 +251,8 @@ def taglia(s):
         raise SystemExit(f"serie: nessun dato per l'ora corrente ({s.adesso:%d/%m %H:%M} UTC); restano le pagine di prima")
     s.d = {k: a[h0:] for k, a in s.d.items()}
     s.ore, s.ore_utc, s.fonte = s.ore[h0:], s.ore_utc[h0:], s.fonte[h0:]
+    if hasattr(s, "fonte_pioggia"):
+        s.fonte_pioggia = s.fonte_pioggia[h0:]
     for m in s.mare.values():
         for k in m:
             if k != "acqua":
@@ -308,7 +310,11 @@ def serie(cart, extra, ora=None):
     for k, d in D.items():
         V[k].update(T=ist(k, d["tem"]) + GRAD * (Z[k] - q), u=ist(k, d["u"]), v=ist(k, d["v"]), g=dopo(k, d["g"], True), p=ist(k, d["pre"]))
         if "pio" in d:
-            V[k].update(pio=dopo(k, d["pio"]), nub=ist(k, d["nub"]), tmp=dopo(k, d["tmp"], True))
+            V[k]["pio"] = dopo(k, d["pio"])
+        if "nub" in d:
+            V[k]["nub"] = ist(k, d["nub"])
+        if "tmp" in d:
+            V[k]["tmp"] = dopo(k, d["tmp"], True)
     sw = dopo("ec", x["e_sw"]); nub_e = V["ec"]["nub"] / 100
     V["icon"].update(ur=ist("icon", x["i_ur"]), sd=dopo("icon", x["i_sd"]), sf=dopo("icon", x["i_sf"]), tg=ist("icon", x["i_tg"]) + GRAD * (Z["icon"] - q),
                      ns=ist("icon", x["i_ns"]))
@@ -336,9 +342,11 @@ def serie(cart, extra, ora=None):
         if k == "u":
             s.fonte = f
     for k in ("pio", "nub", "tmp", "ur", "sd", "sf", "tg", "ns"):
-        d[k], f = primo(k, "icon", "ec")
+        d[k], f = primo(k, "ph1", "icon", "ec")
         if k == "pio":
             s.fonte_pioggia = f
+        if k == "nub":
+            nub_nostre = f == "ph1"
     d["w"] = np.hypot(d["u"], d["v"])
     d["dir"] = np.degrees(np.arctan2(-d["u"], -d["v"])) % 360        # da dove viene
     d["g"] = np.fmax(d["g"], d["w"])
@@ -376,7 +384,7 @@ def serie(cart, extra, ora=None):
     si = np.sin(np.radians(np.maximum(mez, 1)))
     chiaro = 1098 * si * np.exp(-.057 / si)
     vela = np.clip(100 * (1 - (d["sd"] + d["sf"]) / chiaro) / .7, 0, 100)
-    d["nub"] = np.where((mez > 12) & np.isfinite(vela), np.minimum(d["nub"], vela), d["nub"])
+    d["nub"] = np.where((mez > 12) & np.isfinite(vela) & ~nub_nostre, np.minimum(d["nub"], vela), d["nub"])   # il sole di ICON non corregge le nuvole nostre
     d["alt"] = alt
     s.pezzi, s.mezzanotte = M, m0
     taglia(s)
