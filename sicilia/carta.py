@@ -132,7 +132,7 @@ def monta(usc, area="sicilia", faccia="tempo"):
     if mare:
         # con due aree si passa dall'una all'altra; da tre in su la riga non basta e si torna all'ingresso
         vie = "".join(f'<a href="../{d}/" target="_top"{" aria-current=true" if k == area else ""}>{SITI[k]["nome"]}</a>' for k, d in MARE) if len(MARE) < 3 else f'<a href="./" aria-current="true">{A["nome"]}</a><a href="../" target="_top">Altre aree</a>'
-        testa = ('<a href="../" target="_top" class="nome">Phoenician Forecast <i>vento e mare</i></a><span class="aree">' + vie + "</span>")
+        testa = ('<a href="../" target="_top" class="nome">Phoenician Forecast <i>vento e mare</i></a><span class="aree">' + ('' if len(MARE) >= 3 else f'<a href="../italia/" target="_top"{" aria-current=true" if area == "italia" else ""}>Italia</a>') + vie + "</span>")
         riga = '<nav class="zone" id="zone" aria-label="Zone">' + "".join(f'<a href="{"./" if k == area else k + "/"}" data-z="{k}">{v[0]}</a>' for k, v in ZONE.items()) + "</nav>" if len(ZONE) > 1 else ""
         riga += '\n  <nav class="zone" id="campi" aria-label="Che cosa guardare">' + "".join(f'<button data-k="{k}">{n}</button>' for k, n in CAMPI_M) + "</nav>"
     else:
