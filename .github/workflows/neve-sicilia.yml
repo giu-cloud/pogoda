@@ -46,6 +46,19 @@ jobs:
             git add -A && git commit -q -m "Neve $(date -u +%Y-%m-%dT%H:%MZ)"
             git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $2:$2
           done
+  collaudo:
+    if: github.event.inputs.cosa == 'collaudo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - run: pip install --quiet playwright && playwright install --with-deps chromium
+      - run: python3 neve/sicilia/collaudo.py "$RUNNER_TEMP/s"
+      - if: always()
+        run: |
+          cd "$RUNNER_TEMP/s" && git init -q -b neve-sicilia-collaudo && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+          git add -A && git commit -q -m collaudo && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" neve-sicilia-collaudo:neve-sicilia-collaudo
   sonda:
     if: github.event.inputs.cosa == 'sonda'
     runs-on: ubuntu-latest
