@@ -76,9 +76,9 @@ def main():
         subprocess.run([sys.executable, os.path.join(RADICE, "sicilia", "ingresso.py"), SITO], check=False, timeout=180)
     except Exception as e:
         print("sicilia: pagine non disponibili:", e)
-    # neve al suolo in Sicilia (neve/sicilia): per ora in una copia a parte della carta, /neve-sicilia/carta/. Per accenderla sul sito vero:
-    # NEVE_SUL_SITO = True qui sotto (oppure accendi("_site/sicilia/carta") da chi monta la carta). Se qualcosa non torna il sito resta com'era.
-    NEVE_SUL_SITO = False
+    # neve al suolo in Sicilia (neve/sicilia): accesa sul sito vero (sì di Giano, 1/1/2027); la copia /neve-sicilia/carta/ resta. Per spegnerla:
+    # NEVE_SUL_SITO = False qui sotto. Se qualcosa non torna il sito resta com'era.
+    NEVE_SUL_SITO = True
     try:
         import sys
         sys.path.insert(0, os.path.join(RADICE, "neve", "sicilia"))
