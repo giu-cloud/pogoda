@@ -56,7 +56,7 @@ def cielo(oriz, pend, espo):
 
 
 def scrivi(f, z, pend, espo, oriz, sv, **altro):
-    np.savez_compressed(f, z=np.round(z * 10).astype(np.uint16), pend=np.round(np.degrees(pend) * 4).astype(np.uint8), espo=np.round(np.degrees(espo) / 360 * 255).astype(np.uint8),
+    np.savez_compressed(f, z=np.round(np.clip(z, 0, 6500) * 10).astype(np.uint16), pend=np.round(np.degrees(pend) * 4).astype(np.uint8), espo=np.round(np.degrees(espo) / 360 * 255).astype(np.uint8),
                         oriz=np.round(np.clip(np.degrees(oriz), 0, 63) * 4).astype(np.uint8), cielo=np.round(sv * 250).astype(np.uint8), **altro)
 
 

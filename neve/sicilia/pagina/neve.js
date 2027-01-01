@@ -10,8 +10,8 @@
   SCALE.neve = [[1, 5, 10, 20, 40, 80, 150], "cm"];
   const GR = {s: 1, g: 1, n: 1, h: 1, f: 5}, acceso = () => S.campo === "neve";
   const num = (v, n = 0) => v.toFixed(n).replace(".", ","), cm = v => !(v === v) ? "–" : v < .25 ? "0" : v < 1 ? "meno di 1" : num(v, v < 9.5 && v % 1 > .05 ? 1 : 0);
-  const fL = o => new Intl.DateTimeFormat("it-IT", {timeZone: FUSO, ...o}), fQ = fL({weekday: "long", hour: "2-digit"}), fB = fL({weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
-  const quando = x => fQ.format(x * MIN).replace(/,? (alle )?(ore )?(\d\d)$/, " alle $3");
+  const fL = o => new Intl.DateTimeFormat("it-IT", {timeZone: FUSO, ...o}), fB = fL({weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  const quando = x => fL({weekday: "long"}).format(x * MIN) + (x - Date.now() / MIN > 5 * 1440 ? " " + fL({day: "numeric"}).format(x * MIN) : "") + " alle " + oraLoc(x);
 
   /* ---- pezzetti */
   const tempi = g => g === "f" || g === "h" ? [0] : g === "n" ? N.n : N.s;
@@ -86,7 +86,7 @@
   const segna0 = segna; segna = (la, lo) => { segna0(la, lo); if (acceso() && !Q("neve").hidden) foglio(); };
 
   /* ---- scritte: da che modello viene, e quando arriva la neve se adesso non ce n'e' */
-  const ora0 = oraTesto; oraTesto = () => { ora0(); if (!acceso() || !N) return; const c = t <= N.fino_icon ? N.icon : N.ecmwf; Q("sotto").textContent = `Stima da ${t <= N.fino_icon ? "ICON-2I" : "ECMWF"} · ${+c.slice(6, 8)}/${+c.slice(4, 6)} ore ${oraLoc(Date.UTC(+c.slice(0, 4), c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(9, 11)) / MIN)}`; avviso(); };
+  const ora0 = oraTesto; oraTesto = () => { ora0(); if (!acceso() || !N) return; const c = t <= N.fino_icon ? N.icon : N.ecmwf; Q("sotto").textContent = `da ${t <= N.fino_icon ? "ICON-2I" : "ECMWF"} · ${+c.slice(6, 8)}/${+c.slice(4, 6)} ore ${oraLoc(Date.UTC(+c.slice(0, 4), c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(9, 11)) / MIN)}`; avviso(); };
   function avviso() {
     let e = document.querySelector(".quando.nv"); const k = acceso() && N ? traN(N.s, t)[0] : -1; if (k < 0 || N.massimo[k] >= 1 && N.km2[k] >= 1 || gioca) { e && e.remove(); return; }
     const q = N.s.findIndex((x, i) => x > t && N.km2[i] >= 1); if (!e) { e = document.createElement("div"); e.className = "quando nv"; Q("vista").append(e); } if (e._q === q) return; e._q = q;

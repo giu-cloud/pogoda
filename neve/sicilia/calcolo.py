@@ -29,6 +29,8 @@ class Base:
         d = np.load(f)
         s.z, s.pend, s.espo, _, s.cielo = (None,) * 5
         s.z, s.pend, s.espo, s.cielo = d["z"] / 10.0, np.radians(d["pend"] / 4.0), np.radians(d["espo"] / 255 * 360), d["cielo"] / 250.0
+        s.sotto = s.z > 6000                      # saline e pozzi sotto il livello del mare: la quota negativa non ci stava nel file e diventava 6553 m
+        s.z = np.where(s.sotto, 0, s.z)
         s.oriz8 = d["oriz"]                       # quarti di grado: in radianti solo un pezzo alla volta
         s.j, s.i = d["j"].astype(int), d["i"].astype(int)
         s.la, s.lo = G.LAT[s.j], G.LON[s.i]
@@ -363,6 +365,10 @@ def main():
     f_st = os.path.join(fs, "stato.npz")
     t_st, stato = leggi_stato(f_st, n)
     if stato is not None:
+        stato = {c: np.array(v) for c, v in stato.items()}
+        for c in ("I", "L", "d"):
+            stato[c][B.sotto] = 0
+        stato["Tsup"][B.sotto] = np.nan
         h = t_st
         while h < inizio and any(f.copre(minuti(h + ORA)) for f in fonti):
             h += ORA
