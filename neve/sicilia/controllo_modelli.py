@@ -16,9 +16,18 @@ for v in ("SNOW_GSP", "SNOW_CON", "GRAU_GSP", "RAIN_GSP", "RAIN_CON", "W_SNOW", 
         t = sorted(x); out[v] = np.stack([x[k] for k in t]).astype(np.float32); out["t_" + v] = np.array([P.minuti(k) for k in t]); print(v, len(t), float(np.nanmax(out[v])), flush=True)
     except Exception as e:
         print(v, type(e).__name__, e, flush=True)
+base = dict(la=la, lo=lo)
+np.savez_compressed(os.path.join(cart, "controllo.npz"), **base, **out)
 e = ph.corsa_ec(); ph.BOX = P.BOX
-ps = list(range(0, 145, 6)); d = ph.scarica_ec(e, [("0p1", p) for p in ps], {"sf", "tp", "sd", "rsn"})
+ps = list(range(0, 145, 6))
 la_, lo_ = np.round(np.arange(P.BOX[0], P.BOX[1], .1), 3), np.round(np.arange(P.BOX[2], P.BOX[3], .1), 3)
-for k in ("sf", "tp", "sd", "rsn"):
-    out["ec_" + k] = np.stack([ph.su(*d[p][k], la_, lo_) for p in ps]).astype(np.float32)
-np.savez_compressed(os.path.join(cart, "controllo.npz"), la=la, lo=lo, ela=la_, elo=lo_, et=np.array([P.minuti(e + dt.timedelta(hours=p)) for p in ps]), **out)
+for prova in range(3):
+    try:
+        d = ph.scarica_ec(e, [("0p1", p) for p in ps], {"sf", "tp", "sd", "rsn"})
+        for k in ("sf", "tp", "sd", "rsn"):
+            out["ec_" + k] = np.stack([ph.su(*d[p][k], la_, lo_) for p in ps]).astype(np.float32)
+        base.update(ela=la_, elo=lo_, et=np.array([P.minuti(e + dt.timedelta(hours=p)) for p in ps]))
+        break
+    except Exception as x:
+        print("ECMWF", type(x).__name__, x, flush=True)
+np.savez_compressed(os.path.join(cart, "controllo.npz"), **base, **out)
