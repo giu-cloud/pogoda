@@ -107,8 +107,9 @@ class Tempo:
             return None
         v = s.punto(n, m)
         manca = (s.f[n].t[-1] - m) / 60
-        if manca < MISCELA and n + 1 < len(s.f) and s.f[n + 1].copre(m):
-            u, w = s.punto(n + 1, m), (MISCELA - manca) / (MISCELA + 1)
+        dopo = next((k for k in range(n + 1, len(s.f)) if s.f[k].copre(m) and s.f[k].nome != "passato"), None)
+        if manca < MISCELA and s.f[n].nome != "passato" and dopo is not None:
+            u, w = s.punto(dopo, m), (MISCELA - manca) / (MISCELA + 1)
             v = {k: v[k] * (1 - w) + u[k] * w for k in v}
         T, Td = v["T"], v["Td"]
         ur = np.minimum(100, 100 * np.exp(17.625 * Td / (243.04 + Td) - 17.625 * T / (243.04 + T)))
@@ -354,9 +355,9 @@ def main():
     c0 = time.time()
     B = Base(fb)
     n = len(B.z)
-    fonti = [Fonte(os.path.join(ft, x + ".npz")) for x in ("icon", "ecmwf", "passato") if os.path.exists(os.path.join(ft, x + ".npz"))]
+    fonti = [Fonte(os.path.join(ft, x + ".npz")) for x in ("icon", "passato", "ecmwf") if os.path.exists(os.path.join(ft, x + ".npz"))]
     print("fonti:", [(f.nome, f.corsa, str(da_minuti(f.t[0])), str(da_minuti(f.t[-1])), f"gradiente {f.gamma.mean():.1f}") for f in fonti], flush=True)
-    icon = fonti[0]
+    icon, ec = fonti[0], next((f for f in fonti if f.nome == "ecmwf"), None)
     inizio = da_minuti(icon.t[0]) - ORA                        # inizio della corsa: fin qui la neve e' fatta con ore di previsione cortissime
     alte = np.where(B.z >= QUOTA_MIN)[0]
     f_st = os.path.join(fs, "stato.npz")
@@ -403,7 +404,7 @@ def main():
     ore, rap = np.zeros(n, np.float32), np.zeros(n, np.float32)
     for k in np.array_split(alte, 40):
         ore[k], rap[k] = sole_di_oggi(B, k, ora)
-    sigla = f"{ora:%Y%m%d_%H}_{icon.corsa[-5:]}_{fonti[1].corsa[-5:] if len(fonti) > 1 else 'no'}_{int(time.time()) % 10000}"
+    sigla = f"{ora:%Y%m%d_%H}_{icon.corsa[-5:]}_{ec.corsa[-5:] if ec else 'no'}_{int(time.time()) % 10000}"
     D = dict(sno=X["sno"], tsu=np.where(ok, X["tsu"].astype(np.int32), MANCA), nev=np.stack(nev))
     F_ = dict(quo=np.round(B.z)[None], pen=np.round(np.degrees(B.pend))[None], esp=np.round(np.degrees(B.espo))[None], ore=np.round(ore * 10)[None], rap=np.round(rap * 100)[None])
     F_ = {k: np.where(B.z >= QUOTA_MIN, v, MANCA).astype(np.int32) for k, v in F_.items()}
@@ -416,7 +417,7 @@ def main():
     vecchie = sorted((d for d in os.listdir(usc) if os.path.isdir(os.path.join(usc, d)) and d != sigla), key=lambda d: os.path.getmtime(os.path.join(usc, d)))
     for d in vecchie[:-1]:                                     # la penultima resta: per qualche minuto c'e' chi legge ancora l'indice vecchio
         shutil.rmtree(os.path.join(usc, d))
-    json.dump(dict(fatto=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), corsa=sigla, icon=icon.corsa, ecmwf=fonti[1].corsa if len(fonti) > 1 else "", ts=TS, tc=TC,
+    json.dump(dict(fatto=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), corsa=sigla, icon=icon.corsa, ecmwf=ec.corsa if ec else "", ts=TS, tc=TC,
                    fino_icon=int(icon.t[-1]), livelli=[livello(f) for f in (1, 3, 9)], scale=dict(omb=100, sno=4, tsu=2, nev=10, quo=1, pen=1, esp=1, ore=10, rap=100),
                    s=[minuti(t) for t in quadri], n=[minuti(t) for t in tf], giorno=f"{ora:%Y-%m-%d}", massimo=mass, km2=km2, pieni=pieni, quota_min=QUOTA_MIN),
               open(os.path.join(usc, "indice.json"), "w"), separators=(",", ":"))
