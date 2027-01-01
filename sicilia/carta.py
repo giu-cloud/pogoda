@@ -30,7 +30,7 @@ CAMPI_T = [("vento", "Vento"), ("temperatura", "Temperatura"), ("pioggia", "Piog
 # le aree del sito Phoenician Forecast: ramo della base e dei dati, zone, tessere di costa da leggere per le carte ferme
 SITI = {
     "sicilia": dict(nome="Sicilia", in_="in Sicilia", base="phoenician-base/", dati="phoenician/", zone=ZONE, tess=(35, 39, 11, 16), pf={}, memoria="pfsic",
-                    titolo="Mare e vento in Sicilia", descr="Il vento sulla Sicilia a 1 km di dettaglio, ora per ora: si ingrandisce e si tocca."),
+                    titolo="Mare e vento in Sicilia", descr="Il vento sulla Sicilia a circa 1 km di dettaglio, ora per ora: si ingrandisce e si tocca."),
     "ligure": dict(nome="Mar Ligure", in_="in Liguria e Toscana", base="ligure-base/", dati="ligure/", zone=ZONE_L, tess=(41, 46, 7, 13), memoria="pflig",
                    titolo="Mare e vento nel Mar Ligure", descr="Il vento da Savona all'Argentario, con l'Elba e la Corsica del nord, a 1 km di dettaglio: si ingrandisce e si tocca.",
                    pf=dict(limiti=[[41.4, 6.9], [45.4, 13.0]], fuori=[[40.6, 5.6], [46.0, 14.2]], costa=GREZZO + "ligure-base/costa_60.json", tessere=[41, 46, 6, 14],

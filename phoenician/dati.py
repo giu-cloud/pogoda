@@ -402,9 +402,13 @@ def icon(cart, prima):
 NOSTRI = [  # chiave, area dei file, maglia nel nome, nome, minuti fra gli istanti tenuti, pezzi per una corsa intera
     ("ph3", "tirreno-sud-palermo", "3km", "Phoenician 3 km", 60, 6, "3 km"),
     # 28/12: il 1 km largo passa da sicilia-no a sicilia-nord (fino a Stromboli) e poi a sicilia-b (tutta la Sicilia): si leggono tutte
-    ("ph1", "sicilia-(?:no(?:rd)?|b)", "1km", "Phoenician 1 km", 30, 5, "1 km"),
+    # 1/1/2027 (Giano): dalla corsa del 2/1 la Sicilia è a 1,2 km (sic-1200). I campi si riportano sulla griglia di sempre, a centesimi di grado (GRIGLIA_SIC):
+    # le celle dei comuni (luoghi.json) restano quelle e oggi si cuce con ieri
+    ("ph1", "(?:sicilia-(?:no(?:rd)?|b)|sic-1200)", "(?:1km|1p2km)", "Phoenician 1 km", 30, 5, "1 km"),
     ("kot", "palermo-largo", "333m", "Kothon 333 m", 15, 4, "333 m"),
 ]
+
+GRIGLIA_SIC = (np.round(np.arange(36.54, 38.9501, .01), 2), np.round(np.arange(11.67, 15.8901, .01), 2))
 
 if ZONA == "ligure":
     NOSTRI = [("ph1", "alto-tirreno", "1km", "Phoenician 1 km", 30, 12, "1 km")]
@@ -516,6 +520,8 @@ def nostri(cart, vecchi, tmp):
                     t = m["rif"] + dt.timedelta(minutes=int(m["minuti"]) * (60 if m["unita"] == 1 else 1))
                     if t.minute % min(ogni, 15 if k == "ph1" else ogni):
                         continue
+                    if "_sic-1200_" in n:
+                        x = su(la, lo, x, *GRIGLIA_SIC).astype(np.float32); la, lo = GRIGLIA_SIC
                     if griglia is None or c == corse[-1] and griglia[2] != c:
                         griglia = (la, lo, c)
                     z = (m["cat"], m["num"])
@@ -537,6 +543,8 @@ def nostri(cart, vecchi, tmp):
             g = np.fmax(g, np.hypot(u, v))
             ng = cuci(T, da, altro, dict(u=u, v=v, g=g, p=p, t2=t2))
             g = np.fmax(g, np.hypot(u, v)); print(nome, "giunte cucite:", ng, flush=True)
+            if any("_sic-1200_" in n for c, _, n in usati if c == corse[-1]):
+                nome, maglia = "Phoenician 1,2 km", "1,2 km"
             fuori[k] = scrivi(cart, k, cid, la, lo, T, {"v": dict(u=u, v=v, g=g), "a": dict(pre=p / 100, tem=t2 - 273.15)}, nome,
                               maglia=maglia, corse=[da[t][0] for t in T])
         except Exception as e:

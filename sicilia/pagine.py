@@ -82,7 +82,7 @@ def testata(titolo, descr, r, casa=False):
 
 def piede(r):
     return f'''<footer><b>Non è un servizio ufficiale.</b> Phoenician è un modello sperimentale: per le allerte vale solo la <a href="{bollettino.UFFICIALE}">Protezione Civile</a>.<br>
-Dati: Phoenician 1 km da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM.<br>Per chi va in mare: <a href="{r}../mare/{"sicilia" if AR["carta"] == "sicilia" else "mar-ligure"}/">vento e mare</a>. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
+Dati: {MODELLI["ph1"]} da ECMWF · ICON-2I, Agenzia ItaliaMeteo e Arpae · ECMWF dati aperti · Dipartimento della Protezione Civile · ISTAT e GeoNames · Copernicus DEM.<br>Per chi va in mare: <a href="{r}../mare/{"sicilia" if AR["carta"] == "sicilia" else "mar-ligure"}/">vento e mare</a>. <a href="{r}come-funziona/">Come funziona</a> · <a href="{r}come-funziona/#fonti">Fonti e licenze</a></footer>
 <script src="{r}sito.js?{VER["sito.js"]}" defer></script>
 </body>
 </html>
@@ -136,6 +136,7 @@ class Sito:
     def __init__(self, cart, extra, usc, ora=None):
         self.usc = usc
         self.s = s = sr.serie(cart, extra, ora)
+        MODELLI["ph1"] = (json.load(open(os.path.join(cart, "indice.json")))["modelli"].get("ph1") or {}).get("nome") or MODELLI["ph1"]   # 1 km o 1,2 km: lo dicono i dati
         L = sr.luoghi()
         self.com, self.L = L["comuni"], s.luoghi
         self.adesso = s.adesso.replace(tzinfo=dt.timezone.utc).astimezone(sr.ROMA)
@@ -314,7 +315,7 @@ class Sito:
                 uff = f'<section class="uff" aria-label="Allerta ufficiale"><div class="b l{m}">{TRIANGOLO}<div><b>Protezione Civile: allerta {["", "gialla", "arancione", "rossa"][m]}</b> oggi in {sum(a[0] == m for _, a in su)} zone su {len(z)}, per {R.lista(ris)}. <a href="{bollettino.UFFICIALE}">Guarda le zone</a></div></div></section>'
             elif any(a for _, a in z):
                 uff = f'<section class="uff"><div class="s3">Protezione Civile: nessuna allerta oggi {AR["in_"]} (bollettino del {em.day}/{em.month}, ore {em:%H:%M}). <a href="{bollettino.UFFICIALE}">Guarda</a></div></section>'
-        testa, cerca = testata(f"Il tempo {AR['in_']} · Phoenician Forecast", f"Il meteo di tutti i comuni {AR['in_']}, ora per ora, con il vento calcolato a 1 km.", "./", True)
+        testa, cerca = testata(f"Il tempo {AR['in_']} · Phoenician Forecast", f"Il meteo di tutti i comuni {AR['in_']}, ora per ora, con il vento calcolato a circa 1 km.", "./", True)
         open(os.path.join(self.usc, "c", "ora.txt"), "w").write(str(self.adesso.hour))
         zone = "".join(f'<a class="pi" href="carta/{k}/">{v[0]}</a>' for k, v in carta.SITI[AR["carta"]]["zone"].items() if k != AR["carta"])
         cat = "".join(f'<div class="carta"><span class="chi" style="margin:0">{t}</span><b>{e(n)}</b><span class="s3">{e(d)}</span></div>' for t, n, d, _ in self.categorie())
@@ -342,7 +343,7 @@ class Sito:
         self.scrivi("come-funziona", f'''{testa}
 <main id="c" style="max-width:680px;margin:0 auto">
 <section style="padding-top:10px"><h1>Come funziona</h1>
-<p><b>Il vento e la temperatura</b> dei primi giorni vengono da Phoenician, un modello meteorologico che gira ogni giorno con una maglia di 1 km su due aree, la Sicilia e il Mar Ligure, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
+<p><b>Il vento e la temperatura</b> dei primi giorni vengono da Phoenician, un modello meteorologico che gira ogni giorno con una maglia di circa 1 km su due aree, la Sicilia e il Mar Ligure, partendo dai dati del centro europeo ECMWF. È sperimentale: può sbagliare, e lo confrontiamo con gli altri modelli.</p>
 <p><b>Pioggia, nuvole, umidità e temporali</b> per ora vengono da ICON-2I, il modello italiano a 2 km (72 ore). Dal terzo o quarto giorno tutto viene da ECMWF, che ha meno dettaglio. In fondo a ogni pagina, in «Tutti i numeri», c’è scritto il modello usato ora per ora.</p>
 <p><b>La temperatura</b> è corretta per la quota vera del paese: 6,5 gradi ogni 1.000 metri di differenza con la quota del modello.</p>
 <p><b>Le frasi e i consigli</b> li scrive un motore di regole, sempre uguale, non un’intelligenza artificiale che improvvisa. I consigli sono stime: chi va in mare o in montagna guardi anche i bollettini ufficiali.</p></section>

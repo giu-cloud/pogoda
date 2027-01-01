@@ -467,6 +467,7 @@ function dillo(m) { const a = Q("avviso"); a.innerHTML = `<span>${m}</span>`; a.
 async function carica(prima) {
   const r = await fetch(D + "indice.json?" + Math.floor(Date.now() / 3e5), {cache: "no-store"}); if (!r.ok) throw r.status; const d = await r.json();
   if (!prima && d.fatto === IDX.fatto) return; IDX = d;
+  if (d.modelli.ph1?.maglia) { MOD.ph1.n = "Phoen. " + d.modelli.ph1.maglia; MOD.ph1.l = "Phoenician " + d.modelli.ph1.maglia; }   // la maglia la dicono i dati
   for (const k in d.modelli) { const T = d.modelli[k].t, q = T.slice(1).map((x, i) => x - T[i]).sort((a, b) => a - b); d.modelli[k].passo = q[q.length >> 1] || 60; }
   const ora = Date.now() / MIN; T0 = Math.floor(ora / 60 - 3) * 60; const F = d.modelli.ecmwf || Object.values(d.modelli)[0]; T1 = Math.min(T0 + 7 * 1440 + 180, F.t[F.t.length - 1]); cur.max = Math.floor((T1 - T0) / 15);
   if (prima) {
