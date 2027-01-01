@@ -2,6 +2,8 @@ name: neve-sicilia
 # Neve al suolo in Sicilia per Phoenician Forecast: bilancio di energia cella per cella, con versanti, ombre e terreno (neve/modello.py).
 # Uscite nel ramo "neve-sicilia" (senza storia), stesso formato dei pezzetti di phoenician/dati.py. Deposito pubblico: minuti gratuiti.
 on:
+  schedule:
+    - cron: "23 */3 * * *"   # riserva: di norma lo lancia il battito
   workflow_dispatch:
     inputs:
       cosa:

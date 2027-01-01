@@ -8,6 +8,7 @@ name: battito
 #   - ligure (carta del Mar Ligure): se l'ultimo giro e' piu' vecchio di 100 minuti
 #   - aree (aree nuove della fabbrica di shift-wrf): se l'ultimo giro e' piu' vecchio di 100 minuti
 #   - phoenician (pagina di Phoenician Forecast): se l'ultimo giro e' piu' vecchio di 100 minuti
+#   - neve-sicilia (neve al suolo per Phoenician Forecast): se l'ultimo giro e' piu' vecchio di 75 minuti
 # Poi rilancia se stesso. Se la catena si rompe, la riaccende il cron (ogni ora, se GitHub non lo salta) o un lancio a mano.
 # Deposito pubblico: i minuti di GitHub Actions sono gratuiti.
 on:
@@ -57,6 +58,8 @@ jobs:
             [ "$(eta ligure)" -gt 100 ] && rilancia ligure
             # le aree della fabbrica di shift-wrf in vento e mare
             [ "$(eta aree)" -gt 100 ] && rilancia aree
+            # neve al suolo in Sicilia: lavora solo quando c'e' una corsa nuova di ICON-2I o di ECMWF
+            [ "$(eta neve-sicilia)" -gt 75 ] && rilancia neve-sicilia -f 'inputs[cosa]=giro'
             sleep 300
           done
       - name: rilancia il battito
