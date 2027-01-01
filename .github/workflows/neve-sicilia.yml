@@ -1,0 +1,21 @@
+name: neve-sicilia
+# Neve al suolo in Sicilia per Phoenician Forecast: bilancio di energia cella per cella, con versanti, ombre e terreno (neve/modello.py).
+# Uscite nel ramo "neve-sicilia" (senza storia), stesso formato dei pezzetti di phoenician/dati.py. Deposito pubblico: minuti gratuiti.
+on:
+  workflow_dispatch:
+    inputs:
+      cosa:
+        description: "giro = ogni volta; base = rilievo e ombre (una volta); sonda = guarda le fonti; verifica = confronto con il satellite"
+        default: "giro"
+permissions:
+  contents: write
+concurrency: neve-sicilia-${{ github.event.inputs.cosa || 'giro' }}
+jobs:
+  sonda:
+    if: github.event.inputs.cosa == 'sonda'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - run: python3 neve/sicilia/sonda.py
