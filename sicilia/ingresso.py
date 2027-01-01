@@ -78,3 +78,24 @@ for cart, nome, h1, sotto, figura, che, link, altro in SITI:
 </body>
 </html>''')
     print("ingresso:", nome)
+
+# 1/1/2027 (Giano): un ingresso solo in forecast/, con Meteo e Vento e mare per ogni area. Se fallisce resta quello sopra.
+try:
+    import portale
+    u = os.path.join(sito, "forecast")
+    aree, figure = [], {}
+    for k, d, nt, rt, nm, rm in AREE + NUOVE:
+        meteo = nt is not None and os.path.exists(os.path.join(sito, d, "index.html"))
+        if not os.path.exists(os.path.join(sito, "mare", d, "index.html")):
+            continue
+        aree.append((k, d, nt or nm, rt or rm, meteo))
+        if os.path.exists(os.path.join(u, k + ".webp")):
+            figure[k] = f"{k}.webp?{md5(os.path.join(u, k + '.webp'))}"
+        elif os.path.exists(os.path.join(sito, "mare", k + ".webp")):
+            shutil.copy(os.path.join(sito, "mare", k + ".webp"), u)
+            figure[k] = k + ".webp"
+    if aree:
+        portale.scrivi(u, aree, figure, md5(os.path.join(u, "stile.css")))
+        print("portale: scritto")
+except Exception as e:
+    print("portale: non scritto:", type(e).__name__, e)
