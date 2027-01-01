@@ -87,6 +87,7 @@ jobs:
           case "${{ github.event.inputs.cosa }}" in
             prova) python3 neve/sicilia/tempo.py "$D"; python3 neve/sicilia/tempo.py "$D" stagione "$RUNNER_TEMP/b/quote.npz" 2026-11-01 $(date -u +%F) ;;
             prova-2025) python3 neve/sicilia/tempo.py "$D" stagione "$RUNNER_TEMP/b/quote.npz" 2025-11-01 2026-04-15 inverno2025 ;;
+            prova-modelli) python3 neve/sicilia/controllo_modelli.py "$D" ;;
             prova-sat) python3 neve/sicilia/satellite.py "$D" 2025-12-01 2026-04-15; python3 neve/sicilia/satellite.py "$D" 2026-11-15 $(date -u +%F) ;;
           esac
           cd "$D" && du -sh * && git init -q -b neve-sicilia-prove && git config user.name pogoda && git config user.email actions@users.noreply.github.com
