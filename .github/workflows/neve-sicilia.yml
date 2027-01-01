@@ -5,12 +5,45 @@ on:
   workflow_dispatch:
     inputs:
       cosa:
-        description: "giro = ogni volta; base = rilievo e ombre (una volta); sonda = guarda le fonti; verifica = confronto con il satellite"
+        description: "giro = ogni volta; rifai = anche senza corse nuove; base = rilievo e ombre (una volta); sonda = guarda le fonti; verifica = confronto con il satellite"
         default: "giro"
 permissions:
   contents: write
 concurrency: neve-sicilia-${{ github.event.inputs.cosa || 'giro' }}
 jobs:
+  giro:
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.cosa == 'giro' || github.event.inputs.cosa == 'rifai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy scipy eccodes
+      - name: memoria e tempo
+        id: tempo
+        run: |
+          D="$RUNNER_TEMP"; R="https://github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 -b neve-sicilia-memoria "$R" "$D/m" 2>/dev/null || mkdir -p "$D/m"; rm -rf "$D/m/.git"
+          python3 neve/sicilia/tempo.py "$D/m"
+      - name: neve
+        if: steps.tempo.outputs.nuovo == '1' || github.event.inputs.cosa == 'rifai'
+        run: |
+          D="$RUNNER_TEMP"; R="https://github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 -b neve-sicilia-base "$R" "$D/b"
+          git clone -q --depth 1 -b neve-sicilia "$R" "$D/u" 2>/dev/null || mkdir -p "$D/u"; rm -rf "$D/u/.git"
+          e=0; python3 neve/sicilia/calcolo.py "$D/b/versanti.npz" "$D/m" "$D/m" "$D/u" || e=$?
+          if [ $e = 3 ]; then   # manca la memoria della neve a terra: si riparte dal primo novembre
+            A=$(date -u +%Y); [ $(date -u +%m) -lt 8 ] && A=$((A-1))
+            python3 neve/sicilia/tempo.py "$D/m" stagione "$D/b/quote.npz" $A-11-01 $(date -u +%F)
+            python3 neve/sicilia/calcolo.py "$D/b/versanti.npz" "$D/m" "$D/m" "$D/u"; rm -f "$D/m/stagione.npz"
+          elif [ $e != 0 ]; then exit $e; fi
+          for x in "m neve-sicilia-memoria" "u neve-sicilia"; do set -- $x
+            cd "$D/$1" && du -sh . && git init -q -b $2 && git config user.name pogoda && git config user.email actions@users.noreply.github.com
+            git add -A && git commit -q -m "Neve $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $2:$2
+          done
   sonda:
     if: github.event.inputs.cosa == 'sonda'
     runs-on: ubuntu-latest
@@ -44,7 +77,7 @@ jobs:
         with: {ref: main}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install --quiet numpy scipy eccodes
+      - run: pip install --quiet numpy scipy eccodes rasterio
       - run: |
           D="$RUNNER_TEMP/p"; R="https://github.com/${{ github.repository }}.git"
           git clone -q --depth 1 -b neve-sicilia-prove "$R" "$D" 2>/dev/null || mkdir -p "$D"; rm -rf "$D/.git"
@@ -52,6 +85,7 @@ jobs:
           case "${{ github.event.inputs.cosa }}" in
             prova) python3 neve/sicilia/tempo.py "$D"; python3 neve/sicilia/tempo.py "$D" stagione "$RUNNER_TEMP/b/quote.npz" 2026-11-01 $(date -u +%F) ;;
             prova-2025) python3 neve/sicilia/tempo.py "$D" stagione "$RUNNER_TEMP/b/quote.npz" 2025-11-01 2026-04-15 inverno2025 ;;
+            prova-sat) python3 neve/sicilia/satellite.py "$D" 2025-12-01 2026-04-15; python3 neve/sicilia/satellite.py "$D" 2026-11-15 $(date -u +%F) ;;
           esac
           cd "$D" && du -sh * && git init -q -b neve-sicilia-prove && git config user.name pogoda && git config user.email actions@users.noreply.github.com
           git add -A && git commit -q -m "Prove"

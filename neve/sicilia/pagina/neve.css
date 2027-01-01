@@ -1,0 +1,18 @@
+/* strato «Neve al suolo» */
+#b-neve{display:block!important}#b-neve[hidden]{display:none!important}
+.quando.nv{bottom:26px}.apri~.quando.nv{bottom:92px}
+#neve .fc{max-width:720px;max-height:88dvh}
+#neve h3{margin-top:14px}
+.nvb{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}.nvb button{min-height:40px;border-radius:20px;border:1px solid #1F2D3A;background:#fff;color:#1F2D3A;font-size:13.5px;font-weight:600;padding:0 14px}.nvb button[aria-pressed=true]{background:#1F2D3A;color:#fff}
+.nvd{margin:0 0 4px;font-size:13px;color:#51606E}.nvt{margin:0 0 8px;font-size:15px;line-height:1.45}
+.nvv{min-height:44px;background:#F3EFE4;border-radius:10px;padding:5px 10px;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;display:block}
+#neve svg{display:block;width:100%;height:auto;margin-top:6px;touch-action:pan-y}
+#neve svg text{font:10.5px system-ui,sans-serif;fill:#51606E;font-variant-numeric:tabular-nums}
+#neve svg .nt{font-size:12.5px;font-weight:650;fill:#1F2D3A}#neve svg .nt tspan{font-weight:500;fill:#51606E}
+#neve svg .nn{font-size:10px;font-weight:600;fill:#1F2D3A}#neve svg .nz{font-size:12px}#neve svg .ng{font-weight:600;fill:#1F2D3A}
+.gr{stroke:#E6DFD0;stroke-width:1;fill:none}.dy{stroke:#C9C2B2;stroke-width:1;fill:none}.na{stroke:#7B2D5B;stroke-width:1.6;fill:none}.zero{stroke:#8b96a0;stroke-width:1;stroke-dasharray:3 3;fill:none}.cur{stroke:#1F2D3A;stroke-width:1;fill:none}
+.nb{fill:#5A8FDB}
+path.nc{stroke:#1F2D3A;stroke-width:2.4;fill:none;stroke-linejoin:round}path.no{stroke:#3E55C4;stroke-width:2;fill:none;stroke-linejoin:round}path.ns{stroke:#D08A12;stroke-width:2;fill:none;stroke-linejoin:round}
+.nvl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin:6px 0 10px}.nvl span{display:flex;align-items:center;gap:6px}.nvl i{width:18px;height:0;border-top:3px solid #1F2D3A;border-radius:2px}.nvl i.no{border-color:#3E55C4}.nvl i.ns{border-color:#D08A12}
+.nvel{display:grid;gap:4px}.nvel button{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;border:0;border-radius:10px;background:#F3EFE4;padding:0 12px;text-align:left;overflow:hidden;font-size:14.5px}.nvel b,.nvel small,.nvel em{position:relative;z-index:1}.nvel small{color:#51606E;font-size:12.5px}.nvel em{margin-left:auto;font-style:normal;font-weight:650;font-variant-numeric:tabular-nums}.nvel u{position:absolute;left:0;top:0;bottom:0;background:#C4DDF8;border-radius:10px}
+#neve details{margin-top:8px}#neve summary{min-height:36px;display:flex;align-items:center;font-weight:600;color:#1F2D3A;cursor:pointer}#neve details p{margin:0 0 8px;font-size:13px;line-height:1.45}

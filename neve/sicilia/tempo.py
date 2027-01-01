@@ -63,6 +63,24 @@ def ic_url(c, v, liv):
     return f"{ph.IC}/{c:%Y%m%d%H}/{v}/ICON_2I_SURFACE_PRESSURE_LEVELS_{c:%Y%m%d%H}_{liv}.grib"
 
 
+def ricorda_passato(cart, c):
+    """Le ore gia' trascorse delle corse di prima (fino all'inizio c della nuova) restano in passato.npz: collegano lo stato della neve alla corsa nuova."""
+    f, g = os.path.join(cart, "icon.npz"), os.path.join(cart, "passato.npz")
+    if not os.path.exists(f):
+        return
+    v, fine = np.load(f), minuti(c)
+    pezzi = [(v["t"], v, v["t"] <= fine)]
+    if os.path.exists(g):
+        q = np.load(g)
+        if q["la"].shape == v["la"].shape and q["lo"].shape == v["lo"].shape:
+            pezzi.insert(0, (q["t"], q, (q["t"] < v["t"][0]) & (q["t"] > fine - 72 * 60)))
+    t = np.concatenate([a[k] for a, _, k in pezzi])
+    if not len(t):
+        return
+    np.savez_compressed(g, la=v["la"], lo=v["lo"], z=v["z"], t=t, corsa=f"passato_{c:%Y%m%d_%H}", ore=np.ones(len(t), np.float32), **{k: np.concatenate([d[k][u] for _, d, u in pezzi]) for k in CAMPI})
+    print("passato:", len(t), "ore fino a", c)
+
+
 def icon(cart):
     """True se c'e' una corsa nuova."""
     f = os.path.join(cart, "icon.npz")
@@ -87,6 +105,8 @@ def icon(cart):
     if os.path.exists(f) and str(np.load(f)["corsa"]) == f"{c:%Y%m%d_%H}":
         print("ICON-2I: gia' la corsa", c)
         return False
+
+    ricorda_passato(cart, c)
 
     def var(v):
         x = {m["t"]: q for m, la, lo, q in ph.messaggi(ph.http(ic_url(c, v, IC.get(v, "surface-0")), t=900), BOX)}
@@ -211,6 +231,8 @@ def main():
         except Exception as e:
             print(f.__name__, "NON aggiornato:", type(e).__name__, e, flush=True)
         print(f"  {f.__name__}: {time.time() - t0:.0f} s", flush=True)
+    if os.environ.get("GITHUB_OUTPUT"):
+        open(os.environ["GITHUB_OUTPUT"], "a").write(f"nuovo={int(nuovo)}\n")
 
 
 if __name__ == "__main__":

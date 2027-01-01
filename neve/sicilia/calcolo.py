@@ -331,7 +331,7 @@ def luoghi(B, X, celle_ok, usc, tq, tf, sigla):
         if not celle_ok[k] or not (X["sno"][:, k].max() >= 2 or X["nev"][:, k].max() >= 2):
             continue
         n += 1
-        fuori.setdefault(l["c"], []).append(dict(n=l["n"], capo=l.get("capo", 0), q=int(B.z[k]), pend=int(round(np.degrees(B.pend[k]))), espo=int(round(np.degrees(B.espo[k]))),
+        fuori.setdefault(l["c"], []).append(dict(n=l["n"], a=l.get("a", ""), capo=l.get("capo", 0), la=round(float(B.la[k]), 4), lo=round(float(B.lo[k]), 4), q=int(B.z[k]), pend=int(round(np.degrees(B.pend[k]))), espo=int(round(np.degrees(B.espo[k]))),
                                                  cm=(X["sno"][:, k] / 4).round(1).tolist(), ts=(X["tsu"][:, k] / 2).tolist(), nev=(X["nev"][:, k] / 10).tolist()))
     json.dump(dict(fatto=sigla, t=[minuti(t) for t in tq], tn=[minuti(t) for t in tf], comuni=fuori), open(os.path.join(usc, "luoghi.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"paesi e frazioni con neve a terra o in arrivo: {n}")
@@ -363,11 +363,11 @@ def main():
     if stato is None:
         g = os.path.join(ft, "stagione.npz")
         if not os.path.exists(g):
-            raise SystemExit("serve la stagione")               # il flusso la scarica e riprova
+            print("serve la stagione"); sys.exit(3)            # il flusso la scarica e riprova
         st = Fonte(g)
         t0 = da_minuti(st.t[0])
         if da_minuti(st.t[-1]) < inizio - ORA * 3:
-            raise SystemExit("serve la stagione")
+            print("serve la stagione"); sys.exit(3)
         quando = [t0 + ORA * k for k in range(1, int((inizio - t0).total_seconds() // 3600) + 1)]
         X = cammina(B, [st] + fonti, None, alte, quando, tieni=[inizio])
         stato, t_st = X["stati"][0], inizio
