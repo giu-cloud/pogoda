@@ -59,6 +59,29 @@ IC = dict(T_2M="heightAboveGround-2", TD_2M="heightAboveGround-2", TOT_PREC="sur
           V_10M="heightAboveGround-10", ASWDIR_S="surface-0", ASWDIFD_S="surface-0", H_SNOW="surface-0", SNOW_GSP="surface-0", GRAU_GSP="surface-0")
 
 
+SOMME = ("TOT_PREC", "SNOW_GSP", "GRAU_GSP", "ASWDIR_S", "ASWDIFD_S")
+
+
+def ore_piene(v, x, T, c, somma):
+    """Campi {istante: quadro} -> un quadro per ogni ora di T, interpolando le ore che mancano."""
+    if somma and c not in x:
+        x = {**x, c: np.zeros_like(next(iter(x.values())))}
+    t = sorted(x)
+    buchi = [u for u in T if u not in x]
+    if buchi:
+        print(f"  {v}: mancano {len(buchi)} ore su {len(T)}:", ", ".join(f"{u:%d/%H}" for u in buchi[:12]), flush=True)
+        if max((b - a).total_seconds() for a, b in zip(t, t[1:])) > 4 * 3600 or t[0] > T[0] + dt.timedelta(hours=1):
+            raise IOError(f"{v}: buco troppo lungo")
+    out = []
+    for u in T:
+        if u in x:
+            out.append(x[u]); continue
+        a, b = max((k for k in t if k < u), default=t[0]), min((k for k in t if k > u), default=t[-1])
+        w = 0 if a == b else (u - a) / (b - a)
+        out.append(x[a] * (1 - w) + x[b] * w)
+    return np.stack(out).astype(np.float32)
+
+
 def ic_url(c, v, liv):
     return f"{ph.IC}/{c:%Y%m%d%H}/{v}/ICON_2I_SURFACE_PRESSURE_LEVELS_{c:%Y%m%d%H}_{liv}.grib"
 
@@ -112,7 +135,7 @@ def icon(cart):
         c -= dt.timedelta(hours=12)
     else:
         raise IOError("nessuna corsa ICON-2I")
-    if os.path.exists(f) and str(np.load(f)["corsa"]) == f"{c:%Y%m%d_%H}" and "gr" in np.load(f):
+    if os.path.exists(f) and str(np.load(f)["corsa"]) == f"{c:%Y%m%d_%H}" and "gr" in np.load(f) and np.ptp(np.load(f)["t"]) == 60 * (len(np.load(f)["t"]) - 1):
         print("ICON-2I: gia' la corsa", c)
         return False
 
@@ -128,16 +151,18 @@ def icon(cart):
     with cf.ThreadPoolExecutor(3) as ex:
         d = dict(ex.map(var, IC))
     la, lo = griglia
-    T = sorted(t for t in d["T_2M"] if t.minute == 0)
-    S = {v: np.stack([d[v][t] if t in d[v] else np.full((len(la), len(lo)), np.nan, np.float32) for t in T]) for v in IC}
+    # griglia di ore intere dall'inizio alla fine; se a un campo manca qualche ora (succede: 2/1/2027) la si ricava dalle due vicine.
+    # Le medie dall'inizio della corsa diventano prima somme, cosi' pioggia e sole di un'ora mancante non si contano due volte ne' si perdono.
+    ultima = min(max(d[v]) for v in IC)
+    T = [c + dt.timedelta(hours=h) for h in range(int((ultima - c).total_seconds() // 3600) + 1)]
+    S = {v: ore_piene(v, {t: q * ((t - c).total_seconds() / 3600) if v.startswith("ASW") else q for t, q in d[v].items()}, T, c, v in SOMME) for v in IC}
     # la quota delle celle non cambia da una corsa all'altra e a volte il file manca (2/1/2027): si tiene quella gia' letta
     v = np.load(f) if os.path.exists(f) else None
     if v is not None and v["z"].shape == (len(la), len(lo)) and abs(float(v["la"][0]) - float(la[0])) < 1e-3 and abs(float(v["lo"][0]) - float(lo[0])) < 1e-3:
         z = v["z"]
     else:
         z = next(iter(var("HSURF")[1].values()))
-    n = np.arange(len(T))[:, None, None]
-    sw = np.nan_to_num(S["ASWDIR_S"] + S["ASWDIFD_S"]) * n                      # media dall'inizio della corsa -> media dell'ora
+    sw = S["ASWDIR_S"] + S["ASWDIFD_S"]                                           # gia' somma dall'inizio della corsa: la differenza e' la media dell'ora
     sw = np.maximum(np.diff(sw, axis=0, prepend=sw[:1]), 0)
     tp = np.nan_to_num(S["TOT_PREC"])
     pr = np.maximum(np.diff(tp, axis=0, prepend=tp[:1]), 0)
