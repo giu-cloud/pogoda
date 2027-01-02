@@ -64,6 +64,8 @@ SOMME = ("TOT_PREC", "SNOW_GSP", "GRAU_GSP", "ASWDIR_S", "ASWDIFD_S")
 
 def ore_piene(v, x, T, c, somma):
     """Campi {istante: quadro} -> un quadro per ogni ora di T, interpolando le ore che mancano."""
+    if somma:
+        x = {t: np.nan_to_num(q) for t, q in x.items()}
     if somma and c not in x:
         x = {**x, c: np.zeros_like(next(iter(x.values())))}
     t = sorted(x)
