@@ -119,15 +119,23 @@ def icon(cart):
     ricorda_passato(cart, c)
 
     def var(v):
-        x = {m["t"]: q for m, la, lo, q in ph.messaggi(ph.http(ic_url(c, v, IC.get(v, "surface-0")), t=900), BOX)}
+        x = {}
+        for m, la, lo, q in ph.messaggi(ph.http(ic_url(c, v, IC.get(v, "surface-0")), t=900), BOX):
+            x[m["t"]] = q
+            griglia[:] = [la, lo]
         return v, x
+    griglia = []
     with cf.ThreadPoolExecutor(3) as ex:
-        d = dict(ex.map(var, list(IC) + ["HSURF"]))
-    for m, la, lo, _ in ph.messaggi(ph.http(ic_url(c, "HSURF", "surface-0")), BOX):
-        break
+        d = dict(ex.map(var, IC))
+    la, lo = griglia
     T = sorted(t for t in d["T_2M"] if t.minute == 0)
     S = {v: np.stack([d[v][t] if t in d[v] else np.full((len(la), len(lo)), np.nan, np.float32) for t in T]) for v in IC}
-    z = next(iter(d["HSURF"].values()))
+    # la quota delle celle non cambia da una corsa all'altra e a volte il file manca (2/1/2027): si tiene quella gia' letta
+    v = np.load(f) if os.path.exists(f) else None
+    if v is not None and v["z"].shape == (len(la), len(lo)) and abs(float(v["la"][0]) - float(la[0])) < 1e-3 and abs(float(v["lo"][0]) - float(lo[0])) < 1e-3:
+        z = v["z"]
+    else:
+        z = next(iter(var("HSURF")[1].values()))
     n = np.arange(len(T))[:, None, None]
     sw = np.nan_to_num(S["ASWDIR_S"] + S["ASWDIFD_S"]) * n                      # media dall'inizio della corsa -> media dell'ora
     sw = np.maximum(np.diff(sw, axis=0, prepend=sw[:1]), 0)
