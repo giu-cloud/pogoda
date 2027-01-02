@@ -1,13 +1,15 @@
 """Apre la pagina pubblicata con un browser vero (telefono in piedi, tablet sdraiato), accende la neve, tocca la carta, apre il grafico.
-  python3 neve/sicilia/collaudo.py CARTELLA [INDIRIZZO]"""
+  python3 neve/sicilia/collaudo.py CARTELLA [INDIRIZZO]      senza indirizzo: la pagina di prova e quella vera"""
 import os, sys
 from playwright.sync_api import sync_playwright
 U = sys.argv[1]
-URL = sys.argv[2] if len(sys.argv) > 2 else "https://giu-cloud.github.io/pogoda/neve-sicilia/carta/"
+BASE = "https://giu-cloud.github.io/pogoda/"
+PAGINE = {"prova": BASE + "neve-sicilia/carta/", "sito": BASE + "sicilia/carta/"} if len(sys.argv) < 3 else {"pagina": sys.argv[2]}
 os.makedirs(U, exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for nome, w, h, tel in (("telefono", 390, 844, True), ("tablet", 1280, 800, True)):
+    for pag, nome, w, h, tel in [(k,) + v for k in PAGINE for v in (("telefono", 390, 844, True), ("tablet", 1280, 800, True))]:
+        URL, nome = PAGINE[pag], pag + "_" + nome
         c = b.new_context(viewport=dict(width=w, height=h), device_scale_factor=2 if tel else 1, is_mobile=tel, has_touch=True, timezone_id="Europe/Rome", locale="it-IT")
         g = c.new_page(); er = []
         g.on("pageerror", lambda e: er.append(str(e)[:200])); g.on("response", lambda r: er.append(f"{r.status} {r.url[-70:]}") if r.status >= 400 else None)
