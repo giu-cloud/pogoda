@@ -102,9 +102,14 @@ def scrivi(cart, chiave, corsa, lat, lon, tempi, gruppi, nome, radi=False, **ext
     """gruppi: {"v": {"u":..,"v":..,"g":..}, "a": {...}} con (istanti, righe, colonne). Restituisce la voce dell'indice."""
     base = os.path.join(cart, chiave)
     # la corsa di prima resta fino alla prossima: per qualche minuto c'e' chi legge ancora l'indice vecchio (memoria di GitHub, pagine gia' aperte)
-    prima = sorted(d for d in os.listdir(base) if d != corsa) if os.path.isdir(base) else []
-    for d in prima[:-1] + [corsa]:
-        shutil.rmtree(os.path.join(base, d), ignore_errors=True)
+    # si tiene quella che l'indice nomina adesso: se la scrittura si ferma, l'indice resta su una cartella che c'e' (2/1/2027)
+    try:
+        in_uso = json.load(open(os.path.join(cart, "indice.json")))["modelli"][chiave]["corsa"]
+    except (OSError, ValueError, KeyError):
+        in_uso = None
+    for d in (os.listdir(base) if os.path.isdir(base) else []):
+        if d != in_uso or d == corsa:
+            shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     dest = os.path.join(base, corsa)
     livelli, peso = [], 0
     for lev in ([0, 1] if radi else [0]):
@@ -155,7 +160,9 @@ def riepilogo(la, lo, z):
     """per ogni istante il livello piu' alto dentro l'area del sito (Sicilia o Mar Ligure): la carta dice quando sono i prossimi"""
     s, n, o, e = Z["riquadro"] if Z else {"ligure": (42.2, 44.75, 7.5, 12.4)}.get(ZONA, (36.4, 38.95, 11.7, 15.9))
     la, lo = np.asarray(la), np.asarray(lo)
-    return [max(-1, int(x)) for x in z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)].max(axis=(1, 2))]   # -1 = a quell'ora il dato non c'e'
+    q = z[:, (la >= s) & (la <= n)][:, :, (lo >= o) & (lo <= e)]
+    q = np.where(np.isfinite(q), q, -1)   # un'ora senza dato vale -1: con nan la riga sotto si fermava (2/1/2027)
+    return [max(-1, int(x)) for x in q.max(axis=(1, 2))]   # -1 = a quell'ora il dato non c'e'
 
 
 def temporali_ecmwf(cape, pio):
@@ -558,7 +565,7 @@ def nostri(cart, vecchi, tmp):
             import hashlib
             firma = hashlib.md5("|".join(n + nomi[n] + nomi.get("meteo_" + n, "") for _, _, n in usati).encode() + b"cuci3meteo1").hexdigest()[:6]
             cid = f"{corse[-1]}_{firma}"
-            if vecchi.get(k, {}).get("corsa") == cid:
+            if vecchi.get(k, {}).get("corsa") == cid and os.path.isdir(os.path.join(cart, k, cid)):
                 fuori[k] = vecchi[k]
                 continue
             q = os.path.join(tmp, k)
